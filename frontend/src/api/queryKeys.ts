@@ -39,6 +39,8 @@ export const queryKeys = {
   // The relations of a recording unit, grouped by graph zone.
   relationGraph: (id: string | number) => ["relation-graph", id] as const,
   parentUnits: (parentId: string) => ["relation-graph-parent-units", parentId] as const,
+  // Every stratigraphic relation of a project, for its Harris matrix.
+  projectStratigraphy: (projectId: string | number) => ["project-stratigraphy", projectId] as const,
   relationValues: (collection: string, id: string | number, fieldId: string) => ["relation-values", collection, id, fieldId] as const,
   relationField: (fieldId: string, projectId: string | number) => ["relation-field", fieldId, projectId] as const,
   // Every stratigraphic relationship of a unit (a field's values endpoint), for the fiche's editor.

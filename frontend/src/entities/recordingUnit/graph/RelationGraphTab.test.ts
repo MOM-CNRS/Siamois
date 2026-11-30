@@ -53,15 +53,14 @@ describe("toFlow", () => {
 });
 
 describe("toBoxFlow", () => {
-  it("gives the parent's box every parent of the center, and how many the graph doesn't carry", () => {
+  it("draws the shown parent as a frame behind the units, its parents' tabs left to the graph's corner", () => {
     const { nodes, edges } = toBoxFlow({ ...graph, parents: { values: [ref("1"), ref("5")], total: 4, complete: false } }, actions, true, "5");
 
     const box = nodes.find((n) => n.data.kind === "box")!;
     expect(box.type).toBe("frame");
     expect(box.zIndex).toBe(-1);
     expect(box.data.unitId).toBe("5");
-    expect(box.data.parents?.map((p) => p.resourceId)).toEqual(["1", "5"]);
-    expect(box.data.hiddenParents).toBe(2);
+    expect(box.data).not.toHaveProperty("parents");
     expect(edges).toEqual([]);
   });
 });
