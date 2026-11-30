@@ -5,7 +5,7 @@ import {OverlayPanel} from "primereact/overlaypanel";
 import {Toolbar} from "primereact/toolbar";
 import {t} from "../../../i18n";
 
-export type RelationsMode = "graph" | "list";
+export type RelationsMode = "graph" | "boxes" | "list";
 
 export interface RelationsToolbarProps {
   mode: RelationsMode;
@@ -25,6 +25,7 @@ export function RelationsToolbar({ mode, onModeChange, detailed, onDetailedChang
   const overlayRef = useRef<OverlayPanel>(null);
   const modes: Array<{ value: RelationsMode; label: string; icon: string }> = [
     { value: "graph", label: t("recordingUnit.relations.mode.graph"), icon: "bi bi-diagram-3" },
+    { value: "boxes", label: t("recordingUnit.relations.mode.boxes"), icon: "bi bi-layers" },
     { value: "list", label: t("recordingUnit.relations.mode.list"), icon: "bi bi-list-ul" },
   ];
   return (

@@ -2595,6 +2595,18 @@ body .p-overlaypanel.panel-bc-paths-overlay .panel-bc-paths-truncated {
   color: var(--text-color-secondary, #6c757d);
 }
 
+/* Stratigraphy view: each zone on the stratigraphy's orange. */
+.sia-graph-frame-tinted {
+  border-color: color-mix(in srgb, var(--orange-500, #f97316) 35%, transparent);
+  background: color-mix(in srgb, var(--orange-500, #f97316) 8%, transparent);
+}
+
+/* A zone title of the boxes view starts at its zone's left edge. */
+.sia-graph-node-start {
+  justify-content: flex-start;
+  padding-left: 0;
+}
+
 .sia-graph-frame-muted {
   opacity: 0.55;
 }
@@ -2684,6 +2696,178 @@ body .p-overlaypanel.panel-bc-paths-overlay .panel-bc-paths-truncated {
 
 .sia-graph-icon-button i {
   font-size: 12px;
+}
+
+/* Boxes view: the center holding its children shows its label on top. */
+.sia-graph-node-container {
+  align-items: flex-start;
+  padding-top: 8px;
+  border-radius: 4px;
+}
+
+/* The parent shown, as a box around what it contains; its tabs switch to another parent, the active one opens it. */
+.sia-graph-box {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 1.5px solid var(--text-color-secondary, #8a8a8a);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--text-color-secondary, #8a8a8a) 4%, transparent);
+  pointer-events: none;
+}
+
+/* The parents' tabs, set on the box's bottom border at its left end: the active one opens its parent. */
+.sia-graph-box-tabs {
+  position: absolute;
+  left: 12px;
+  bottom: 0;
+  max-width: calc(100% - 24px);
+  transform: translateY(50%);
+  pointer-events: auto;
+}
+
+.sia-graph-parent-picker.is-border {
+  max-width: none;
+  padding: 2px 4px;
+  border-color: var(--text-color-secondary, #8a8a8a);
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.sia-graph-parent-tab i {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--text-color-secondary, #6c757d);
+}
+
+/* Boxes view: which parent's box shows, above the canvas. */
+.sia-graph-parent-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 60vw;
+  padding: 4px 6px;
+  border: 1px solid var(--surface-border, #ced4da);
+  border-radius: 8px;
+  background: var(--surface-card, #fff);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+}
+
+.sia-graph-parent-picker-title {
+  padding: 0 4px;
+  color: var(--text-color-secondary, #6c757d);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Stratigraphy view: the hovered unit's relations with units off the graph. */
+.sia-graph-off-graph {
+  max-width: 320px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--surface-border, #ced4da);
+  border-radius: 8px;
+  background: var(--surface-card, #fff);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+  font-size: 12px;
+}
+
+.sia-graph-off-graph-title {
+  margin-bottom: 6px;
+  color: var(--text-color-secondary, #6c757d);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sia-graph-off-graph ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sia-graph-off-graph li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.sia-graph-off-graph-kind {
+  min-width: 70px;
+  color: var(--text-color-secondary, #6c757d);
+}
+
+.sia-graph-off-graph-type,
+.sia-graph-off-graph-more {
+  color: var(--text-color-secondary, #6c757d);
+  font-style: italic;
+}
+
+.sia-graph-link-menu-body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.sia-graph-link-menu-title {
+  margin-bottom: 4px;
+  color: var(--text-color-secondary, #6c757d);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sia-graph-parent-picker-more {
+  padding: 0 4px;
+  color: var(--text-color-secondary, #6c757d);
+  font-size: 12px;
+}
+
+.sia-graph-parent-picker .sia-graph-parent-add.p-button {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+/* A unit of the parent shown with no relation to the center. */
+.sia-graph-node-same-parent {
+  border-style: dashed;
+  color: var(--text-color-secondary, #6c757d);
+}
+
+.sia-graph-parent-tab {
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-color-secondary, #6c757d);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sia-graph-parent-tab:hover {
+  color: var(--text-color, #212529);
+}
+
+.sia-graph-parent-tab.is-active {
+  border-color: var(--text-color-secondary, #8a8a8a);
+  background: var(--surface-ground, #f1f3f5);
+  color: var(--text-color, #212529);
+}
+
+/* Boxes view: the units in the parent shown, and those inside its box that aren't. */
+.sia-graph-node-in-parent {
+  border-color: var(--text-color-secondary, #8a8a8a);
+}
+
+.sia-graph-node-outside-parent {
+  opacity: 0.4;
 }
 
 .sia-graph-setting {

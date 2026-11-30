@@ -6,6 +6,7 @@ import {queryKeys} from "../../../api/queryKeys";
 import type {UnitOption} from "../../../components/relationLinks/api";
 import {
     addHierarchyLink,
+    addStratigraphyLink,
     type HierarchyZone,
     linkIdOf,
     removeHierarchyLink,
@@ -52,6 +53,8 @@ export interface RelationLinkEditor {
   add: (zone: ZoneKey, anchor: HTMLElement) => void;
   edit: (zone: ZoneKey, ref: GraphUnitRef, anchor: HTMLElement) => void;
   remove: (zone: ZoneKey, ref: GraphUnitRef, anchor: HTMLElement) => void;
+  // Links the unit to another one straight away, in a stratigraphic zone (no type, certain).
+  link: (zone: StratigraphyZone, relatedId: string) => Promise<void>;
   // The last failure of a removal, to show where the caller likes.
   failure: string | null;
   // The overlay and the confirmation the actions open: rendered once, anywhere in the tab.
@@ -69,6 +72,8 @@ export function useRelationLinkEditor({ unitId, projectId, organizationId, typeC
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.relationGraph(unitId) }),
       queryClient.invalidateQueries({ queryKey: queryKeys.relationList(unitId) }),
+      // The relations read for the stratigraphy view's pointer: any unit's may have changed.
+      queryClient.invalidateQueries({ queryKey: ["relation-hover"] }),
     ]);
     onChanged?.();
   }, [queryClient, unitId, onChanged]);
@@ -92,6 +97,18 @@ export function useRelationLinkEditor({ unitId, projectId, organizationId, typeC
       }
     },
   }), [unitId, fields, changed]);
+
+  const link = useCallback(async (zone: StratigraphyZone, relatedId: string) => {
+    setFailure(null);
+    try {
+      const field = fields?.[zone];
+      if (!field) throw new Error("Champ stratigraphique inconnu");
+      await addStratigraphyLink(field, unitId, relatedId, {});
+      await changed();
+    } catch (e) {
+      setFailure(messageForError(e, t("recordingUnit.graph.failed")));
+    }
+  }, [unitId, fields, changed]);
 
   // Only a hierarchy link is added from a form; a stratigraphic one is edited in StratigraphyEditor.
   const addHierarchy = async (unit: UnitOption) => {
@@ -132,5 +149,5 @@ export function useRelationLinkEditor({ unitId, projectId, organizationId, typeC
     </>
   );
 
-  return { add, edit, remove, failure, overlays };
+  return { add, edit, remove, link, failure, overlays };
 }
