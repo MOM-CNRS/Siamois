@@ -965,13 +965,7 @@ public class DocumentBulkImportBean implements Serializable {
     }
 
     public void onTypeChange() {
-        if (selectedRow == null) {
-            return;
-        }
-        if (!selectedRow.isIdentifierEdited()) {
-            refreshSuggestedIdentifier(selectedRow);
-        }
-        persistSelectedRow();
+        refreshIdentifierAndPersistSelectedRow();
     }
 
     public void onIdentifierInput() {
@@ -983,17 +977,16 @@ public class DocumentBulkImportBean implements Serializable {
     }
 
     public void onProjectsChange() {
-        if (selectedRow == null) {
-            return;
-        }
-        if (!selectedRow.isIdentifierEdited()) {
-            refreshSuggestedIdentifier(selectedRow);
-        }
-        persistSelectedRow();
+        refreshIdentifierAndPersistSelectedRow();
     }
 
     /** UE / mobiliers changed: refresh the attachment-based identifier when not manually edited. */
     public void onAttachmentTargetsChange() {
+        refreshIdentifierAndPersistSelectedRow();
+    }
+
+    /** Re-suggests the identifier of the focused row unless the user edited it, then marks the draft dirty. */
+    private void refreshIdentifierAndPersistSelectedRow() {
         if (selectedRow == null) {
             return;
         }
@@ -1249,23 +1242,22 @@ public class DocumentBulkImportBean implements Serializable {
         for (ActionUnitDTO project : row.getProjects()) {
             String key = targetKey(md5, "projects", project.getId());
             if (owningProjectId != null && Objects.equals(owningProjectId, project.getId())) {
+                // Already attached as the document's owning project by saveFile.
                 linked++;
                 linkedInBatch.add(key);
-                continue;
-            }
-            if (linkedInBatch.contains(key) || documentService.existInActionUnitByHash(project, md5)) {
+            } else if (linkedInBatch.contains(key) || documentService.existInActionUnitByHash(project, md5)) {
                 skipped++;
-                continue;
-            }
-            LinkOutcome out = linkProject(userInfo, document, project);
-            if (out == LinkOutcome.LINKED) {
-                linked++;
-                linkedInBatch.add(key);
-            } else if (out == LinkOutcome.SKIPPED) {
-                skipped++;
-                linkedInBatch.add(key);
             } else {
-                errors.add("project/" + project.getId());
+                LinkOutcome out = linkProject(userInfo, document, project);
+                if (out == LinkOutcome.LINKED) {
+                    linked++;
+                    linkedInBatch.add(key);
+                } else if (out == LinkOutcome.SKIPPED) {
+                    skipped++;
+                    linkedInBatch.add(key);
+                } else {
+                    errors.add("project/" + project.getId());
+                }
             }
         }
         for (RecordingUnitSummaryDTO summary : row.getRecordingUnits()) {

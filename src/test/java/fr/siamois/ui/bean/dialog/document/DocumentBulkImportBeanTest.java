@@ -1138,7 +1138,7 @@ class DocumentBulkImportBeanTest {
         c.setClientKey("other");
 
         assertThat(a).isEqualTo(b).isNotEqualTo(c).isNotEqualTo(null);
-        assertThat(a.hashCode()).isEqualTo(b.hashCode());
+        assertThat(a).hasSameHashCodeAs(b);
         assertThat(a.isMarked()).isTrue();
         assertThat(b.isMarked()).isFalse();
     }

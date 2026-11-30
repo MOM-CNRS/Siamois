@@ -105,21 +105,24 @@ public class DocumentImportDraftStorage {
         if (!current.startsWith(root)) {
             return;
         }
-        while (current != null && current.startsWith(root)) {
-            if (!Files.isDirectory(current) || !isEmptyDirectory(current)) {
-                break;
-            }
-            try {
-                Files.deleteIfExists(current);
-                log.debug("Removed empty draft directory {}", current);
-            } catch (IOException e) {
-                log.warn("Unable to remove empty draft directory {}: {}", current, e.getMessage());
-                break;
-            }
-            if (current.equals(root)) {
-                break;
-            }
+        boolean keepWalking = true;
+        while (keepWalking && current != null && current.startsWith(root)) {
+            keepWalking = Files.isDirectory(current)
+                    && isEmptyDirectory(current)
+                    && deleteEmptyDirectory(current)
+                    && !current.equals(root);
             current = current.getParent();
+        }
+    }
+
+    private static boolean deleteEmptyDirectory(Path dir) {
+        try {
+            Files.deleteIfExists(dir);
+            log.debug("Removed empty draft directory {}", dir);
+            return true;
+        } catch (IOException e) {
+            log.warn("Unable to remove empty draft directory {}: {}", dir, e.getMessage());
+            return false;
         }
     }
 

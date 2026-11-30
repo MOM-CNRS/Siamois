@@ -153,8 +153,25 @@ public final class DocumentAttachmentIdentifierNamer {
         }
         String collapsed = WHITESPACE.matcher(raw.trim()).replaceAll("-");
         String cleaned = UNSAFE.matcher(collapsed).replaceAll("");
-        cleaned = cleaned.replaceAll("^[_\\-]+|[_\\-]+$", "");
+        cleaned = trimSeparators(cleaned);
         return StringUtils.hasText(cleaned) ? cleaned : null;
+    }
+
+    /** Strips leading and trailing {@code _} / {@code -} without a backtracking regex. */
+    private static String trimSeparators(String value) {
+        int start = 0;
+        int end = value.length();
+        while (start < end && isSeparator(value.charAt(start))) {
+            start++;
+        }
+        while (end > start && isSeparator(value.charAt(end - 1))) {
+            end--;
+        }
+        return value.substring(start, end);
+    }
+
+    private static boolean isSeparator(char c) {
+        return c == '_' || c == '-';
     }
 
     private static void appendNonBlank(List<String> parts, List<String> segments) {

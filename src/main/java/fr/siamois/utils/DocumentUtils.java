@@ -91,7 +91,7 @@ public class DocumentUtils {
      */
     public static String allowedTypesRegex(List<MimeType> allowedTypes) {
         List<String> extensions = fileExtensions(allowedTypes);
-        if (extensions == null || extensions.isEmpty()) {
+        if (extensions.isEmpty()) {
             return "/.*/";
         }
         return String.format("/(\\.|\\/)(%s)$/", String.join("|", extensions));
@@ -105,7 +105,7 @@ public class DocumentUtils {
      */
     public static String allowedExtensionsStringList(List<MimeType> allowedTypes) {
         List<String> extensions = fileExtensions(allowedTypes);
-        if (extensions == null || extensions.isEmpty()) {
+        if (extensions.isEmpty()) {
             return "";
         }
         return extensions.stream().map(ext -> "." + ext).reduce((a, b) -> a + "," + b).orElse("");
@@ -113,12 +113,12 @@ public class DocumentUtils {
 
     static List<String> fileExtensions(List<MimeType> allowedTypes) {
         if (allowedTypes == null || allowedTypes.isEmpty()) {
-            return null;
+            return List.of();
         }
         List<String> extensions = new ArrayList<>();
         for (MimeType type : allowedTypes) {
             if (type.toString().equalsIgnoreCase("*/*")) {
-                return null;
+                return List.of();
             }
             for (String ext : extensionsForMime(type)) {
                 if (!extensions.contains(ext)) {
