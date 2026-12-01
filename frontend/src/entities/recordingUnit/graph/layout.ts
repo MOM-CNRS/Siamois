@@ -36,7 +36,8 @@ export interface LayoutLabels {
 
 export interface LayoutNode {
   id: string;
-  kind: "unit" | "center" | "zone" | "more" | "frame" | "section";
+  // box belongs to the stratigraphy view (boxLayout.ts): a parent drawn as a box around what it contains.
+  kind: "unit" | "center" | "zone" | "more" | "frame" | "section" | "box";
   x: number;
   y: number;
   width: number;
@@ -47,6 +48,8 @@ export interface LayoutNode {
   zone?: ZoneKey;
   // section only: which one.
   section?: SectionKey;
+  // zone only, stratigraphy view: its title starts at its left edge, so the titles of a column line up.
+  alignStart?: boolean;
   muted?: boolean;
   // unit only: the relation it stands for, for the edit dialog.
   ref?: GraphUnitRef;
@@ -54,6 +57,15 @@ export interface LayoutNode {
   addable?: boolean;
   // unit only: how many relations it has with units other than the center — the ones the pointer shows.
   linkCount?: number;
+  // center only, stratigraphy view: the center holds its children, its label on top.
+  container?: boolean;
+  // unit only, stratigraphy view: whether it is in the parent shown, or inside its box without being in it.
+  inParent?: boolean;
+  outsideParent?: boolean;
+  // unit / more only, stratigraphy view: one of the parent's units that has no relation with the center.
+  sameParent?: boolean;
+  // frame only, stratigraphy view: tinted in the stratigraphy's color.
+  tinted?: boolean;
 }
 
 export interface LayoutEdge {
@@ -96,7 +108,7 @@ export interface LayoutOptions {
   detailed?: boolean;
 }
 
-function edgeLabel(ref: GraphUnitRef): string | undefined {
+export function edgeLabel(ref: GraphUnitRef): string | undefined {
   const concept = ref.qualifier?.concept?.label ?? undefined;
   const uncertain = ref.qualifier?.uncertain ? "?" : "";
   const text = [concept, uncertain].filter(Boolean).join(" ");
@@ -104,14 +116,14 @@ function edgeLabel(ref: GraphUnitRef): string | undefined {
 }
 
 // The units a zone shows, plus the "+N" tile when its preview is shorter than its total.
-function zoneItems(zone: GraphZone): Array<GraphUnitRef | { more: number }> {
+export function zoneItems(zone: GraphZone): Array<GraphUnitRef | { more: number }> {
   const items: Array<GraphUnitRef | { more: number }> = [...zone.values];
   const hidden = zone.total - zone.values.length;
   if (hidden > 0) items.push({ more: hidden });
   return items;
 }
 
-function isMore(item: GraphUnitRef | { more: number }): item is { more: number } {
+export function isMore(item: GraphUnitRef | { more: number }): item is { more: number } {
   return "more" in item;
 }
 
@@ -204,6 +216,13 @@ export function layoutGraph(graph: RelationGraph, labels: LayoutLabels, options:
 
   // The sections, then the frames: the backgrounds the zones' tiles sit on, the outermost first.
   const all = [...sectionFrames(nodes, labels), ...zoneFrames(nodes), ...nodes];
+  const links = relationLinks(graph, nodes, labels);
+  return { nodes: all, edges: detailed ? edges : zoneEdges(nodes, centerId), links };
+}
+
+// Every relation between the units shown (see resolveLinks); each unit tile then says how many it has with units other than the center.
+export function relationLinks(graph: RelationGraph, nodes: LayoutNode[], labels: LayoutLabels): LayoutLink[] {
+  const centerId = `unit:${graph.center.resourceId}`;
   const links = resolveLinks(graph, nodes, labels);
   const linkCounts = new Map<string, number>();
   for (const link of links) {
@@ -211,7 +230,7 @@ export function layoutGraph(graph: RelationGraph, labels: LayoutLabels, options:
     for (const id of [link.source, link.target]) linkCounts.set(id, (linkCounts.get(id) ?? 0) + 1);
   }
   for (const node of nodes) if (node.kind === "unit") node.linkCount = linkCounts.get(node.id) ?? 0;
-  return { nodes: all, edges: detailed ? edges : zoneEdges(nodes, centerId), links };
+  return links;
 }
 
 // What a relation between units is called, read from the unit it starts at to the one it ends at.

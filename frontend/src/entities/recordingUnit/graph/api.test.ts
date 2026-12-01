@@ -1,5 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
-import {getRelationGraph, getRelationList} from "./api";
+import {getParentUnits, getRelationGraph, getRelationList} from "./api";
+import {queryKeys} from "../../../api/queryKeys";
 
 const apiFetch = vi.fn();
 vi.mock("../../../api/client", () => ({ apiFetch: (...args: unknown[]) => apiFetch(...args) }));
@@ -35,5 +36,19 @@ describe("relation graph reads", () => {
     await getRelationList(5, { kinds: [], offset: 0, limit: 25 });
 
     expect(apiFetch).toHaveBeenCalledWith("/api/v1/recording-units/5/relations?offset=0&limit=25");
+  });
+
+  it("reads a parent's units as graph units, saying whether all were read", async () => {
+    apiFetch.mockResolvedValueOnce({ data: [{ id: "1", fullIdentifier: "US 1" }, { id: "2" }, {}], meta: { total: 5 } })
+      .mockResolvedValueOnce({});
+
+    expect(await getParentUnits("9", 3)).toEqual({
+      values: [{ resourceId: "1", resourceType: "recording-units", label: "US 1" }, { resourceId: "2", resourceType: "recording-units", label: "2" }],
+      total: 5,
+      complete: false,
+    });
+    expect(apiFetch).toHaveBeenCalledWith("/api/v1/recording-units/9/children?offset=0&limit=3");
+    expect(await getParentUnits("9")).toEqual({ values: [], total: 0, complete: true });
+    expect(queryKeys.parentUnits("9")).toEqual(["relation-graph-parent-units", "9"]);
   });
 });

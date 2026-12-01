@@ -6,10 +6,12 @@ import {type RelationLinkEditor, type RelationLinkEditorOptions, useRelationLink
 
 const removeStratigraphyLink = vi.fn();
 const removeHierarchyLink = vi.fn();
+const addStratigraphyLink = vi.fn();
 vi.mock("../../../components/relationLinks/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../components/relationLinks/api")>()),
   removeStratigraphyLink: (...args: unknown[]) => removeStratigraphyLink(...args),
   removeHierarchyLink: (...args: unknown[]) => removeHierarchyLink(...args),
+  addStratigraphyLink: (...args: unknown[]) => addStratigraphyLink(...args),
 }));
 // The confirmation is accepted at once: what is tested is what accepting it does.
 vi.mock("primereact/confirmpopup", () => ({
@@ -42,6 +44,7 @@ const ref = { resourceId: "5", resourceType: "recording-units", label: "US 5", q
 beforeEach(() => {
   removeStratigraphyLink.mockReset().mockResolvedValue(undefined);
   removeHierarchyLink.mockReset().mockResolvedValue(undefined);
+  addStratigraphyLink.mockReset().mockResolvedValue(undefined);
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -79,5 +82,24 @@ describe("useRelationLinkEditor", () => {
     await act(async () => latest.remove("parents", ref, document.body));
 
     expect(removeHierarchyLink).toHaveBeenCalledWith(42, "parents", "5");
+  });
+
+  it("links another unit straight away through the field of the zone, with no type", async () => {
+    const onChanged = vi.fn();
+    mount({ unitId: 42, fields: FIELDS, onChanged });
+
+    await act(async () => latest.link("synchronous", "9"));
+
+    expect(addStratigraphyLink).toHaveBeenCalledWith("-330", 42, "9", {});
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it("says so when a link can't be made", async () => {
+    addStratigraphyLink.mockRejectedValue(new Error("boom"));
+    mount({ unitId: 42, fields: FIELDS });
+
+    await act(async () => latest.link("anterior", "9"));
+
+    expect(latest.failure).toBeTruthy();
   });
 });

@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from "vitest";
-import {toFlow} from "./RelationGraphTab";
+import {toBoxFlow, toFlow} from "./RelationGraphTab";
 import type {GraphUnitRef, GraphZone, RelationGraph} from "./types";
 
 const ref = (id: string): GraphUnitRef => ({ resourceId: id, resourceType: "recording-units", label: `US ${id}` });
@@ -49,5 +49,19 @@ describe("toFlow", () => {
     const writable = toFlow(graph, actions, true).nodes.filter((n) => n.data.addable).map((n) => n.data.zone);
     expect(writable).toContain("synchronous");
     expect(writable).not.toContain("others");
+  });
+});
+
+describe("toBoxFlow", () => {
+  it("gives the parent's box every parent of the center, and how many the graph doesn't carry", () => {
+    const { nodes, edges } = toBoxFlow({ ...graph, parents: { values: [ref("1"), ref("5")], total: 4, complete: false } }, actions, true, "5");
+
+    const box = nodes.find((n) => n.data.kind === "box")!;
+    expect(box.type).toBe("frame");
+    expect(box.zIndex).toBe(-1);
+    expect(box.data.unitId).toBe("5");
+    expect(box.data.parents?.map((p) => p.resourceId)).toEqual(["1", "5"]);
+    expect(box.data.hiddenParents).toBe(2);
+    expect(edges).toEqual([]);
   });
 });
