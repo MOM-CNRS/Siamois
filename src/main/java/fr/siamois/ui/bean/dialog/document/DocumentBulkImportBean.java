@@ -1097,6 +1097,11 @@ public class DocumentBulkImportBean implements Serializable {
         return countTargets(row) == 0;
     }
 
+    /** True when the row is attached to nothing but the import's project, which the list does not repeat. */
+    public boolean hasNoAttachments(BulkDocumentRow row) {
+        return targetLabels(row).isEmpty();
+    }
+
     /** Name of the first target, shown in the list; the others are counted by {@link #otherTargetsCount}. */
     public String firstTargetLabel(BulkDocumentRow row) {
         List<String> labels = targetLabels(row);
@@ -1113,8 +1118,8 @@ public class DocumentBulkImportBean implements Serializable {
     }
 
     /**
-     * The labels of a row's targets, the most specific first: recording units, finds, places, and the project
-     * last since every row of the import has the same one.
+     * The labels of what a row is attached to: recording units, finds, then places. The project is left out: every
+     * row of the import has the same one, named in the dialog's title.
      */
     private List<String> targetLabels(BulkDocumentRow row) {
         if (row == null) {
@@ -1124,7 +1129,6 @@ public class DocumentBulkImportBean implements Serializable {
         addLabels(labels, row.getRecordingUnits(), RecordingUnitSummaryDTO.class, this::recordingUnitLabel);
         addLabels(labels, row.getFinds(), SpecimenSummaryDTO.class, this::findLabel);
         addLabels(labels, row.getPlaces(), SpatialUnitDTO.class, this::placeLabel);
-        addLabels(labels, row.getProjects(), ActionUnitDTO.class, this::projectLabel);
         return labels;
     }
 
@@ -1496,6 +1500,27 @@ public class DocumentBulkImportBean implements Serializable {
         } catch (NoConfigForFieldException e) {
             // No configuration to check against: the nature stays.
         }
+    }
+
+    /** Same limit as the fiche's preview (FileCell): a larger file is not read just to be shown. */
+    private static final long PREVIEW_MAX_BYTES = 10L * 1024 * 1024;
+
+    /** Why the open file has no preview. */
+    public String previewUnavailableLabel() {
+        boolean tooLarge = selectedRow != null && selectedRow.getFileSize() > PREVIEW_MAX_BYTES
+                && DocumentImportDraftService.previewType(selectedRow.getFileName()) != null;
+        return langBean.msg(tooLarge ? "documents.bulk.preview.tooLarge" : "documents.bulk.preview.none");
+    }
+
+    /** « image » or « pdf » when the open file can be previewed, otherwise empty. */
+    public String previewKind() {
+        String type = selectedRow == null || selectedRow.getItemId() == null
+                ? null
+                : DocumentImportDraftService.previewType(selectedRow.getFileName());
+        if (type == null || selectedRow.getFileSize() > PREVIEW_MAX_BYTES) {
+            return "";
+        }
+        return type.startsWith("image/") ? "image" : "pdf";
     }
 
     public int maxTitleLength() {

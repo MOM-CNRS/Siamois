@@ -260,10 +260,15 @@ class DocumentBulkImportBeanTest {
         row.getRecordingUnits().add(ru);
 
         assertThat(bean.countTargets(row)).isEqualTo(2);
-        // The list shows one name, the most specific, and counts the others; the project comes last.
+        // The list names what the file is attached to, never the import's project.
         assertThat(bean.firstTargetLabel(row)).isEqualTo("UE-2");
-        assertThat(bean.otherTargetsCount(row)).isEqualTo(1);
-        assertThat(bean.allTargetsTooltip(row)).isEqualTo("UE-2\nSite A");
+        assertThat(bean.otherTargetsCount(row)).isZero();
+        assertThat(bean.allTargetsTooltip(row)).isEqualTo("UE-2");
+
+        row.getRecordingUnits().clear();
+        assertThat(bean.hasNoAttachments(row)).isTrue();
+        // The project still is a target: the file has somewhere to go.
+        assertThat(bean.hasNoTargets(row)).isFalse();
     }
 
     @Test
@@ -1505,6 +1510,25 @@ class DocumentBulkImportBeanTest {
         row.setTitle("Titre");
         row.setIdentifier("DOC-" + key);
         return row;
+    }
+
+    @Test
+    void previewKind_coversImagesAndPdfUpToTenMegabytes() {
+        when(langBean.msg(anyString())).thenAnswer(inv -> inv.getArgument(0));
+        DocumentBulkImportBean.BulkDocumentRow row = namedRow("a", "plan.pdf");
+        row.setItemId(1L);
+        bean.setSelectedRow(row);
+        assertThat(bean.previewKind()).isEqualTo("pdf");
+
+        row.setFileName("photo.JPG");
+        assertThat(bean.previewKind()).isEqualTo("image");
+
+        row.setFileSize(11L * 1024 * 1024);
+        assertThat(bean.previewKind()).isEmpty();
+        assertThat(bean.previewUnavailableLabel()).isEqualTo("documents.bulk.preview.tooLarge");
+
+        row.setFileName("notes.txt");
+        assertThat(bean.previewUnavailableLabel()).isEqualTo("documents.bulk.preview.none");
     }
 
     private static DocumentBulkImportBean.BulkDocumentRow namedRow(String key, String fileName) {

@@ -26,6 +26,8 @@ import org.springframework.util.StringUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Optional;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
@@ -168,6 +170,45 @@ public class DocumentImportDraftService {
     private static int extensionStart(String fileName) {
         int dot = fileName.lastIndexOf('.');
         return dot <= 0 || dot == fileName.length() - 1 ? -1 : dot;
+    }
+
+    /**
+     * What the preview can show: the images every browser draws, and PDF. SVG is left out on purpose, it can
+     * carry scripts that would run on the application's origin.
+     */
+    private static final Map<String, String> PREVIEW_TYPES = Map.of(
+            "jpg", "image/jpeg",
+            "jpeg", "image/jpeg",
+            "png", "image/png",
+            "gif", "image/gif",
+            "webp", "image/webp",
+            "bmp", "image/bmp",
+            "pdf", "application/pdf");
+
+    /** The content type a file is previewed as, from its extension; {@code null} when it has no preview. */
+    public static String previewType(String fileName) {
+        String extension = extensionOf(fileName);
+        return extension == null ? null : PREVIEW_TYPES.get(extension);
+    }
+
+    public record Preview(String contentType, byte[] content) {
+    }
+
+    /** A file of the caller's draft to preview; empty when it is not in that draft or has no preview. */
+    @Transactional(readOnly = true)
+    public Optional<Preview> readPreview(long personId, long institutionId, long itemId) throws IOException {
+        Optional<DocumentImportDraft> draft = draftRepository.findByPersonIdAndInstitutionId(personId, institutionId);
+        if (draft.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<DocumentImportItem> item = itemRepository.findByIdAndDraftId(itemId, draft.get().getId());
+        // The type comes from the allowed list, never from what the upload claimed to be.
+        String type = item.map(found -> previewType(found.getOriginalFileName())).orElse(null);
+        if (type == null) {
+            return Optional.empty();
+        }
+        return Optional.of(new Preview(type,
+                draftStorage.readAllBytes(institutionId, draft.get().getId(), item.get().getStoredFileName())));
     }
 
     private void applyDefaultTargets(DocumentImportItem item, ItemDefaults defaults) {

@@ -572,4 +572,37 @@ class DocumentImportDraftServiceTest {
             assertThat(DocumentImportDraftService.extensionOf(noExtension)).isNull();
         }
     }
+
+    @Test
+    void previewType_allowsImagesAndPdfOnly() {
+        assertThat(DocumentImportDraftService.previewType("photo.JPG")).isEqualTo("image/jpeg");
+        assertThat(DocumentImportDraftService.previewType("plan.pdf")).isEqualTo("application/pdf");
+        for (String refused : new String[]{"dessin.svg", "page.html", "scan.tiff", "notes.txt", "readme"}) {
+            assertThat(DocumentImportDraftService.previewType(refused)).isNull();
+        }
+    }
+
+    @Test
+    void readPreview_typesTheFileFromItsNameNotFromWhatTheUploadClaimed() throws Exception {
+        when(draftRepository.findByPersonIdAndInstitutionId(7L, 10L)).thenReturn(Optional.of(draft));
+        DocumentImportItem item = blankItem(55L);
+        item.setOriginalFileName("photo.png");
+        item.setContentType("text/html");
+        item.setStoredFileName("uuid.png");
+        when(itemRepository.findByIdAndDraftId(55L, 3L)).thenReturn(Optional.of(item));
+        when(draftStorage.readAllBytes(10L, 3L, "uuid.png")).thenReturn(new byte[]{1, 2});
+
+        Optional<DocumentImportDraftService.Preview> preview = service.readPreview(7L, 10L, 55L);
+
+        assertThat(preview).get().extracting(DocumentImportDraftService.Preview::contentType).isEqualTo("image/png");
+    }
+
+    @Test
+    void readPreview_isEmptyForAnItemOutsideTheCallersDraft() throws Exception {
+        when(draftRepository.findByPersonIdAndInstitutionId(7L, 10L)).thenReturn(Optional.of(draft));
+        when(itemRepository.findByIdAndDraftId(99L, 3L)).thenReturn(Optional.empty());
+
+        assertThat(service.readPreview(7L, 10L, 99L)).isEmpty();
+        verifyNoInteractions(draftStorage);
+    }
 }

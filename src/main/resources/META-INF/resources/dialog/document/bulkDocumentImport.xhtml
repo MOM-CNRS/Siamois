@@ -7,6 +7,13 @@
 
     <h:form id="bulkDocumentImport" enctype="multipart/form-data">
         <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
+        <!--
+        Must stay the form's first submit button. Pressing Enter in a field or a list « clicks » that button, which
+        would otherwise be the trash of the first row. This one swallows that click. It must stay enabled: the
+        browser skips a disabled button and goes on to the next.
+        -->
+        <button type="submit" class="sia-bulk-enter-sink" onclick="event.stopPropagation(); return false;"
+                style="display:none" tabindex="-1" aria-hidden="true">&#160;</button>
 
         <p:dialog widgetVar="bulkDocumentImportDiag" id="bulkDocumentImportDiag" showEffect="fade"
                   closeOnEscape="false"
@@ -157,6 +164,84 @@
                                 }
                             });
                     },
+                    /* Second guard against Enter submitting the form: the widgets' own Enter handling still runs. */
+                    bindEnterGuard: function () {
+                        $(document)
+                            .off('.siaBulkEnter')
+                            .on('keydown.siaBulkEnter', '.sia-bulk-doc-dialog input, .sia-bulk-doc-dialog select', function (e) {
+                                if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                }
+                            });
+                    },
+                    /* The last PDF read, kept so that re-rendering the same file does not fetch it again. */
+                    previewPdf: null,
+                    previewFolded: function () {
+                        try {
+                            return window.localStorage.getItem('sia-bulk-preview-folded') === 'true';
+                        } catch (e) {
+                            return false;
+                        }
+                    },
+                    showPreview: function () {
+                        var self = this;
+                        var section = $('.sia-bulk-preview');
+                        var folded = self.previewFolded();
+                        section.toggleClass('sia-bulk-preview-folded', folded);
+                        section.find('.sia-bulk-preview-toggle').attr('aria-expanded', String(!folded));
+                        var frame = section.find('.sia-bulk-preview-frame');
+                        // A folded preview reads nothing.
+                        if (folded || !frame.length || frame.children('img, iframe').length) {
+                            return;
+                        }
+                        var source = frame.children('.sia-bulk-preview-source').text().trim();
+                        var name = frame.children('.sia-bulk-preview-name').text().trim();
+                        if (frame.hasClass('sia-bulk-preview-image')) {
+                            $('<img/>').attr({src: source, alt: name}).appendTo(frame);
+                            return;
+                        }
+                        // A PDF is shown from a copy in memory: the application forbids framing its own pages.
+                        var embed = function (url) {
+                            if (document.contains(frame[0]) && !frame.children('iframe').length) {
+                                $('<iframe/>').attr({src: url, title: name}).appendTo(frame);
+                            }
+                        };
+                        if (self.previewPdf && self.previewPdf.source === source) {
+                            embed(self.previewPdf.url);
+                            return;
+                        }
+                        window.fetch(source, {credentials: 'same-origin'})
+                            .then(function (response) {
+                                if (!response.ok) {
+                                    throw new Error(String(response.status));
+                                }
+                                return response.arrayBuffer();
+                            })
+                            .then(function (bytes) {
+                                if (self.previewPdf) {
+                                    URL.revokeObjectURL(self.previewPdf.url);
+                                }
+                                var blob = new Blob([bytes], {type: 'application/pdf'});
+                                self.previewPdf = {source: source, url: URL.createObjectURL(blob)};
+                                embed(self.previewPdf.url);
+                            })
+                            .catch(function () {
+                                frame.addClass('sia-bulk-preview-failed');
+                            });
+                    },
+                    bindPreview: function () {
+                        var self = this;
+                        $(document)
+                            .off('.siaBulkPreview')
+                            .on('click.siaBulkPreview', '.sia-bulk-preview-toggle', function () {
+                                try {
+                                    window.localStorage.setItem('sia-bulk-preview-folded', String(!self.previewFolded()));
+                                } catch (e) {
+                                    // Storage refused: the section simply stays open.
+                                }
+                                self.showPreview();
+                            });
+                    },
                     bindSplitter: function () {
                         // The share is held on <html>: it survives the AJAX updates that re-render the panels.
                         var setShare = function (percent) {
@@ -227,6 +312,8 @@
                 };
                 window.SiaBulkDocDialog.bindUploadOverlay();
                 window.SiaBulkDocDialog.bindSplitter();
+                window.SiaBulkDocDialog.bindEnterGuard();
+                window.SiaBulkDocDialog.bindPreview();
                 window.SiaBulkDocDialog.bindFilterChips();
                 //]]>
             </script>
@@ -1321,7 +1408,12 @@
                     position: absolute;
                     top: calc(100% + 0.3rem);
                     left: 0;
-                    z-index: 20;
+                    /*
+                     * Above the dialog's own z-index, not just above the table: while a modal is open, PrimeFaces
+                     * cancels mousedown and focus on anything ranked below it, so the operator list would not open
+                     * and the field could not be typed in.
+                     */
+                    z-index: 100000;
                     min-width: 16rem;
                     padding: 0.55rem 0.65rem;
                     border: 1px solid #d7e0da;
@@ -1485,6 +1577,73 @@
                 .sia-bulk-edit-tag a {
                     display: inline-flex;
                     color: #b3402e !important;
+                }
+                /*
+                 * A click anywhere on a row opens it. PrimeFaces only reacts when the clicked element is the cell
+                 * or a span (hence no div in the cells); icons let the click through to what holds them.
+                 */
+                .sia-bulk-summary-table .ui-datatable-data .sia-bulk-file-icon > i {
+                    pointer-events: none;
+                }
+                .sia-bulk-summary-table .ui-datatable-data > tr > td {
+                    cursor: pointer;
+                }
+                .sia-bulk-preview-toggle {
+                    display: flex;
+                    align-items: center;
+                    gap: 0.4rem;
+                    width: 100%;
+                    padding: 0;
+                    border: none;
+                    background: transparent;
+                    font: inherit;
+                    cursor: pointer;
+                    text-align: left;
+                }
+                .sia-bulk-preview-toggle .sia-bulk-section-title {
+                    margin: 0;
+                }
+                .sia-bulk-preview-toggle .bi {
+                    font-size: 0.7rem;
+                    transition: transform 0.15s ease;
+                }
+                .sia-bulk-preview-folded .sia-bulk-preview-toggle .bi {
+                    transform: rotate(-90deg);
+                }
+                .sia-bulk-preview-body {
+                    margin-top: 0.5rem;
+                }
+                .sia-bulk-preview-folded .sia-bulk-preview-body {
+                    display: none;
+                }
+                .sia-bulk-preview-frame {
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    min-height: 8rem;
+                    border: 1px solid #dde5e0;
+                    border-radius: 6px;
+                    background: #f6f8f7;
+                    overflow: hidden;
+                }
+                .sia-bulk-preview-frame img {
+                    max-width: 100%;
+                    max-height: 20rem;
+                    object-fit: contain;
+                }
+                .sia-bulk-preview-frame iframe {
+                    width: 100%;
+                    height: 24rem;
+                    border: none;
+                }
+                .sia-bulk-preview-failed::after,
+                .sia-bulk-preview-none {
+                    font-size: 0.82rem;
+                    font-style: italic;
+                    color: #8a948d;
+                }
+                .sia-bulk-preview-failed::after {
+                    content: "\26A0";
                 }
             </style>
 
@@ -1936,12 +2095,12 @@
                                             <i class="#{documentBulkImportBean.listState.sortIcon('name')}" aria-hidden="true"/>
                                         </p:commandLink>
                                     </f:facet>
-                                    <div class="sia-bulk-file">
+                                    <span class="sia-bulk-file">
                                         <span class="sia-bulk-file-icon" aria-hidden="true">
                                             <i class="pi pi-file"/>
                                         </span>
                                         <span class="sia-bulk-file-name" title="#{row.fileName}">#{row.fileName}</span>
-                                    </div>
+                                    </span>
                                 </p:column>
 
                                 <p:column>
@@ -1976,13 +2135,13 @@
                                             <i class="#{documentBulkImportBean.listState.sortIcon('targets')}" aria-hidden="true"/>
                                         </p:commandLink>
                                     </f:facet>
-                                    <div class="sia-bulk-targets"
+                                    <span class="sia-bulk-targets"
                                          title="#{documentBulkImportBean.allTargetsTooltip(row)}">
-                                        <h:panelGroup rendered="#{documentBulkImportBean.hasNoTargets(row)}"
+                                        <h:panelGroup rendered="#{documentBulkImportBean.hasNoAttachments(row)}"
                                                       styleClass="sia-bulk-target-empty">
-                                            #{langBean.msg('documents.bulk.summary.noTargets')}
+                                            —
                                         </h:panelGroup>
-                                        <h:panelGroup rendered="#{not documentBulkImportBean.hasNoTargets(row)}"
+                                        <h:panelGroup rendered="#{not documentBulkImportBean.hasNoAttachments(row)}"
                                                       styleClass="sia-bulk-target-name">
                                             #{documentBulkImportBean.firstTargetLabel(row)}
                                         </h:panelGroup>
@@ -1990,7 +2149,7 @@
                                                       styleClass="sia-bulk-target-more">
                                             +#{documentBulkImportBean.otherTargetsCount(row)}
                                         </h:panelGroup>
-                                    </div>
+                                    </span>
                                 </p:column>
 
                                 <p:column style="width:7.5rem;">
@@ -2074,6 +2233,26 @@
                                             </div>
                                         </div>
                                     </h:panelGroup>
+
+                                    <!-- Folded or not is kept by the browser: it holds from one file to the next. -->
+                                    <div class="sia-bulk-section sia-bulk-preview">
+                                        <button type="button" class="sia-bulk-preview-toggle" aria-expanded="true">
+                                            <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                                            <span class="sia-bulk-section-title">#{langBean.msg('documents.bulk.section.preview')}</span>
+                                        </button>
+                                        <div class="sia-bulk-preview-body">
+                                            <h:panelGroup rendered="#{not empty documentBulkImportBean.previewKind()}" layout="block"
+                                                          styleClass="sia-bulk-preview-frame sia-bulk-preview-#{documentBulkImportBean.previewKind()}">
+                                                <span class="sia-bulk-preview-source" style="display:none">#{request.contextPath}/bulk-import/preview/#{documentBulkImportBean.selectedRow.itemId}</span>
+                                                <span class="sia-bulk-preview-name" style="display:none">#{documentBulkImportBean.selectedRow.fileName}</span>
+                                            </h:panelGroup>
+                                            <h:panelGroup rendered="#{empty documentBulkImportBean.previewKind()}" layout="block"
+                                                          styleClass="sia-bulk-preview-none">
+                                                #{documentBulkImportBean.previewUnavailableLabel()}
+                                            </h:panelGroup>
+                                        </div>
+                                    </div>
+                                    <script type="text/javascript">if (window.SiaBulkDocDialog) { SiaBulkDocDialog.showPreview(); }</script>
 
                                     <div class="sia-bulk-section">
                                         <h4 class="sia-bulk-section-title">#{langBean.msg('documents.bulk.section.required')}</h4>
