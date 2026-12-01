@@ -1332,18 +1332,6 @@
                                                         ajaxUpdateTargets="bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
                                                         ajaxProcessTargets="@this"/>
                                             </div>
-                                            <div class="sia-bulk-field">
-                                                <p:outputLabel for="rowScale:conceptAutocomplete" value="#{langBean.msg('documents.bulk.scale')}" styleClass="sia-bulk-field-label"/>
-                                                <sharedInput:conceptAutocomplete
-                                                        id="rowScale"
-                                                        editConceptUrl=""
-                                                        required="false"
-                                                        selectedConcept="#{documentBulkImportBean.selectedRow.scale}"
-                                                        completeMethod="#{documentBulkImportBean.autocompleteScale}"
-                                                        itemSelectListener="#{documentBulkImportBean.persistSelectedRow}"
-                                                        ajaxUpdateTargets="bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
-                                                        ajaxProcessTargets="@this"/>
-                                            </div>
                                         </div>
                                         <div class="sia-bulk-field">
                                             <p:outputLabel for="bulkDescription" value="#{langBean.msg('documents.bulk.description')}" styleClass="sia-bulk-field-label"/>

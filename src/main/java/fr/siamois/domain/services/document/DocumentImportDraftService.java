@@ -178,7 +178,6 @@ public class DocumentImportDraftService {
         item.setIdentifier(metadata.identifier());
         item.setType(resolveConcept(metadata.typeConceptId()));
         item.setNature(resolveConcept(metadata.natureConceptId()));
-        item.setScale(resolveConcept(metadata.scaleConceptId()));
         item.setDescription(metadata.description());
         item.setTitle(null);
         item.setFormatConcept(null);
@@ -296,7 +295,6 @@ public class DocumentImportDraftService {
             String identifier,
             Long typeConceptId,
             Long natureConceptId,
-            Long scaleConceptId,
             String description,
             Set<Long> projectIds,
             Set<Long> recordingUnitIds,

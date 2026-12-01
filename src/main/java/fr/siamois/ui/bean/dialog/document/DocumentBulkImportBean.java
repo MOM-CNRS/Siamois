@@ -420,7 +420,7 @@ public class DocumentBulkImportBean implements Serializable {
 
     /**
      * Copies all editable fields from the focused row onto marked rows
-     * (type, nature, scale, description, projects, UE, finds, places).
+     * (type, nature, description, projects, UE, finds, places).
      * Identifiers are re-suggested per target when the user has not edited them.
      */
     public void applyConceptsToMarked() {
@@ -435,7 +435,6 @@ public class DocumentBulkImportBean implements Serializable {
         for (BulkDocumentRow target : targets) {
             target.setType(source.getType());
             target.setNature(source.getNature());
-            target.setScale(source.getScale());
             target.setDescription(source.getDescription());
             if (isProjectFieldLocked()) {
                 ensureLockedProject(target);
@@ -573,7 +572,6 @@ public class DocumentBulkImportBean implements Serializable {
                 row.getIdentifier(),
                 conceptId(row.getType()),
                 conceptId(row.getNature()),
-                conceptId(row.getScale()),
                 row.getDescription(),
                 row.getProjects().stream().map(ActionUnitDTO::getId).filter(Objects::nonNull).collect(Collectors.toSet()),
                 row.getRecordingUnits().stream().map(RecordingUnitSummaryDTO::getId).filter(Objects::nonNull).collect(Collectors.toSet()),
@@ -957,11 +955,6 @@ public class DocumentBulkImportBean implements Serializable {
     public List<ConceptAutocompleteDTO> autocompleteNature(String input) throws NoConfigForFieldException {
         return fieldConfigurationService.fetchAutocomplete(
                 sessionSettingsBean.getUserInfo(), Document.NATURE_FIELD_CODE, input);
-    }
-
-    public List<ConceptAutocompleteDTO> autocompleteScale(String input) throws NoConfigForFieldException {
-        return fieldConfigurationService.fetchAutocomplete(
-                sessionSettingsBean.getUserInfo(), Document.SCALE_FIELD_CODE, input);
     }
 
     public void onTypeChange() {
@@ -1375,7 +1368,6 @@ public class DocumentBulkImportBean implements Serializable {
             document.setIdentifier(row.getIdentifier().trim());
         }
         document.replaceNatureBy(resolveConcept(row.getNature()));
-        document.setScale(resolveConcept(row.getScale()));
         document.setDescription(row.getDescription() == null ? null : row.getDescription().trim());
         document.setFileName(row.getFileName());
         document.setMimeType(row.getContentType());
@@ -1502,7 +1494,6 @@ public class DocumentBulkImportBean implements Serializable {
         private boolean identifierEdited;
         private ConceptAutocompleteDTO type;
         private ConceptAutocompleteDTO nature;
-        private ConceptAutocompleteDTO scale;
         private String description;
         private List<ActionUnitDTO> projects = new ArrayList<>();
         private List<RecordingUnitSummaryDTO> recordingUnits = new ArrayList<>();
@@ -1540,7 +1531,6 @@ public class DocumentBulkImportBean implements Serializable {
         row.setIdentifierEdited(StringUtils.hasText(item.getIdentifier()));
         row.setType(toAutocomplete(item.getType()));
         row.setNature(toAutocomplete(item.getNature()));
-        row.setScale(toAutocomplete(item.getScale()));
         row.setDescription(item.getDescription());
         row.setProjects(item.getProjects().stream().map(actionUnitMapper::convert).collect(Collectors.toCollection(ArrayList::new)));
         row.setRecordingUnits(item.getRecordingUnits().stream().map(recordingUnitSummaryMapper::convert).collect(Collectors.toCollection(ArrayList::new)));

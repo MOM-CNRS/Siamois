@@ -161,7 +161,7 @@ class DocumentImportDraftServiceTest {
         when(draftRepository.save(draft)).thenReturn(draft);
 
         DocumentImportDraftService.ItemMetadata meta = new DocumentImportDraftService.ItemMetadata(
-                "DOC-1", null, null, null, null,
+                "DOC-1", null, null, null,
                 Set.of(), Set.of(), Set.of(), Set.of());
 
         DocumentImportItem updated = service.updateItemMetadata(7L, 10L, 55L, meta);
@@ -393,7 +393,7 @@ class DocumentImportDraftServiceTest {
         when(itemRepository.findByIdAndDraftId(55L, 3L)).thenReturn(Optional.empty());
 
         DocumentImportDraftService.ItemMetadata meta = new DocumentImportDraftService.ItemMetadata(
-                "T", null, null, null, null, Set.of(), Set.of(), Set.of(), Set.of());
+                "T", null, null, null, Set.of(), Set.of(), Set.of(), Set.of());
 
         assertThatThrownBy(() -> service.updateItemMetadata(7L, 10L, 55L, meta))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -401,7 +401,7 @@ class DocumentImportDraftServiceTest {
     }
 
     @Test
-    void updateItemMetadata_resolvesTypeNatureScaleAndDescription() {
+    void updateItemMetadata_resolvesTypeNatureAndDescription() {
         when(draftRepository.findByPersonIdAndInstitutionId(7L, 10L)).thenReturn(Optional.of(draft));
         DocumentImportItem item = blankItem(55L);
         item.setTitle("old");
@@ -412,14 +412,11 @@ class DocumentImportDraftServiceTest {
         type.setId(10L);
         Concept nature = new Concept();
         nature.setId(20L);
-        Concept scale = new Concept();
-        scale.setId(30L);
         when(conceptRepository.findById(10L)).thenReturn(Optional.of(type));
         when(conceptRepository.findById(20L)).thenReturn(Optional.of(nature));
-        when(conceptRepository.findById(30L)).thenReturn(Optional.of(scale));
 
         DocumentImportDraftService.ItemMetadata meta = new DocumentImportDraftService.ItemMetadata(
-                "  DOC-9  ", 10L, 20L, 30L, "  Une description  ",
+                "  DOC-9  ", 10L, 20L, "  Une description  ",
                 null, null, null, null);
 
         DocumentImportItem updated = service.updateItemMetadata(7L, 10L, 55L, meta);
@@ -427,7 +424,6 @@ class DocumentImportDraftServiceTest {
         assertThat(updated.getIdentifier()).isEqualTo("DOC-9");
         assertThat(updated.getType()).isSameAs(type);
         assertThat(updated.getNature()).isSameAs(nature);
-        assertThat(updated.getScale()).isSameAs(scale);
         assertThat(updated.getDescription()).isEqualTo("Une description");
         assertThat(updated.getTitle()).isNull();
         assertThat(updated.getFormatConcept()).isNull();
@@ -535,7 +531,7 @@ class DocumentImportDraftServiceTest {
     @Test
     void itemMetadata_blankIdentifierAndDescriptionBecomeNull() {
         DocumentImportDraftService.ItemMetadata blank =
-                new DocumentImportDraftService.ItemMetadata("   ", null, null, null, "  ", null, null, null, null);
+                new DocumentImportDraftService.ItemMetadata("   ", null, null, "  ", null, null, null, null);
         assertThat(blank.identifier()).isNull();
         assertThat(blank.description()).isNull();
     }

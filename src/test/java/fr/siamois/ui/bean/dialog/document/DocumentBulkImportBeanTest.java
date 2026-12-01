@@ -646,16 +646,12 @@ class DocumentBulkImportBeanTest {
     }
 
     @Test
-    void autocompleteNatureAndScale_delegateToFieldConfiguration() throws Exception {
+    void autocompleteNature_delegatesToFieldConfiguration() throws Exception {
         ConceptAutocompleteDTO nature = new ConceptAutocompleteDTO(conceptDto(1L), "Nature", "fr");
-        ConceptAutocompleteDTO scale = new ConceptAutocompleteDTO(conceptDto(2L), "Scale", "fr");
         when(fieldConfigurationService.fetchAutocomplete(any(), eq(Document.NATURE_FIELD_CODE), eq("n")))
                 .thenReturn(List.of(nature));
-        when(fieldConfigurationService.fetchAutocomplete(any(), eq(Document.SCALE_FIELD_CODE), eq("s")))
-                .thenReturn(List.of(scale));
 
         assertThat(bean.autocompleteNature("n")).containsExactly(nature);
-        assertThat(bean.autocompleteScale("s")).containsExactly(scale);
     }
 
     @Test
