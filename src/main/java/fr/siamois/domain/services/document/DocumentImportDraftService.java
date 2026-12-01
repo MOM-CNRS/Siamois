@@ -26,6 +26,7 @@ import org.springframework.util.StringUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -131,6 +132,8 @@ public class DocumentImportDraftService {
         item.setDraft(draft);
         item.setClientKey(UUID.randomUUID().toString());
         item.setOriginalFileName(originalFileName);
+        item.setTitle(defaultTitle(originalFileName));
+        item.setFormat(defaultFormat(originalFileName));
         item.setContentType(contentType);
         item.setFileSize((long) bytes.length);
         item.setMd5Sum(md5);
@@ -145,6 +148,27 @@ public class DocumentImportDraftService {
         draftRepository.save(draft); // touch updated_at
         initializeTargets(saved);
         return saved;
+    }
+
+    /** The title a file starts with: its name without the extension (the format field carries that one). */
+    public static String defaultTitle(String fileName) {
+        if (fileName == null) {
+            return null;
+        }
+        int dot = extensionStart(fileName);
+        return dot < 0 ? fileName : fileName.substring(0, dot);
+    }
+
+    /** The format a file starts with: its extension in lower case, or {@code null} when it has none. */
+    public static String defaultFormat(String fileName) {
+        int dot = fileName == null ? -1 : extensionStart(fileName);
+        return dot < 0 ? null : fileName.substring(dot + 1).toLowerCase(Locale.ROOT);
+    }
+
+    /** Position of the extension's dot; -1 for « readme », « .gitignore » or a trailing dot. */
+    private static int extensionStart(String fileName) {
+        int dot = fileName.lastIndexOf('.');
+        return dot <= 0 || dot == fileName.length() - 1 ? -1 : dot;
     }
 
     private void applyDefaultTargets(DocumentImportItem item, ItemDefaults defaults) {
@@ -176,10 +200,12 @@ public class DocumentImportDraftService {
                 .orElseThrow(() -> new IllegalArgumentException("Item not found: " + itemId));
 
         item.setIdentifier(metadata.identifier());
+        item.setIdentifierEdited(metadata.identifierEdited());
         item.setType(resolveConcept(metadata.typeConceptId()));
         item.setNature(resolveConcept(metadata.natureConceptId()));
         item.setDescription(metadata.description());
-        item.setTitle(null);
+        item.setTitle(metadata.title());
+        item.setFormat(metadata.format());
         item.setFormatConcept(null);
         item.setStatus(DocumentImportItemStatus.DRAFT);
         item.setErrorMessage(null);
@@ -293,6 +319,9 @@ public class DocumentImportDraftService {
     /** Full metadata snapshot for one item (replace semantics for targets). */
     public record ItemMetadata(
             String identifier,
+            boolean identifierEdited,
+            String title,
+            String format,
             Long typeConceptId,
             Long natureConceptId,
             String description,
@@ -307,6 +336,8 @@ public class DocumentImportDraftService {
             findIds = findIds == null ? Set.of() : Set.copyOf(findIds);
             placeIds = placeIds == null ? Set.of() : Set.copyOf(placeIds);
             identifier = StringUtils.hasText(identifier) ? identifier.trim() : null;
+            title = StringUtils.hasText(title) ? title.trim() : null;
+            format = StringUtils.hasText(format) ? format.trim() : null;
             description = description == null ? null : description.trim();
             if (description != null && description.isEmpty()) {
                 description = null;

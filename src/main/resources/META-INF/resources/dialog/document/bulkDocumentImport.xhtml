@@ -132,6 +132,31 @@
                      * start/stop, not by oncomplete (once per file). Files go one at a time, so « stop » can fire
                      * between two of them: hiding waits a moment for the next « start ».
                      */
+                    /* Filter chips: their editors are plain popovers kept inside the form, so their inputs are posted. */
+                    openFilter: function (key) {
+                        $('.sia-bulk-chip').removeClass('sia-bulk-open');
+                        var chip = $('.sia-bulk-chip-' + key).addClass('sia-bulk-open');
+                        chip.find('input[type="text"]').trigger('focus');
+                    },
+                    bindFilterChips: function () {
+                        $(document)
+                            .off('.siaBulkChips')
+                            .on('click.siaBulkChips', function (e) {
+                                // The clicked element may be gone already, re-rendered by its own request.
+                                if (!document.contains(e.target)) {
+                                    return;
+                                }
+                                var toggle = $(e.target).closest('[data-sia-popover="toggle"]');
+                                if (toggle.length) {
+                                    var chip = toggle.closest('.sia-bulk-chip');
+                                    var wasOpen = chip.hasClass('sia-bulk-open');
+                                    $('.sia-bulk-chip').removeClass('sia-bulk-open');
+                                    chip.toggleClass('sia-bulk-open', !wasOpen);
+                                } else if (!$(e.target).closest('.sia-bulk-popover').length) {
+                                    $('.sia-bulk-chip').removeClass('sia-bulk-open');
+                                }
+                            });
+                    },
                     bindSplitter: function () {
                         // The share is held on <html>: it survives the AJAX updates that re-render the panels.
                         var setShare = function (percent) {
@@ -202,6 +227,7 @@
                 };
                 window.SiaBulkDocDialog.bindUploadOverlay();
                 window.SiaBulkDocDialog.bindSplitter();
+                window.SiaBulkDocDialog.bindFilterChips();
                 //]]>
             </script>
 
@@ -1244,19 +1270,115 @@
                     background: #fff;
                     border-bottom: 1px solid #e0ebe4;
                 }
-                .sia-bulk-filter-mode {
-                    height: 2.2rem;
-                    border: 1px solid #ced4da;
-                    border-radius: 4px;
+                .sia-bulk-chip {
+                    position: relative;
+                }
+                .sia-bulk-chip-add {
+                    order: 99;
+                }
+                .sia-bulk-chip .filter-like {
+                    display: inline-flex;
+                    align-items: center;
+                    border: 1px solid var(--siamois-green-light-200, #cfe3d4);
+                    border-radius: 999px;
+                    background: var(--siamois-green-light-100, #eaf5ec);
+                }
+                .sia-bulk-chip-body,
+                .sia-bulk-chip-add-button {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 0.35rem;
+                    padding: 0.2rem 0.35rem 0.2rem 0.65rem;
+                    border: none;
+                    background: transparent;
+                    font: inherit;
+                    font-size: 0.8rem;
+                    color: #2f3b34;
+                    cursor: pointer;
+                }
+                .sia-bulk-chip-add-button {
+                    padding-right: 0.65rem;
+                    border: 1px dashed #b7c9bc;
+                    border-radius: 999px;
+                    color: #5a675f;
+                }
+                .sia-bulk-chip-label {
+                    font-weight: 650;
+                }
+                .sia-bulk-chip-value {
+                    max-width: 12rem;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+                .sia-bulk-chip-value:empty {
+                    display: none;
+                }
+                .sia-bulk-chip-chevron {
+                    font-size: 0.65rem;
+                }
+                .sia-bulk-chip-remove {
+                    display: inline-flex;
+                    align-items: center;
+                    padding: 0.2rem 0.45rem 0.2rem 0.15rem;
+                    color: #5a675f !important;
+                }
+                .sia-bulk-popover {
+                    display: none;
+                    position: absolute;
+                    top: calc(100% + 0.3rem);
+                    left: 0;
+                    z-index: 20;
+                    min-width: 16rem;
+                    padding: 0.55rem 0.65rem;
+                    border: 1px solid #d7e0da;
+                    border-radius: 8px;
                     background: #fff;
+                    box-shadow: 0 6px 20px rgba(30, 50, 40, 0.16);
                 }
-                .sia-bulk-filters .sia-bulk-filter-name {
-                    flex: 1 1 10rem;
-                    min-width: 8rem;
+                .sia-bulk-chip.sia-bulk-open > .sia-bulk-popover {
+                    display: block;
                 }
-                .sia-bulk-filter-menu {
-                    flex: 0 1 11rem;
-                    min-width: 8rem;
+                .sia-bulk-popover-header {
+                    display: flex;
+                    align-items: center;
+                    gap: 0.4rem;
+                    margin-bottom: 0.45rem;
+                    font-size: 0.8rem;
+                    color: #66706a;
+                    white-space: nowrap;
+                }
+                .sia-bulk-filter-operator {
+                    border: none;
+                    background: transparent;
+                    font: inherit;
+                    font-weight: 650;
+                    color: #2f3b34;
+                    cursor: pointer;
+                }
+                .sia-bulk-popover-value .sia-bulk-filter-text {
+                    width: 100%;
+                }
+                .sia-bulk-filter-choices {
+                    display: block;
+                    max-height: 15rem;
+                    overflow: auto;
+                    font-size: 0.82rem;
+                }
+                .sia-bulk-picker {
+                    min-width: 12rem;
+                    padding: 0.3rem;
+                }
+                .sia-bulk-picker .sia-bulk-picker-item {
+                    display: block;
+                    padding: 0.35rem 0.55rem;
+                    border-radius: 5px;
+                    font-size: 0.82rem;
+                    color: #2f3b34;
+                    text-decoration: none;
+                }
+                .sia-bulk-picker .sia-bulk-picker-item:hover {
+                    background: var(--siamois-green-light-100, #eaf5ec);
                 }
                 .sia-bulk-sort {
                     display: inline-flex;
@@ -1273,6 +1395,26 @@
                 }
                 .sia-bulk-summary-table .ui-datatable-thead > tr > th:first-child {
                     text-align: center;
+                }
+                .sia-bulk-panel-list-title-row {
+                    display: flex;
+                    align-items: center;
+                    gap: 0.4rem;
+                }
+                .sia-bulk-doc-dialog .sia-bulk-split > .sia-bulk-panel-list {
+                    overflow: visible;
+                }
+                .sia-bulk-identifier {
+                    display: flex;
+                }
+                .sia-bulk-identifier .ui-inputtext {
+                    flex: 1 1 auto;
+                    min-width: 0;
+                    width: 1%;
+                }
+                .sia-bulk-identifier .ui-button {
+                    flex: 0 0 2.6rem;
+                    width: 2.6rem;
                 }
             </style>
 
@@ -1365,11 +1507,8 @@
                                         <i class="pi pi-list"/>
                                     </span>
                                     <div class="sia-bulk-panel-list-titles">
-                                        <h3 class="sia-bulk-panel-list-title">#{langBean.msg('documents.bulk.summaryTitle')}</h3>
-                                        <p class="sia-bulk-panel-list-hint">#{langBean.msg('documents.bulk.summaryHint')}</p>
-                                    </div>
-                                </div>
-                                <div class="sia-bulk-panel-list-actions">
+                                        <div class="sia-bulk-panel-list-title-row">
+                                            <h3 class="sia-bulk-panel-list-title">#{langBean.msg('documents.bulk.summaryTitle')}</h3>
                                     <h:panelGroup id="listCount">
                                         <h:panelGroup rendered="#{not empty documentBulkImportBean.rows}"
                                                       styleClass="sia-bulk-panel-list-count">
@@ -1378,49 +1517,160 @@
                                             #{documentBulkImportBean.rows.size()}
                                         </h:panelGroup>
                                     </h:panelGroup>
+                                        </div>
+                                        <p class="sia-bulk-panel-list-hint">#{langBean.msg('documents.bulk.summaryHint')}</p>
+                                    </div>
                                 </div>
                             </div>
                             <h:panelGroup id="listFilters" layout="block" styleClass="sia-bulk-filters">
-                                <h:selectOneMenu value="#{documentBulkImportBean.listState.nameMode}"
-                                                 styleClass="sia-bulk-filter-mode"
-                                                 title="#{langBean.msg('documents.bulk.filter.nameMode')}">
-                                    <f:selectItem itemValue="CONTAINS" itemLabel="#{langBean.msg('documents.bulk.filter.contains')}"/>
-                                    <f:selectItem itemValue="STARTS_WITH" itemLabel="#{langBean.msg('documents.bulk.filter.startsWith')}"/>
-                                    <p:ajax event="change" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel" global="false"/>
-                                </h:selectOneMenu>
-                                <p:inputText value="#{documentBulkImportBean.listState.nameQuery}"
-                                             placeholder="#{langBean.msg('documents.bulk.filter.name')}"
-                                             onkeydown="if (event.key === 'Enter') { event.preventDefault(); }"
-                                             styleClass="sia-bulk-filter-name">
-                                    <p:ajax event="keyup" delay="300" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel" global="false"/>
-                                </p:inputText>
-                                <p:selectCheckboxMenu id="typeFilter"
-                                                      value="#{documentBulkImportBean.listState.types}"
-                                                      label="#{langBean.msg('documents.bulk.type')}"
-                                                      multiple="true"
-                                                      filter="true" filterMatchMode="contains"
-                                                      scrollHeight="240"
-                                                      styleClass="sia-bulk-filter-menu">
-                                    <f:selectItems value="#{documentBulkImportBean.typeFilterOptions}"/>
-                                    <p:ajax event="change" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel" global="false"/>
-                                    <p:ajax event="toggleSelect" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel" global="false"/>
-                                </p:selectCheckboxMenu>
-                                <p:selectCheckboxMenu id="stateFilter"
-                                                      value="#{documentBulkImportBean.listState.states}"
-                                                      label="#{langBean.msg('documents.bulk.status')}"
-                                                      multiple="true"
-                                                      scrollHeight="240"
-                                                      styleClass="sia-bulk-filter-menu">
-                                    <f:selectItems value="#{documentBulkImportBean.stateFilterOptions}"/>
-                                    <p:ajax event="change" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel" global="false"/>
-                                    <p:ajax event="toggleSelect" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel" global="false"/>
-                                </p:selectCheckboxMenu>
-                                <p:commandButton value="#{langBean.msg('documents.bulk.filter.clear')}"
-                                                 action="#{documentBulkImportBean.clearFilters}"
-                                                 process="@this"
-                                                 update="bulkDocumentImport:listFilters bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel"
-                                                 styleClass="ui-button-flat ui-button-sm"
-                                                 global="false"/>
+                                <h:panelGroup rendered="#{documentBulkImportBean.listState.isShown('name')}"
+                                              layout="block" styleClass="sia-bulk-chip sia-bulk-chip-name"
+                                              style="order: #{documentBulkImportBean.listState.shownFilters.indexOf('name')}">
+                                    <span class="filter-like">
+                                        <button type="button" class="sia-bulk-chip-body" data-sia-popover="toggle">
+                                            <i class="bi bi-fonts" aria-hidden="true"/>
+                                            <span class="sia-bulk-chip-label">#{langBean.msg('documents.bulk.filter.name')}</span>
+                                            <h:outputText id="nameSummary" styleClass="sia-bulk-chip-value"
+                                                          value="#{documentBulkImportBean.filterSummary('name')}"/>
+                                            <i class="bi bi-chevron-down sia-bulk-chip-chevron" aria-hidden="true"/>
+                                        </button>
+                                        <p:commandLink action="#{documentBulkImportBean.removeFilter('name')}"
+                                                       process="@this"
+                                                       update="bulkDocumentImport:listFilters bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel"
+                                                       styleClass="sia-bulk-chip-remove"
+                                                       title="#{langBean.msg('documents.bulk.filter.remove')}"
+                                                       global="false">
+                                            <i class="bi bi-x" aria-hidden="true"/>
+                                        </p:commandLink>
+                                    </span>
+                                    <div class="sia-bulk-popover">
+                                        <div class="sia-bulk-popover-header">
+                                            <span>#{langBean.msg('documents.bulk.filter.name')}</span>
+                                            <h:selectOneMenu value="#{documentBulkImportBean.listState.nameMode}" styleClass="sia-bulk-filter-operator">
+                                                <f:selectItem itemValue="CONTAINS" itemLabel="#{langBean.msg('documents.bulk.filter.contains')}"/>
+                                                <f:selectItem itemValue="STARTS_WITH" itemLabel="#{langBean.msg('documents.bulk.filter.startsWith')}"/>
+                                                <p:ajax event="change" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:nameSummary" global="false"/>
+                                            </h:selectOneMenu>
+                                        </div>
+                                        <div class="sia-bulk-popover-value">
+                                            <p:inputText value="#{documentBulkImportBean.listState.nameQuery}"
+                                                         placeholder="#{langBean.msg('documents.bulk.filter.value')}"
+                                                         onkeydown="if (event.key === 'Enter') { event.preventDefault(); }"
+                                                         styleClass="sia-bulk-filter-text">
+                                                <p:ajax event="keyup" delay="300" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:nameSummary" global="false"/>
+                                            </p:inputText>
+                                        </div>
+                                    </div>
+                                </h:panelGroup>
+                                <h:panelGroup rendered="#{documentBulkImportBean.listState.isShown('type')}"
+                                              layout="block" styleClass="sia-bulk-chip sia-bulk-chip-type"
+                                              style="order: #{documentBulkImportBean.listState.shownFilters.indexOf('type')}">
+                                    <span class="filter-like">
+                                        <button type="button" class="sia-bulk-chip-body" data-sia-popover="toggle">
+                                            <i class="bi bi-list-ul" aria-hidden="true"/>
+                                            <span class="sia-bulk-chip-label">#{langBean.msg('documents.bulk.type')}</span>
+                                            <h:outputText id="typeSummary" styleClass="sia-bulk-chip-value"
+                                                          value="#{documentBulkImportBean.filterSummary('type')}"/>
+                                            <i class="bi bi-chevron-down sia-bulk-chip-chevron" aria-hidden="true"/>
+                                        </button>
+                                        <p:commandLink action="#{documentBulkImportBean.removeFilter('type')}"
+                                                       process="@this"
+                                                       update="bulkDocumentImport:listFilters bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel"
+                                                       styleClass="sia-bulk-chip-remove"
+                                                       title="#{langBean.msg('documents.bulk.filter.remove')}"
+                                                       global="false">
+                                            <i class="bi bi-x" aria-hidden="true"/>
+                                        </p:commandLink>
+                                    </span>
+                                    <div class="sia-bulk-popover">
+                                        <div class="sia-bulk-popover-header">
+                                            <span>#{langBean.msg('documents.bulk.type')}</span>
+                                            <h:selectOneMenu value="#{documentBulkImportBean.listState.typeOperator}" styleClass="sia-bulk-filter-operator">
+                                                <f:selectItem itemValue="IN" itemLabel="#{langBean.msg('documents.bulk.filter.is')}"/>
+                                                <f:selectItem itemValue="NOT_IN" itemLabel="#{langBean.msg('documents.bulk.filter.isNot')}"/>
+                                                <p:ajax event="change" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:typeSummary" global="false"/>
+                                            </h:selectOneMenu>
+                                        </div>
+                                        <div class="sia-bulk-popover-value">
+                                            <p:selectManyCheckbox value="#{documentBulkImportBean.listState.types}" layout="pageDirection"
+                                                                  styleClass="sia-bulk-filter-choices">
+                                                <f:selectItems value="#{documentBulkImportBean.typeFilterOptions}"/>
+                                                <p:ajax event="change" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:typeSummary" global="false"/>
+                                            </p:selectManyCheckbox>
+                                        </div>
+                                    </div>
+                                </h:panelGroup>
+                                <h:panelGroup rendered="#{documentBulkImportBean.listState.isShown('state')}"
+                                              layout="block" styleClass="sia-bulk-chip sia-bulk-chip-state"
+                                              style="order: #{documentBulkImportBean.listState.shownFilters.indexOf('state')}">
+                                    <span class="filter-like">
+                                        <button type="button" class="sia-bulk-chip-body" data-sia-popover="toggle">
+                                            <i class="bi bi-list-ul" aria-hidden="true"/>
+                                            <span class="sia-bulk-chip-label">#{langBean.msg('documents.bulk.status')}</span>
+                                            <h:outputText id="stateSummary" styleClass="sia-bulk-chip-value"
+                                                          value="#{documentBulkImportBean.filterSummary('state')}"/>
+                                            <i class="bi bi-chevron-down sia-bulk-chip-chevron" aria-hidden="true"/>
+                                        </button>
+                                        <p:commandLink action="#{documentBulkImportBean.removeFilter('state')}"
+                                                       process="@this"
+                                                       update="bulkDocumentImport:listFilters bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel"
+                                                       styleClass="sia-bulk-chip-remove"
+                                                       title="#{langBean.msg('documents.bulk.filter.remove')}"
+                                                       global="false">
+                                            <i class="bi bi-x" aria-hidden="true"/>
+                                        </p:commandLink>
+                                    </span>
+                                    <div class="sia-bulk-popover">
+                                        <div class="sia-bulk-popover-header">
+                                            <span>#{langBean.msg('documents.bulk.status')}</span>
+                                            <h:selectOneMenu value="#{documentBulkImportBean.listState.stateOperator}" styleClass="sia-bulk-filter-operator">
+                                                <f:selectItem itemValue="IN" itemLabel="#{langBean.msg('documents.bulk.filter.is')}"/>
+                                                <f:selectItem itemValue="NOT_IN" itemLabel="#{langBean.msg('documents.bulk.filter.isNot')}"/>
+                                                <p:ajax event="change" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:stateSummary" global="false"/>
+                                            </h:selectOneMenu>
+                                        </div>
+                                        <div class="sia-bulk-popover-value">
+                                            <p:selectManyCheckbox value="#{documentBulkImportBean.listState.states}" layout="pageDirection"
+                                                                  styleClass="sia-bulk-filter-choices">
+                                                <f:selectItems value="#{documentBulkImportBean.stateFilterOptions}"/>
+                                                <p:ajax event="change" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:stateSummary" global="false"/>
+                                            </p:selectManyCheckbox>
+                                        </div>
+                                    </div>
+                                </h:panelGroup>
+                                <h:panelGroup rendered="#{documentBulkImportBean.listState.filterAvailable}"
+                                              layout="block" styleClass="sia-bulk-chip sia-bulk-chip-add">
+                                    <button type="button" class="sia-bulk-chip-add-button" data-sia-popover="toggle">
+                                        <i class="bi bi-plus" aria-hidden="true"/>
+                                        #{langBean.msg(documentBulkImportBean.listState.shownFilters.isEmpty() ? 'documents.bulk.filter.add' : 'documents.bulk.filter.one')}
+                                    </button>
+                                    <div class="sia-bulk-popover sia-bulk-picker">
+                                            <p:commandLink value="#{langBean.msg('documents.bulk.filter.name')}"
+                                                           action="#{documentBulkImportBean.addFilter('name')}"
+                                                           rendered="#{not documentBulkImportBean.listState.isShown('name')}"
+                                                           process="@this"
+                                                           update="bulkDocumentImport:listFilters"
+                                                           oncomplete="SiaBulkDocDialog.openFilter('name');"
+                                                           styleClass="sia-bulk-picker-item"
+                                                           global="false"/>
+                                            <p:commandLink value="#{langBean.msg('documents.bulk.type')}"
+                                                           action="#{documentBulkImportBean.addFilter('type')}"
+                                                           rendered="#{not documentBulkImportBean.listState.isShown('type')}"
+                                                           process="@this"
+                                                           update="bulkDocumentImport:listFilters"
+                                                           oncomplete="SiaBulkDocDialog.openFilter('type');"
+                                                           styleClass="sia-bulk-picker-item"
+                                                           global="false"/>
+                                            <p:commandLink value="#{langBean.msg('documents.bulk.status')}"
+                                                           action="#{documentBulkImportBean.addFilter('state')}"
+                                                           rendered="#{not documentBulkImportBean.listState.isShown('state')}"
+                                                           process="@this"
+                                                           update="bulkDocumentImport:listFilters"
+                                                           oncomplete="SiaBulkDocDialog.openFilter('state');"
+                                                           styleClass="sia-bulk-picker-item"
+                                                           global="false"/>
+                                    </div>
+                                </h:panelGroup>
                             </h:panelGroup>
                             <p:dataTable id="rowsTable"
                                          widgetVar="bulkDocRowsTable"
@@ -1638,20 +1888,45 @@
                                                     ajaxProcessTargets="@this"/>
                                         </div>
                                         <div class="sia-bulk-field">
-                                            <p:outputLabel for="bulkIdentifier" value="#{langBean.msg('documents.bulk.identifier')}" styleClass="sia-bulk-field-label"/>
-                                            <p:inputText id="bulkIdentifier"
-                                                         value="#{documentBulkImportBean.selectedRow.identifier}"
-                                                         required="true"
-                                                         maxlength="#{documentBulkImportBean.maxIdentifierLength()}">
+                                            <p:outputLabel for="bulkTitle" value="#{langBean.msg('documents.bulk.titleField')} *" styleClass="sia-bulk-field-label"/>
+                                            <p:inputText id="bulkTitle"
+                                                         value="#{documentBulkImportBean.selectedRow.title}"
+                                                         maxlength="#{documentBulkImportBean.maxTitleLength()}">
                                                 <p:ajax event="keyup" delay="300"
-                                                        listener="#{documentBulkImportBean.onIdentifierInput}"
+                                                        listener="#{documentBulkImportBean.persistSelectedRow}"
                                                         update="bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
                                                         process="@this" global="false"/>
                                                 <p:ajax event="blur"
-                                                        listener="#{documentBulkImportBean.onIdentifierInput}"
+                                                        listener="#{documentBulkImportBean.persistSelectedRow}"
                                                         update="bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
                                                         process="@this" global="false"/>
                                             </p:inputText>
+                                        </div>
+                                        <div class="sia-bulk-field">
+                                            <p:outputLabel for="bulkIdentifier" value="#{langBean.msg('documents.bulk.identifier')}" styleClass="sia-bulk-field-label"/>
+                                            <div class="ui-inputgroup sia-bulk-identifier">
+                                            <p:inputText id="bulkIdentifier"
+                                                         value="#{documentBulkImportBean.selectedRow.identifier}"
+                                                         placeholder="#{documentBulkImportBean.identifierPlaceholder()}"
+                                                         maxlength="#{documentBulkImportBean.maxIdentifierLength()}">
+                                                <p:ajax event="keyup" delay="300"
+                                                        listener="#{documentBulkImportBean.onIdentifierInput}"
+                                                        update="bulkDocumentImport:bulkRegenerate bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
+                                                        process="@this" global="false"/>
+                                                <p:ajax event="blur"
+                                                        listener="#{documentBulkImportBean.onIdentifierInput}"
+                                                        update="bulkDocumentImport:bulkRegenerate bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
+                                                        process="@this" global="false"/>
+                                            </p:inputText>
+                                                <p:commandButton id="bulkRegenerate"
+                                                                 icon="pi pi-refresh"
+                                                                 action="#{documentBulkImportBean.regenerateIdentifier}"
+                                                                 process="@this"
+                                                                 update="bulkDocumentImport:detailPanel bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
+                                                                 disabled="#{documentBulkImportBean.selectedRow.type == null}"
+                                                                 title="#{langBean.msg('documents.bulk.identifierRegenerate')}"
+                                                                 global="false"/>
+                                            </div>
                                         </div>
                                     </div>
 
@@ -1670,6 +1945,21 @@
                                                         ajaxUpdateTargets="bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
                                                         ajaxProcessTargets="@this"/>
                                             </div>
+                                        </div>
+                                        <div class="sia-bulk-field">
+                                            <p:outputLabel for="bulkFormat" value="#{langBean.msg('documents.bulk.format')}" styleClass="sia-bulk-field-label"/>
+                                            <p:inputText id="bulkFormat"
+                                                         value="#{documentBulkImportBean.selectedRow.format}"
+                                                         maxlength="255">
+                                                <p:ajax event="keyup" delay="300"
+                                                        listener="#{documentBulkImportBean.persistSelectedRow}"
+                                                        update="bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
+                                                        process="@this" global="false"/>
+                                                <p:ajax event="blur"
+                                                        listener="#{documentBulkImportBean.persistSelectedRow}"
+                                                        update="bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
+                                                        process="@this" global="false"/>
+                                            </p:inputText>
                                         </div>
                                         <div class="sia-bulk-field">
                                             <p:outputLabel for="bulkDescription" value="#{langBean.msg('documents.bulk.description')}" styleClass="sia-bulk-field-label"/>

@@ -320,6 +320,7 @@ class DocumentBulkImportBeanTest {
         row.setItemId(1L);
         row.setMd5Sum("abc");
         row.setType(mock(ConceptAutocompleteDTO.class));
+        row.setTitle("Titre");
         row.setIdentifier("DOC-1");
         ActionUnitDTO project = new ActionUnitDTO();
         project.setId(1L);
@@ -339,6 +340,7 @@ class DocumentBulkImportBeanTest {
         row.setItemId(1L);
         row.setMd5Sum("abc");
         row.setType(mock(ConceptAutocompleteDTO.class));
+        row.setTitle("Titre");
         ActionUnitDTO project = new ActionUnitDTO();
         project.setId(1L);
         row.getProjects().add(project);
@@ -360,6 +362,7 @@ class DocumentBulkImportBeanTest {
         ready.setItemId(1L);
         ready.setMd5Sum("abc");
         ready.setType(mock(ConceptAutocompleteDTO.class));
+        ready.setTitle("Titre");
         ready.setIdentifier("DOC-READY");
         ActionUnitDTO project = new ActionUnitDTO();
         project.setId(1L);
@@ -370,6 +373,7 @@ class DocumentBulkImportBeanTest {
         incomplete.setItemId(2L);
         incomplete.setMd5Sum("def");
         incomplete.setType(mock(ConceptAutocompleteDTO.class));
+        incomplete.setTitle("Titre");
 
         bean.getRows().add(ready);
         bean.getRows().add(incomplete);
@@ -576,7 +580,8 @@ class DocumentBulkImportBeanTest {
         row.getProjects().add(project);
         bean.setSelectedRow(row);
 
-        when(documentService.suggestAttachmentBasedIdentifier(any(), any(), any(), any()))
+        stubTypeConcept();
+        when(documentService.suggestIdentifier(any(Document.class), anyCollection()))
                 .thenReturn("Fouille_000001");
 
         bean.onTypeChange();
@@ -608,7 +613,8 @@ class DocumentBulkImportBeanTest {
         bean.getRows().add(row);
         bean.setSelectedRow(row);
         bean.setDefaultProject(project);
-        when(documentService.suggestAttachmentBasedIdentifier(any(), any(), any(), any()))
+        stubTypeConcept();
+        when(documentService.suggestIdentifier(any(Document.class), anyCollection()))
                 .thenReturn("Fouille_000099");
 
         bean.onProjectsChange();
@@ -751,6 +757,8 @@ class DocumentBulkImportBeanTest {
         assertThat(bean.rowReadinessLabel(row)).isEqualTo("documents.typeRequired");
 
         row.setType(mock(ConceptAutocompleteDTO.class));
+
+        row.setTitle("Titre");
         assertThat(bean.rowReadinessLabel(row)).isEqualTo("documents.bulk.identifierRequired");
 
         row.setIdentifier("DOC-1");
@@ -881,7 +889,7 @@ class DocumentBulkImportBeanTest {
             bean.onAttachmentTargetsChange();
         }).doesNotThrowAnyException();
 
-        verify(documentService, never()).suggestAttachmentBasedIdentifier(any(), any(), any(), any());
+        verify(documentService, never()).suggestIdentifier(any(Document.class), anyCollection());
         verify(draftService, never()).updateItemMetadata(anyLong(), anyLong(), anyLong(), any());
         verifyNoInteractions(actionUnitService, recordingUnitService, specimenService);
     }
@@ -889,7 +897,7 @@ class DocumentBulkImportBeanTest {
     @Test
     void refreshSuggestedIdentifier_skipsIncompleteRowsAndSuggestionErrors() {
         DocumentBulkImportBean.BulkDocumentRow incomplete = new DocumentBulkImportBean.BulkDocumentRow();
-        incomplete.setType(new ConceptAutocompleteDTO(conceptDto(1L), "T", "fr"));
+        incomplete.setType(new ConceptAutocompleteDTO(conceptDto(147L), "T", "fr"));
         bean.setSelectedRow(incomplete);
         bean.onTypeChange();
         assertThat(incomplete.getIdentifier()).isNull();
@@ -899,21 +907,20 @@ class DocumentBulkImportBeanTest {
         incomplete.getProjects().add(projectWithoutId);
         bean.onTypeChange();
         assertThat(incomplete.getIdentifier()).isNull();
-        verify(documentService, never()).suggestAttachmentBasedIdentifier(any(), any(), any(), any());
+        verify(documentService, never()).suggestIdentifier(any(Document.class), anyCollection());
 
         incomplete.getProjects().clear();
         ActionUnitDTO project = new ActionUnitDTO();
         project.setId(5L);
-        project.setName("Site");
+        project.setFullIdentifier("SITE");
         incomplete.getProjects().add(project);
-        when(documentService.suggestAttachmentBasedIdentifier(any(), any(), any(), any())).thenReturn("  ");
-        bean.onTypeChange();
-        assertThat(incomplete.getIdentifier()).isNull();
-
-        when(documentService.suggestAttachmentBasedIdentifier(any(), any(), any(), any()))
+        stubTypeConcept();
+        when(documentService.suggestIdentifier(any(Document.class), anyCollection()))
                 .thenThrow(new RuntimeException("boom"));
         bean.onTypeChange();
         assertThat(incomplete.getIdentifier()).isNull();
+        // A failed computation is not « named on import »: the identifier has to be typed.
+        assertThat(incomplete.isIdentifierAssignedAtImport()).isFalse();
     }
 
     @Test
@@ -1097,6 +1104,7 @@ class DocumentBulkImportBeanTest {
         project.setName("Site");
         DocumentBulkImportBean.BulkDocumentRow source = new DocumentBulkImportBean.BulkDocumentRow();
         source.setItemId(1L);
+        source.setType(new ConceptAutocompleteDTO(conceptDto(147L), "Photo", "fr"));
         source.getProjects().add(project);
         source.setIdentifierEdited(true);
         DocumentBulkImportBean.BulkDocumentRow target = new DocumentBulkImportBean.BulkDocumentRow();
@@ -1105,7 +1113,8 @@ class DocumentBulkImportBeanTest {
         bean.setRows(new ArrayList<>(List.of(source, target)));
         bean.setSelectedRow(source);
 
-        when(documentService.suggestAttachmentBasedIdentifier(any(), any(), any(), any()))
+        stubTypeConcept();
+        when(documentService.suggestIdentifier(any(Document.class), anyCollection()))
                 .thenReturn("Site_000001");
 
         try (MockedStatic<MessageUtils> messages = mockStatic(MessageUtils.class)) {
@@ -1162,7 +1171,7 @@ class DocumentBulkImportBeanTest {
         bean.getListState().setNameMode(BulkRowListState.NAME_STARTS_WITH);
         assertThat(bean.getVisibleRows()).containsExactly(first);
 
-        bean.clearFilters();
+        bean.removeFilter(BulkRowListState.NAME);
         assertThat(bean.getVisibleRows()).containsExactly(first, second);
         assertThat(bean.getListState().isFiltering()).isFalse();
     }
@@ -1178,6 +1187,10 @@ class DocumentBulkImportBeanTest {
 
         bean.getListState().setTypes(new ArrayList<>(List.of("2", "none")));
         assertThat(bean.getVisibleRows()).containsExactly(photo, untyped);
+
+        bean.getListState().setTypes(new ArrayList<>(List.of("2", "none")));
+        bean.getListState().setTypeOperator(BulkRowListState.OP_NOT_IN);
+        assertThat(bean.getVisibleRows()).containsExactly(plan);
 
         bean.getListState().setTypes(new ArrayList<>(List.of("99")));
         assertThat(bean.getVisibleRows()).containsExactly(plan, photo, untyped);
@@ -1223,6 +1236,128 @@ class DocumentBulkImportBeanTest {
         assertThat(bean.getVisibleRows()).containsExactly(plan, untyped);
     }
 
+    @Test
+    void filterChips_areAddedOnce_andRemovingOneDropsItsFilter() {
+        bean.addFilter(BulkRowListState.STATE);
+        bean.addFilter(BulkRowListState.NAME);
+        bean.addFilter(BulkRowListState.NAME);
+        assertThat(bean.getListState().getShownFilters()).containsExactly("state", "name");
+        assertThat(bean.getListState().isFilterAvailable()).isTrue();
+
+        bean.getListState().setStates(new ArrayList<>(List.of("READY")));
+        bean.getListState().setStateOperator(BulkRowListState.OP_NOT_IN);
+        bean.removeFilter(BulkRowListState.STATE);
+
+        assertThat(bean.getListState().getShownFilters()).containsExactly("name");
+        assertThat(bean.getListState().getStates()).isEmpty();
+        assertThat(bean.getListState().getStateOperator()).isEqualTo(BulkRowListState.OP_IN);
+    }
+
+    @Test
+    void filterSummary_namesTheOperatorOnlyWhenItIsNotTheUsualOne() {
+        when(langBean.msg(anyString())).thenAnswer(inv -> {
+            String key = inv.getArgument(0);
+            return switch (key) {
+                case "documents.bulk.filter.startsWith" -> "Commence par";
+                case "documents.bulk.filter.isNot" -> "N'est pas";
+                case "documents.bulk.status.ready" -> "Prêt";
+                default -> key;
+            };
+        });
+        assertThat(bean.filterSummary("name")).isEmpty();
+
+        bean.getListState().setNameQuery("plan");
+        assertThat(bean.filterSummary("name")).isEqualTo("plan");
+        bean.getListState().setNameMode(BulkRowListState.NAME_STARTS_WITH);
+        assertThat(bean.filterSummary("name")).isEqualTo("commence par plan");
+
+        bean.getListState().setStates(new ArrayList<>(List.of("READY")));
+        assertThat(bean.filterSummary("state")).isEqualTo("Prêt");
+        bean.getListState().setStateOperator(BulkRowListState.OP_NOT_IN);
+        assertThat(bean.filterSummary("state")).isEqualTo("n'est pas Prêt");
+    }
+
+    @Test
+    void rowWithoutTitle_isNotReady() {
+        when(langBean.msg(anyString())).thenAnswer(inv -> inv.getArgument(0));
+        DocumentBulkImportBean.BulkDocumentRow row = namedRow("a", "a.pdf");
+        row.setType(new ConceptAutocompleteDTO(conceptDto(1L), "Plan", "fr"));
+
+        assertThat(bean.isRowReady(row)).isFalse();
+        assertThat(bean.rowReadinessLabel(row)).isEqualTo("documents.bulk.titleRequired");
+    }
+
+    @Test
+    void typedIdentifier_survivesATypeChange_untilRegenerated() {
+        DocumentBulkImportBean.BulkDocumentRow row = identifiableRow("a");
+        bean.setRows(new ArrayList<>(List.of(row)));
+        bean.setSelectedRow(row);
+        stubTypeConcept();
+        when(documentService.suggestIdentifier(any(Document.class), anyCollection())).thenReturn("DOC-0001");
+        bean.onTypeChange();
+
+        // Tabbing through the field changes nothing.
+        bean.onIdentifierInput();
+        assertThat(row.isIdentifierEdited()).isFalse();
+
+        row.setIdentifier("MON-ID");
+        bean.onIdentifierInput();
+        bean.onTypeChange();
+        assertThat(row.isIdentifierEdited()).isTrue();
+        assertThat(row.getIdentifier()).isEqualTo("MON-ID");
+
+        bean.regenerateIdentifier();
+        assertThat(row.isIdentifierEdited()).isFalse();
+        assertThat(row.getIdentifier()).isEqualTo("DOC-0001");
+    }
+
+    @Test
+    void computedIdentifiers_skipThoseShownToTheOtherRows() {
+        DocumentBulkImportBean.BulkDocumentRow first = identifiableRow("a");
+        DocumentBulkImportBean.BulkDocumentRow second = identifiableRow("b");
+        bean.setRows(new ArrayList<>(List.of(first, second)));
+        bean.setSelectedRow(first);
+        stubTypeConcept();
+        when(documentService.suggestIdentifier(any(Document.class), anyCollection())).thenAnswer(inv -> {
+            java.util.Collection<?> reserved = inv.getArgument(1);
+            return reserved.contains("DOC-0001") ? "DOC-0002" : "DOC-0001";
+        });
+
+        bean.onTypeChange();
+
+        assertThat(first.getIdentifier()).isEqualTo("DOC-0001");
+        assertThat(second.getIdentifier()).isEqualTo("DOC-0002");
+    }
+
+    @Test
+    void withoutAProjectFormat_theRowIsReadyAndNamedOnImport() {
+        when(langBean.msg(anyString())).thenAnswer(inv -> inv.getArgument(0));
+        DocumentBulkImportBean.BulkDocumentRow row = identifiableRow("a");
+        row.setItemId(1L);
+        row.setMd5Sum("abc");
+        row.setTitle("Titre");
+        bean.setRows(new ArrayList<>(List.of(row)));
+        bean.setSelectedRow(row);
+        stubTypeConcept();
+        when(documentService.suggestIdentifier(any(Document.class), anyCollection())).thenReturn(null);
+
+        bean.onTypeChange();
+
+        assertThat(row.getIdentifier()).isNull();
+        assertThat(bean.identifierPlaceholder()).isEqualTo("documents.bulk.identifierAtImport");
+        assertThat(bean.isRowReady(row)).isTrue();
+    }
+
+    private static DocumentBulkImportBean.BulkDocumentRow identifiableRow(String key) {
+        ActionUnitDTO project = new ActionUnitDTO();
+        project.setId(5L);
+        project.setFullIdentifier("SITE");
+        DocumentBulkImportBean.BulkDocumentRow row = namedRow(key, key + ".pdf");
+        row.getProjects().add(project);
+        row.setType(new ConceptAutocompleteDTO(conceptDto(147L), "Photo", "fr"));
+        return row;
+    }
+
     private static DocumentBulkImportBean.BulkDocumentRow namedRow(String key, String fileName) {
         DocumentBulkImportBean.BulkDocumentRow row = new DocumentBulkImportBean.BulkDocumentRow();
         row.setClientKey(key);
@@ -1258,10 +1393,12 @@ class DocumentBulkImportBeanTest {
         DocumentBulkImportBean.BulkDocumentRow row = new DocumentBulkImportBean.BulkDocumentRow();
         row.setClientKey("a");
         row.getProjects().add(project);
+        row.setType(new ConceptAutocompleteDTO(conceptDto(147L), "Photo", "fr"));
         bean.setRows(new ArrayList<>(List.of(row)));
         bean.setSelectedRow(row);
 
-        when(documentService.suggestAttachmentBasedIdentifier(any(), any(), any(), any()))
+        stubTypeConcept();
+        when(documentService.suggestIdentifier(any(Document.class), anyCollection()))
                 .thenReturn("Site_000001");
 
         bean.onAttachmentTargetsChange();
@@ -1272,14 +1409,14 @@ class DocumentBulkImportBeanTest {
         row.setIdentifier("manual");
         bean.onAttachmentTargetsChange();
         assertThat(row.getIdentifier()).isEqualTo("manual");
-        verify(documentService, times(1)).suggestAttachmentBasedIdentifier(any(), any(), any(), any());
+        verify(documentService, times(1)).suggestIdentifier(any(Document.class), anyCollection());
     }
 
     @Test
     void onAttachmentTargetsChange_ignoresNullSelection() {
         bean.setSelectedRow(null);
         bean.onAttachmentTargetsChange();
-        verify(documentService, never()).suggestAttachmentBasedIdentifier(any(), any(), any(), any());
+        verify(documentService, never()).suggestIdentifier(any(Document.class), anyCollection());
     }
 
     @Test
@@ -1291,6 +1428,7 @@ class DocumentBulkImportBeanTest {
         DocumentBulkImportBean.BulkDocumentRow source = new DocumentBulkImportBean.BulkDocumentRow();
         source.setClientKey("a");
         source.setItemId(1L);
+        source.setType(new ConceptAutocompleteDTO(conceptDto(147L), "Photo", "fr"));
         source.getProjects().add(project);
         source.setIdentifier("Site_000001");
         source.setIdentifierEdited(true);
@@ -1303,7 +1441,8 @@ class DocumentBulkImportBeanTest {
         bean.setRows(new ArrayList<>(List.of(source, target)));
         bean.setSelectedRow(source);
 
-        when(documentService.suggestAttachmentBasedIdentifier(eq(project), any(), any(), any()))
+        stubTypeConcept();
+        when(documentService.suggestIdentifier(any(Document.class), anyCollection()))
                 .thenReturn("Site_000002");
 
         try (MockedStatic<MessageUtils> messages = mockStatic(MessageUtils.class)) {
@@ -1313,8 +1452,10 @@ class DocumentBulkImportBeanTest {
 
         assertThat(target.getProjects()).containsExactly(project);
         assertThat(target.getIdentifier()).isEqualTo("Site_000002");
+        // The typed identifier is left alone, and the computed one must step over it.
+        assertThat(source.getIdentifier()).isEqualTo("Site_000001");
         ArgumentCaptor<java.util.Collection> reserved = ArgumentCaptor.forClass(java.util.Collection.class);
-        verify(documentService).suggestAttachmentBasedIdentifier(eq(project), any(), any(), reserved.capture());
+        verify(documentService).suggestIdentifier(any(Document.class), reserved.capture());
         assertThat(reserved.getValue()).contains("Site_000001");
     }
 
@@ -1436,31 +1577,19 @@ class DocumentBulkImportBeanTest {
     }
 
     @Test
-    void handleFileUpload_suggestsIdentifierWhenProjectDefaultsPresent() throws Exception {
+    void handleFileUpload_leavesTheIdentifierEmptyUntilATypeIsChosen() throws Exception {
         ActionUnitDTO project = new ActionUnitDTO();
         project.setId(5L);
         project.setName("Site");
         bean.setDefaultProject(project);
-
         DocumentImportItem item = stubItem(101L, "photo.jpg");
-        ActionUnit au = new ActionUnit();
-        au.setId(5L);
-        item.getProjects().add(au);
         when(draftService.addFile(anyLong(), anyLong(), anyString(), anyString(), any(), any())).thenReturn(item);
-        lenient().when(actionUnitMapper.convert(any(ActionUnit.class))).thenReturn(project);
-        when(documentService.suggestAttachmentBasedIdentifier(any(), any(), any(), any()))
-                .thenReturn("Site_000001");
-        when(draftService.updateItemMetadata(eq(7L), eq(10L), eq(101L), any())).thenAnswer(inv -> {
-            item.setIdentifier("Site_000001");
-            return item;
-        });
 
         bean.handleFileUpload(fileUploadEvent("photo.jpg"));
 
         assertThat(bean.getRows()).hasSize(1);
-        assertThat(bean.getRows().get(0).getIdentifier()).isEqualTo("Site_000001");
-        verify(documentService).suggestAttachmentBasedIdentifier(any(), any(), any(), any());
-        verify(draftService).updateItemMetadata(eq(7L), eq(10L), eq(101L), any());
+        assertThat(bean.getRows().get(0).getIdentifier()).isNull();
+        verify(documentService, never()).suggestIdentifier(any(Document.class), anyCollection());
     }
 
     @Test
@@ -1470,12 +1599,15 @@ class DocumentBulkImportBeanTest {
         ActionUnitDTO rich = new ActionUnitDTO();
         rich.setId(5L);
         rich.setName("Site");
+        rich.setFullIdentifier("SITE");
         when(actionUnitService.findById(5L)).thenReturn(rich);
-        when(documentService.suggestAttachmentBasedIdentifier(eq(rich), any(), any(), any()))
+        stubTypeConcept();
+        when(documentService.suggestIdentifier(any(Document.class), anyCollection()))
                 .thenReturn("Site_000001");
 
         DocumentBulkImportBean.BulkDocumentRow row = new DocumentBulkImportBean.BulkDocumentRow();
         row.setClientKey("a");
+        row.setType(new ConceptAutocompleteDTO(conceptDto(147L), "Photo", "fr"));
         bean.getRows().add(row);
         bean.setSelectedRow(row);
         bean.setDefaultProject(thin);
@@ -1484,6 +1616,6 @@ class DocumentBulkImportBeanTest {
 
         assertThat(row.getIdentifier()).isEqualTo("Site_000001");
         verify(actionUnitService).findById(5L);
-        verify(documentService).suggestAttachmentBasedIdentifier(eq(rich), any(), any(), any());
+        verify(actionUnitMapper).invertConvert(rich);
     }
 }

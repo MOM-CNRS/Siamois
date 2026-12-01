@@ -69,6 +69,14 @@ public class DocumentImportItem implements Serializable {
     @Column(name = "description", length = 5000)
     private String description;
 
+    /** Free text, like {@code Document.format}; prefilled from the file's extension. */
+    @Column(name = "format_text", length = 255)
+    private String format;
+
+    /** True once the user typed the identifier: it is then no longer recomputed. */
+    @Column(name = "identifier_edited", nullable = false)
+    private boolean identifierEdited;
+
     @Column(name = "identifier", length = 255)
     private String identifier;
 

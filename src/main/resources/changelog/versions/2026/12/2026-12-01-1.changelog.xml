@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!-- The bulk import draft keeps the file's format as text, like document.format_text. -->
+    <changeSet id="2026-12-01-1-document-import-item-format" author="Gregory Bliault">
+        <addColumn tableName="document_import_item">
+            <column name="format_text" type="VARCHAR(255)"/>
+        </addColumn>
+    </changeSet>
+
+    <!-- Tells a typed identifier, kept as is, from a computed one, recomputed when the type changes. -->
+    <changeSet id="2026-12-01-1-document-import-item-identifier-edited" author="Gregory Bliault">
+        <addColumn tableName="document_import_item">
+            <column name="identifier_edited" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

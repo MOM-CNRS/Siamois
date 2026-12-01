@@ -336,6 +336,20 @@ public class DocumentService implements ArkEntityService {
     }
 
     /**
+     * {@link #suggestIdentifier(DocumentDTO)} for several documents not saved yet: {@code reserved} holds the
+     * identifiers the others already have, so that each is shown its own number.
+     */
+    @Transactional(readOnly = true)
+    public String suggestIdentifier(Document document, Collection<String> reserved) {
+        if (document.getActionUnit() == null || !tableFieldConfigService.isTypeFieldConfigured(
+                document.getActionUnit().getId(), ConfigurableTable.DOCUMENT)) {
+            return null;
+        }
+        IdentifierGenerationSpec<Document> spec = documentIdentifierSpec(reserved);
+        return identifierGenerator.suggestIdentifier(document, spec).value();
+    }
+
+    /**
      * Suggests an identifier from direct attachments (project / UE / mobilier), without consuming a
      * counter: {@code <project>[_<UE…>][_<find…>]_<######>}. Resumes after the highest counter
      * already used in the project or reserved by other draft rows (no gap filling).
@@ -378,6 +392,10 @@ public class DocumentService implements ArkEntityService {
     }
 
     private IdentifierGenerationSpec<Document> documentIdentifierSpec() {
+        return documentIdentifierSpec(Set.of());
+    }
+
+    private IdentifierGenerationSpec<Document> documentIdentifierSpec(Collection<String> reserved) {
         return IdentifierGenerationSpec.<Document>builder()
                 .table(ConfigurableTable.DOCUMENT)
                 .entityName("document")
@@ -386,8 +404,8 @@ public class DocumentService implements ArkEntityService {
                 .actionUnit(Document::getActionUnit)
                 .typeId(document -> document.getType() == null ? null : document.getType().getId())
                 .displayValue("ID_UA", document -> document.getActionUnit().getFullIdentifier())
-                .identifierAlreadyUsed((document, candidate) ->
-                        documentRepository.existsByActionUnitIdAndIdentifier(
+                .identifierAlreadyUsed((document, candidate) -> reserved.contains(candidate)
+                        || documentRepository.existsByActionUnitIdAndIdentifier(
                                 document.getActionUnit().getId(), candidate))
                 .numberSetter(Document::setGeneratedNumber)
                 .identifierSetter(Document::setIdentifier)

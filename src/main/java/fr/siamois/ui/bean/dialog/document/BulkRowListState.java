@@ -19,6 +19,18 @@ public class BulkRowListState implements Serializable {
 
     public static final String NAME_CONTAINS = "CONTAINS";
     public static final String NAME_STARTS_WITH = "STARTS_WITH";
+    public static final String OP_IN = "IN";
+    public static final String OP_NOT_IN = "NOT_IN";
+
+    public static final String NAME = "name";
+    public static final String TYPE = "type";
+    public static final String STATE = "state";
+    private static final List<String> FILTERABLE = List.of(NAME, TYPE, STATE);
+
+    /** The filters that have a chip in the bar, in the order they were added. */
+    private List<String> shownFilters = new ArrayList<>();
+    private String typeOperator = OP_IN;
+    private String stateOperator = OP_IN;
 
     private String nameMode = NAME_CONTAINS;
     private String nameQuery;
@@ -55,11 +67,44 @@ public class BulkRowListState implements Serializable {
         return !normalize(nameQuery).isEmpty() || !isEmpty(types) || !isEmpty(states);
     }
 
-    public void clearFilters() {
-        nameMode = NAME_CONTAINS;
-        nameQuery = null;
-        types = new ArrayList<>();
-        states = new ArrayList<>();
+    public boolean isShown(String column) {
+        return shownFilters.contains(column);
+    }
+
+    /** True while some column has no chip yet. */
+    public boolean isFilterAvailable() {
+        return shownFilters.size() < FILTERABLE.size();
+    }
+
+    public void addFilter(String column) {
+        if (FILTERABLE.contains(column) && !isShown(column)) {
+            shownFilters.add(column);
+        }
+    }
+
+    /** Removes the chip along with what it filtered on. */
+    public void removeFilter(String column) {
+        shownFilters.remove(column);
+        switch (column) {
+            case NAME -> {
+                nameMode = NAME_CONTAINS;
+                nameQuery = null;
+            }
+            case TYPE -> {
+                typeOperator = OP_IN;
+                types = new ArrayList<>();
+            }
+            case STATE -> {
+                stateOperator = OP_IN;
+                states = new ArrayList<>();
+            }
+            default -> throw new IllegalArgumentException("Unknown filter: " + column);
+        }
+    }
+
+    /** Whether a value passes a list filter: « is » keeps the checked ones, « is not » the others. */
+    static boolean matchesChoice(String operator, java.util.Collection<String> checked, String value) {
+        return OP_NOT_IN.equals(operator) != checked.contains(value);
     }
 
     /** Ignores case and accents. */
