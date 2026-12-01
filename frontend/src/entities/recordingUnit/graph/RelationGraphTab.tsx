@@ -476,6 +476,11 @@ function viewKey(mode: RelationsMode, detailed: boolean): string {
   return detailed ? "detailed" : "simplified";
 }
 
+// Whether the unit under the pointer has relations the graph doesn't show, to list beside it.
+function showsOffGraph(offGraph: HoverRelations | null | undefined): offGraph is HoverRelations {
+  return !!offGraph && (offGraph.absent.length > 0 || offGraph.unread > 0);
+}
+
 export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOverview, onChanged }: Readonly<Props>) {
   const recordingUnitId = entity.id;
   const canEdit = useCanEdit(entity);
@@ -529,17 +534,17 @@ export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOve
 
   const flow = useMemo(() => {
     if (!data) return null;
-    return mode === "boxes" ? toBoxFlow(data, actions, canEdit, parent, parentUnits.data) : toFlow(data, actions, canEdit, detailed);
+    if (mode === "boxes") return toBoxFlow(data, actions, canEdit, parent, parentUnits.data);
+    return toFlow(data, actions, canEdit, detailed);
   }, [data, actions, canEdit, detailed, mode, parent, parentUnits.data]);
 
   // The relations of the unit under the pointer, and the tiles they join, colored by kind.
   // The stratigraphy view reads the hovered unit's relations whole: those with units off the graph are listed beside it.
   const hoveredUnit = mode === "boxes" && hovered ? flow?.nodes.find((n) => n.id === hovered)?.data.unitId : undefined;
   const hoverRelations = useHoverRelations(hoveredUnit, mode === "boxes");
-  const focus = useMemo(
-    () => (flow ? focusOf(flow, hovered, mode === "boxes", hoveredUnit ? hoverRelations.data : undefined) : null),
-    [flow, hovered, mode, hoverRelations.data, hoveredUnit],
-  );
+  // Only the hovered unit's own relations count: a unit left keeps its read list in the cache.
+  const hoverList = hoveredUnit ? hoverRelations.data : undefined;
+  const focus = useMemo(() => flow && focusOf(flow, hovered, mode === "boxes", hoverList), [flow, hovered, mode, hoverList]);
 
   const toolbar = (
     <RelationsToolbar
@@ -599,12 +604,12 @@ export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOve
               hidden={data.parents.total - data.parents.values.length}
               active={parent}
               onPick={setParent}
-              onAdd={canEdit ? (anchor) => add("parents", anchor) : undefined}
+              onAdd={(anchor) => add("parents", anchor)}
             />
           </Panel>
         )}
         {focus && <FocusLines links={focus.links} nodes={focus.nodes} />}
-        {focus?.offGraph && (focus.offGraph.absent.length > 0 || focus.offGraph.unread > 0) && (
+        {focus && showsOffGraph(focus.offGraph) && (
           <Panel position="top-right">
             <OffGraphRelations label={focus.label} relations={focus.offGraph} />
           </Panel>
