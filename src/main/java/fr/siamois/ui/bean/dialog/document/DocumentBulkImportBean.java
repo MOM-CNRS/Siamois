@@ -38,6 +38,7 @@ import lombok.Data;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
+import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
 import org.primefaces.PrimeFaces;
 import org.primefaces.event.FileUploadEvent;
@@ -117,6 +118,10 @@ public class DocumentBulkImportBean implements Serializable {
     private boolean projectFromContext;
     /** Filters and sort of the file list. */
     private BulkRowListState listState = new BulkRowListState();
+    /** The field picked in the bulk editor above the table. */
+    private String bulkField = "type";
+    /** What the bulk editor's widgets bind to: a row of no file, holding the value to give to the checked ones. */
+    private BulkDocumentRow bulkValue = new BulkDocumentRow();
     /** Value posted by the header checkbox, applied by {@link #onHeaderCheck()}. */
     private boolean headerChecked;
     private RecordingUnitSummaryDTO defaultRecordingUnit;
@@ -134,6 +139,8 @@ public class DocumentBulkImportBean implements Serializable {
         defaultProject = null;
         projectFromContext = false;
         listState = new BulkRowListState();
+        bulkField = "type";
+        bulkValue = new BulkDocumentRow();
         defaultRecordingUnit = null;
         defaultFind = null;
         defaultPlace = null;
@@ -411,6 +418,260 @@ public class DocumentBulkImportBean implements Serializable {
         return rows.stream().filter(BulkDocumentRow::isMarked).count();
     }
 
+    // ---- Bulk editor: one field, one value, every checked row ----
+
+    private static final List<String> BULK_FIELDS = List.of(
+            "type", "title", "nature", "format", "description", "recordingUnits", "finds", "places");
+
+    /** The rows the bulk editor writes to: those checked and on screen, the open one included. */
+    private List<BulkDocumentRow> bulkEditTargets() {
+        return getVisibleRows().stream().filter(BulkDocumentRow::isMarked).toList();
+    }
+
+    public boolean isBulkEditAvailable() {
+        return !bulkEditTargets().isEmpty();
+    }
+
+    public String bulkEditCountLabel() {
+        return langBean.msg("documents.bulk.edit.count", bulkEditTargets().size());
+    }
+
+    /** The identifier is not offered: it is unique to each document. */
+    public List<SelectItem> getBulkFieldOptions() {
+        return BULK_FIELDS.stream()
+                .map(field -> new SelectItem(field, langBean.msg(bulkFieldLabelKey(field))))
+                .toList();
+    }
+
+    private static String bulkFieldLabelKey(String field) {
+        return "title".equals(field) ? "documents.bulk.titleField" : "documents.bulk." + field;
+    }
+
+    /** Another field was picked: the value typed for the previous one is dropped. */
+    public void onBulkFieldChange() {
+        bulkValue = new BulkDocumentRow();
+    }
+
+    /** Nothing to do: the widget has already written its value into {@link #bulkValue}. */
+    public void onBulkValueChange() {
+        // The concept autocomplete requires a listener.
+    }
+
+    public List<ConceptAutocompleteDTO> autocompleteBulkType(String input) {
+        return typesFor(bulkContext(), input);
+    }
+
+    public List<ConceptAutocompleteDTO> autocompleteBulkNature(String input) throws NoConfigForFieldException {
+        return naturesFor(bulkContext(), input);
+    }
+
+    public List<ConceptAutocompleteDTO> autocompleteBulkFormat(String input) throws NoConfigForFieldException {
+        return formatsFor(bulkContext(), input);
+    }
+
+    /**
+     * What the bulk editor's lists are read for: the import's project and, when every checked row has the same
+     * type, that type. With several types, the whole list is offered and each row is checked when applying.
+     */
+    private BulkDocumentRow bulkContext() {
+        List<BulkDocumentRow> targets = bulkEditTargets();
+        BulkDocumentRow context = new BulkDocumentRow();
+        if (defaultProject != null) {
+            context.getProjects().add(defaultProject);
+        } else if (!targets.isEmpty()) {
+            context.setProjects(copyList(targets.get(0).getProjects()));
+        }
+        if (targets.stream().map(DocumentBulkImportBean::typeKey).distinct().count() == 1) {
+            context.setType(targets.get(0).getType());
+        }
+        return context;
+    }
+
+    /**
+     * Gives every checked row the value entered: it replaces the field's value, except for attachments, which
+     * are added to those the row already has.
+     */
+    public void applyBulkValue() {
+        syncSelectedRowIntoList();
+        // Taken before writing: a new value may take a row out of the filtered list.
+        List<BulkDocumentRow> targets = bulkEditTargets();
+        if (targets.isEmpty()) {
+            MessageUtils.displayErrorMessage(langBean, "documents.bulk.applyDisabled");
+            return;
+        }
+        sanitizeTargetLists(bulkValue);
+        if (isBulkValueEmpty()) {
+            MessageUtils.displayErrorMessage(langBean, "documents.bulk.edit.noValue");
+            return;
+        }
+        int applied = 0;
+        for (BulkDocumentRow target : targets) {
+            if (applyBulkValueTo(target)) {
+                applied++;
+            }
+        }
+        if ("type".equals(bulkField)) {
+            refreshIdentifiers();
+        }
+        draftDirty = true;
+        if (isBulkFieldAttachment()) {
+            // The picker empties: what was added now shows among the attached ones.
+            bulkValue = new BulkDocumentRow();
+        }
+        if (applied < targets.size()) {
+            MessageUtils.displayWarnMessage(langBean, "documents.bulk.edit.appliedPartly",
+                    applied, targets.size() - applied);
+        } else {
+            MessageUtils.displayInfoMessage(langBean, "documents.bulk.edit.applied", applied);
+        }
+    }
+
+    private boolean isBulkValueEmpty() {
+        return switch (bulkField) {
+            case "type" -> bulkValue.getType() == null;
+            case "title" -> !StringUtils.hasText(bulkValue.getTitle());
+            case "nature" -> bulkValue.getNature() == null;
+            case "format" -> bulkValue.getFormat() == null;
+            case "description" -> !StringUtils.hasText(bulkValue.getDescription());
+            case "recordingUnits" -> bulkValue.getRecordingUnits().isEmpty();
+            case "finds" -> bulkValue.getFinds().isEmpty();
+            case "places" -> bulkValue.getPlaces().isEmpty();
+            default -> true;
+        };
+    }
+
+    /** False when the row's type does not offer the nature or format: the row is then left as it was. */
+    private boolean applyBulkValueTo(BulkDocumentRow target) {
+        switch (bulkField) {
+            case "type" -> {
+                target.setType(bulkValue.getType());
+                clearNatureOutsideList(target);
+                reassignFormat(target);
+            }
+            case "title" -> target.setTitle(bulkValue.getTitle().trim());
+            case "nature" -> {
+                if (!isOffered(target, bulkValue.getNature(), this::naturesFor)) {
+                    return false;
+                }
+                target.setNature(bulkValue.getNature());
+            }
+            case "format" -> {
+                if (!isOffered(target, bulkValue.getFormat(), this::formatsFor)) {
+                    return false;
+                }
+                target.setFormat(bulkValue.getFormat());
+            }
+            case "description" -> target.setDescription(bulkValue.getDescription().trim());
+            case "recordingUnits" -> target.setRecordingUnits(
+                    union(target.getRecordingUnits(), bulkValue.getRecordingUnits(), RecordingUnitSummaryDTO::getId));
+            case "finds" -> target.setFinds(union(target.getFinds(), bulkValue.getFinds(), SpecimenSummaryDTO::getId));
+            case "places" -> target.setPlaces(union(target.getPlaces(), bulkValue.getPlaces(), SpatialUnitDTO::getId));
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The values of {@code current}, then those of {@code added} it does not have yet. */
+    private static <T> List<T> union(List<T> current, List<T> added, Function<T, Long> id) {
+        List<T> result = copyList(current);
+        for (T value : added) {
+            if (result.stream().noneMatch(existing -> Objects.equals(id.apply(existing), id.apply(value)))) {
+                result.add(value);
+            }
+        }
+        return result;
+    }
+
+    /** An entity attached to one or more of the checked rows. */
+    @Value
+    public static class BulkAttachment {
+        Long id;
+        String label;
+        /** How many of the checked rows have it. */
+        long count;
+    }
+
+    public boolean isBulkFieldAttachment() {
+        return "recordingUnits".equals(bulkField) || "finds".equals(bulkField) || "places".equals(bulkField);
+    }
+
+    /** Everything of the picked kind attached to the checked rows, each entity once. */
+    public List<BulkAttachment> getBulkAttachments() {
+        if (!isBulkFieldAttachment()) {
+            return List.of();
+        }
+        Map<Long, String> labels = new LinkedHashMap<>();
+        Map<Long, Long> counts = new HashMap<>();
+        for (BulkDocumentRow row : bulkEditTargets()) {
+            attachmentsOf(row).forEach((id, label) -> {
+                labels.putIfAbsent(id, label);
+                counts.merge(id, 1L, Long::sum);
+            });
+        }
+        return labels.entrySet().stream()
+                .map(entry -> new BulkAttachment(entry.getKey(), entry.getValue(), counts.get(entry.getKey())))
+                .sorted(Comparator.comparing(BulkAttachment::getLabel, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    /** « 2/3 » beside an attachment some checked rows lack; nothing when all have it. */
+    public String bulkAttachmentShare(BulkAttachment attachment) {
+        int selected = bulkEditTargets().size();
+        return attachment.getCount() < selected ? attachment.getCount() + "/" + selected : "";
+    }
+
+    /** Detaches the entity from every checked row that has it. */
+    public void removeBulkAttachment(Long id) {
+        syncSelectedRowIntoList();
+        List<BulkDocumentRow> targets = bulkEditTargets();
+        for (BulkDocumentRow row : targets) {
+            sanitizeTargetLists(row);
+            switch (bulkField) {
+                case "recordingUnits" -> row.setRecordingUnits(without(row.getRecordingUnits(), id, RecordingUnitSummaryDTO::getId));
+                case "finds" -> row.setFinds(without(row.getFinds(), id, SpecimenSummaryDTO::getId));
+                case "places" -> row.setPlaces(without(row.getPlaces(), id, SpatialUnitDTO::getId));
+                default -> {
+                    return;
+                }
+            }
+        }
+        draftDirty = true;
+    }
+
+    private static <T> List<T> without(List<T> values, Long id, Function<T, Long> idOf) {
+        return values.stream()
+                .filter(value -> !Objects.equals(idOf.apply(value), id))
+                .collect(Collectors.toCollection(ArrayList::new));
+    }
+
+    /** Id and label of the row's entities of the picked kind. */
+    private Map<Long, String> attachmentsOf(BulkDocumentRow row) {
+        Map<Long, String> found = new LinkedHashMap<>();
+        switch (bulkField) {
+            case "recordingUnits" -> row.getRecordingUnits().forEach(ru -> found.put(ru.getId(), recordingUnitLabel(ru)));
+            case "finds" -> row.getFinds().forEach(find -> found.put(find.getId(), findLabel(find)));
+            case "places" -> row.getPlaces().forEach(place -> found.put(place.getId(), placeLabel(place)));
+            default -> {
+                // Not an attachment field.
+            }
+        }
+        return found;
+    }
+
+    private interface RowValues {
+        List<ConceptAutocompleteDTO> read(BulkDocumentRow row, String input) throws NoConfigForFieldException;
+    }
+
+    private boolean isOffered(BulkDocumentRow row, ConceptAutocompleteDTO value, RowValues values) {
+        try {
+            return !isOutside(values.read(row, null), value);
+        } catch (NoConfigForFieldException e) {
+            return true;
+        }
+    }
+
     // ---- File list: filters and sort ----
 
     private static final String NO_TYPE_KEY = "none";
@@ -556,19 +817,9 @@ public class DocumentBulkImportBean implements Serializable {
         return langBean.msg("documents.bulk.filter.isNot").toLowerCase(Locale.ROOT) + " " + labels;
     }
 
-    /**
-     * Title of the detail panel: the focused file's name, or « N documents sélectionnés » when other
-     * checked rows will receive what is edited there.
-     */
+    /** Title of the detail panel: the name of the open file. Checking rows does not open them. */
     public String detailTitle() {
-        if (selectedRow == null) {
-            return langBean.msg("documents.bulk.detailTitle");
-        }
-        long count = 1 + getApplyTargetCount();
-        if (count > 1) {
-            return langBean.msg("documents.bulk.detailTitleMany", count);
-        }
-        return selectedRow.getFileName();
+        return selectedRow == null ? langBean.msg("documents.bulk.detailTitle") : selectedRow.getFileName();
     }
 
     /** Targets that will receive a copy from {@link #selectedRow} (excludes the source). */
@@ -1043,6 +1294,17 @@ public class DocumentBulkImportBean implements Serializable {
         return rows.stream().filter(this::isRowReady).count();
     }
 
+    /** « Envoyer les N fiches prêtes »: only the ready ones are sent. */
+    public String submitLabel() {
+        long ready = readyCount();
+        if (ready == 0) {
+            return langBean.msg("documents.bulk.submit");
+        }
+        return ready == 1
+                ? langBean.msg("documents.bulk.submitOne")
+                : langBean.msg("documents.bulk.submitMany", ready);
+    }
+
     public boolean isSubmitEnabled() {
         return readyCount() > 0;
     }
@@ -1053,7 +1315,11 @@ public class DocumentBulkImportBean implements Serializable {
     }
 
     public List<ConceptAutocompleteDTO> autocompleteType(String input) {
-        Long projectId = resolveTypeCatalogProjectId(selectedRow);
+        return typesFor(selectedRow, input);
+    }
+
+    private List<ConceptAutocompleteDTO> typesFor(BulkDocumentRow row, String input) {
+        Long projectId = resolveTypeCatalogProjectId(row);
         if (projectId == null) {
             return List.of();
         }

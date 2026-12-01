@@ -54,6 +54,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -1358,6 +1359,154 @@ class DocumentBulkImportBeanTest {
         return row;
     }
 
+    @Test
+    void bulkEditor_showsOnlyWithACheckedRow_andWritesTheCheckedRowsAlone() {
+        DocumentBulkImportBean.BulkDocumentRow open = namedRow("a", "a.pdf");
+        DocumentBulkImportBean.BulkDocumentRow checked = namedRow("b", "b.pdf");
+        bean.setRows(new ArrayList<>(List.of(open, checked)));
+        bean.setSelectedRow(open);
+        assertThat(bean.isBulkEditAvailable()).isFalse();
+
+        checked.setMarked(true);
+        assertThat(bean.isBulkEditAvailable()).isTrue();
+        bean.setBulkField("description");
+        bean.getBulkValue().setDescription("  Relevés 2026 ");
+        try (MockedStatic<MessageUtils> messages = mockStatic(MessageUtils.class)) {
+            bean.applyBulkValue();
+            messages.verify(() -> MessageUtils.displayInfoMessage(eq(langBean), eq("documents.bulk.edit.applied"), eq(1)));
+        }
+
+        assertThat(checked.getDescription()).isEqualTo("Relevés 2026");
+        assertThat(open.getDescription()).isNull();
+        assertThat(bean.isDraftDirty()).isTrue();
+    }
+
+    @Test
+    void bulkEditor_refusesAnEmptyValue_andDropsTheValueWhenTheFieldChanges() {
+        DocumentBulkImportBean.BulkDocumentRow row = namedRow("a", "a.pdf");
+        row.setTitle("Gardé");
+        row.setMarked(true);
+        bean.setRows(new ArrayList<>(List.of(row)));
+        bean.setBulkField("title");
+        bean.getBulkValue().setTitle("   ");
+
+        try (MockedStatic<MessageUtils> messages = mockStatic(MessageUtils.class)) {
+            bean.applyBulkValue();
+            messages.verify(() -> MessageUtils.displayErrorMessage(langBean, "documents.bulk.edit.noValue"));
+        }
+        assertThat(row.getTitle()).isEqualTo("Gardé");
+        assertThat(bean.isDraftDirty()).isFalse();
+
+        bean.onBulkFieldChange();
+        assertThat(bean.getBulkValue().getTitle()).isNull();
+    }
+
+    @Test
+    void bulkEditor_skipsTheRowsWhoseTypeDoesNotOfferTheNature() throws Exception {
+        Concept typeConcept = stubTypeConcept();
+        DocumentBulkImportBean.BulkDocumentRow offering = rowWithProject(null);
+        offering.setClientKey("a");
+        offering.setMarked(true);
+        DocumentBulkImportBean.BulkDocumentRow typed = rowWithProject(typeConcept);
+        typed.setClientKey("b");
+        typed.setMarked(true);
+        bean.setRows(new ArrayList<>(List.of(offering, typed)));
+        ConceptAutocompleteDTO paper = new ConceptAutocompleteDTO(conceptDto(1L), "Papier", "fr");
+        when(fieldConfigurationService.resultLimit()).thenReturn(200);
+        when(fieldConfigurationService.fetchAutocomplete(eq(DocumentForm.supportNaturesField()), isNull(), eq(5L), isNull()))
+                .thenReturn(List.of(paper));
+        when(fieldConfigurationService.fetchAutocompleteRelated(any(), eq(Document.NATURE_FIELD_CODE), eq(typeConcept), isNull(), eq(5L)))
+                .thenReturn(List.of(new ConceptAutocompleteDTO(conceptDto(2L), "Calque", "fr")));
+        bean.setBulkField("nature");
+        bean.getBulkValue().setNature(paper);
+
+        try (MockedStatic<MessageUtils> messages = mockStatic(MessageUtils.class)) {
+            bean.applyBulkValue();
+            messages.verify(() -> MessageUtils.displayWarnMessage(
+                    eq(langBean), eq("documents.bulk.edit.appliedPartly"), eq(1), eq(1)));
+        }
+
+        assertThat(offering.getNature()).isSameAs(paper);
+        assertThat(typed.getNature()).isNull();
+    }
+
+    @Test
+    void bulkAttachments_areAddedWithoutReplacing_listedOnce_andRemovedFromEveryCheckedRow() {
+        RecordingUnitSummaryDTO first = recordingUnit(1L, "UE-1");
+        RecordingUnitSummaryDTO second = recordingUnit(2L, "UE-2");
+        DocumentBulkImportBean.BulkDocumentRow a = namedRow("a", "a.pdf");
+        a.getRecordingUnits().add(first);
+        a.setMarked(true);
+        DocumentBulkImportBean.BulkDocumentRow b = namedRow("b", "b.pdf");
+        b.setMarked(true);
+        DocumentBulkImportBean.BulkDocumentRow unchecked = namedRow("c", "c.pdf");
+        unchecked.getRecordingUnits().add(first);
+        bean.setRows(new ArrayList<>(List.of(a, b, unchecked)));
+        bean.setBulkField("recordingUnits");
+        bean.getBulkValue().getRecordingUnits().addAll(List.of(recordingUnit(1L, "UE-1"), second));
+
+        try (MockedStatic<MessageUtils> messages = mockStatic(MessageUtils.class)) {
+            bean.applyBulkValue();
+        }
+
+        assertThat(a.getRecordingUnits()).extracting(RecordingUnitSummaryDTO::getId).containsExactly(1L, 2L);
+        assertThat(b.getRecordingUnits()).extracting(RecordingUnitSummaryDTO::getId).containsExactly(1L, 2L);
+        assertThat(bean.getBulkValue().getRecordingUnits()).isEmpty();
+        assertThat(bean.getBulkAttachments())
+                .extracting(DocumentBulkImportBean.BulkAttachment::getLabel, DocumentBulkImportBean.BulkAttachment::getCount)
+                .containsExactly(tuple("UE-1", 2L), tuple("UE-2", 2L));
+
+        bean.removeBulkAttachment(1L);
+
+        assertThat(a.getRecordingUnits()).extracting(RecordingUnitSummaryDTO::getId).containsExactly(2L);
+        assertThat(b.getRecordingUnits()).extracting(RecordingUnitSummaryDTO::getId).containsExactly(2L);
+        assertThat(unchecked.getRecordingUnits()).containsExactly(first);
+    }
+
+    @Test
+    void bulkAttachmentShare_isShownOnlyWhenSomeCheckedRowsLackIt() {
+        DocumentBulkImportBean.BulkDocumentRow a = namedRow("a", "a.pdf");
+        a.getRecordingUnits().add(recordingUnit(1L, "UE-1"));
+        a.setMarked(true);
+        DocumentBulkImportBean.BulkDocumentRow b = namedRow("b", "b.pdf");
+        b.setMarked(true);
+        bean.setRows(new ArrayList<>(List.of(a, b)));
+        bean.setBulkField("recordingUnits");
+
+        assertThat(bean.bulkAttachmentShare(bean.getBulkAttachments().get(0))).isEqualTo("1/2");
+        b.getRecordingUnits().add(recordingUnit(1L, "UE-1"));
+        assertThat(bean.bulkAttachmentShare(bean.getBulkAttachments().get(0))).isEmpty();
+    }
+
+    private static RecordingUnitSummaryDTO recordingUnit(long id, String identifier) {
+        RecordingUnitSummaryDTO unit = new RecordingUnitSummaryDTO(id);
+        unit.setFullIdentifier(identifier);
+        return unit;
+    }
+
+    @Test
+    void submitLabel_saysHowManyRecordsWillBeSent() {
+        when(langBean.msg(anyString())).thenAnswer(inv -> inv.getArgument(0));
+        when(langBean.msg(anyString(), any())).thenAnswer(inv -> inv.getArgument(0) + ":" + inv.getArgument(1));
+        assertThat(bean.submitLabel()).isEqualTo("documents.bulk.submit");
+
+        bean.getRows().add(readyRow("a"));
+        assertThat(bean.submitLabel()).isEqualTo("documents.bulk.submitOne");
+
+        bean.getRows().add(readyRow("b"));
+        bean.getRows().add(namedRow("c", "c.pdf"));
+        assertThat(bean.submitLabel()).isEqualTo("documents.bulk.submitMany:2");
+    }
+
+    private static DocumentBulkImportBean.BulkDocumentRow readyRow(String key) {
+        DocumentBulkImportBean.BulkDocumentRow row = identifiableRow(key);
+        row.setItemId(1L);
+        row.setMd5Sum("md5-" + key);
+        row.setTitle("Titre");
+        row.setIdentifier("DOC-" + key);
+        return row;
+    }
+
     private static DocumentBulkImportBean.BulkDocumentRow namedRow(String key, String fileName) {
         DocumentBulkImportBean.BulkDocumentRow row = new DocumentBulkImportBean.BulkDocumentRow();
         row.setClientKey(key);
@@ -1476,23 +1625,14 @@ class DocumentBulkImportBeanTest {
     }
 
     @Test
-    void detailTitle_isTheFileName_orTheCountOfSelectedDocuments() {
-        when(langBean.msg(anyString(), any())).thenAnswer(inv -> inv.getArgument(0) + ":" + inv.getArgument(1));
-        DocumentBulkImportBean.BulkDocumentRow first = new DocumentBulkImportBean.BulkDocumentRow();
-        first.setClientKey("a");
-        first.setFileName("plan.pdf");
-        DocumentBulkImportBean.BulkDocumentRow second = new DocumentBulkImportBean.BulkDocumentRow();
-        second.setClientKey("b");
-        DocumentBulkImportBean.BulkDocumentRow third = new DocumentBulkImportBean.BulkDocumentRow();
-        third.setClientKey("c");
-        bean.getRows().addAll(List.of(first, second, third));
-        bean.setSelectedRow(first);
+    void detailTitle_namesTheOpenFile_whateverIsChecked() {
+        DocumentBulkImportBean.BulkDocumentRow open = namedRow("a", "plan.pdf");
+        DocumentBulkImportBean.BulkDocumentRow checked = namedRow("b", "photo.jpg");
+        checked.setMarked(true);
+        bean.setRows(new ArrayList<>(List.of(open, checked)));
+        bean.setSelectedRow(open);
 
         assertThat(bean.detailTitle()).isEqualTo("plan.pdf");
-
-        second.setMarked(true);
-        third.setMarked(true);
-        assertThat(bean.detailTitle()).isEqualTo("documents.bulk.detailTitleMany:3");
     }
 
     @Test
