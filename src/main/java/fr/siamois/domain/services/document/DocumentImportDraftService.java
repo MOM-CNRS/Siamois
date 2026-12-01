@@ -133,7 +133,6 @@ public class DocumentImportDraftService {
         item.setClientKey(UUID.randomUUID().toString());
         item.setOriginalFileName(originalFileName);
         item.setTitle(defaultTitle(originalFileName));
-        item.setFormat(defaultFormat(originalFileName));
         item.setContentType(contentType);
         item.setFileSize((long) bytes.length);
         item.setMd5Sum(md5);
@@ -159,8 +158,8 @@ public class DocumentImportDraftService {
         return dot < 0 ? fileName : fileName.substring(0, dot);
     }
 
-    /** The format a file starts with: its extension in lower case, or {@code null} when it has none. */
-    public static String defaultFormat(String fileName) {
+    /** A file's extension in lower case, or {@code null} when it has none: what its format is guessed from. */
+    public static String extensionOf(String fileName) {
         int dot = fileName == null ? -1 : extensionStart(fileName);
         return dot < 0 ? null : fileName.substring(dot + 1).toLowerCase(Locale.ROOT);
     }
@@ -205,8 +204,7 @@ public class DocumentImportDraftService {
         item.setNature(resolveConcept(metadata.natureConceptId()));
         item.setDescription(metadata.description());
         item.setTitle(metadata.title());
-        item.setFormat(metadata.format());
-        item.setFormatConcept(null);
+        item.setFormatConcept(resolveConcept(metadata.formatConceptId()));
         item.setStatus(DocumentImportItemStatus.DRAFT);
         item.setErrorMessage(null);
 
@@ -321,7 +319,7 @@ public class DocumentImportDraftService {
             String identifier,
             boolean identifierEdited,
             String title,
-            String format,
+            Long formatConceptId,
             Long typeConceptId,
             Long natureConceptId,
             String description,
@@ -337,7 +335,6 @@ public class DocumentImportDraftService {
             placeIds = placeIds == null ? Set.of() : Set.copyOf(placeIds);
             identifier = StringUtils.hasText(identifier) ? identifier.trim() : null;
             title = StringUtils.hasText(title) ? title.trim() : null;
-            format = StringUtils.hasText(format) ? format.trim() : null;
             description = description == null ? null : description.trim();
             if (description != null && description.isEmpty()) {
                 description = null;

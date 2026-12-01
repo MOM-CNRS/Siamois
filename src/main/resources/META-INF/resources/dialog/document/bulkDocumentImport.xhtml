@@ -788,13 +788,6 @@
                     text-transform: none;
                     letter-spacing: 0;
                 }
-                .sia-bulk-panel-list-hint {
-                    margin: 0;
-                    font-size: 0.72rem;
-                    font-weight: 500;
-                    color: #7a847e;
-                    line-height: 1.25;
-                }
                 .sia-bulk-panel-list-count {
                     display: inline-flex;
                     align-items: center;
@@ -1416,6 +1409,22 @@
                     flex: 0 0 2.6rem;
                     width: 2.6rem;
                 }
+                /* The header band is flush: the cells alone carry its padding, not the boxes around them. */
+                .sia-bulk-summary-table .ui-datatable-scrollable-header,
+                .sia-bulk-summary-table .ui-datatable-scrollable-header-box,
+                .sia-bulk-summary-table .ui-datatable-scrollable-header-box > table {
+                    margin-top: 0 !important;
+                    margin-bottom: 0 !important;
+                    padding: 0 !important;
+                    border: none !important;
+                    border-radius: 0 !important;
+                }
+                .sia-bulk-summary-table .ui-datatable-scrollable-header {
+                    border-bottom: 1px solid #e5eee8 !important;
+                }
+                .sia-bulk-summary-table .ui-datatable-thead > tr > th {
+                    border-radius: 0 !important;
+                }
             </style>
 
             <p:blockUI block="detailPanel" widgetVar="buiBulkDetail">
@@ -1518,7 +1527,6 @@
                                         </h:panelGroup>
                                     </h:panelGroup>
                                         </div>
-                                        <p class="sia-bulk-panel-list-hint">#{langBean.msg('documents.bulk.summaryHint')}</p>
                                     </div>
                                 </div>
                             </div>
@@ -1557,7 +1565,7 @@
                                                          placeholder="#{langBean.msg('documents.bulk.filter.value')}"
                                                          onkeydown="if (event.key === 'Enter') { event.preventDefault(); }"
                                                          styleClass="sia-bulk-filter-text">
-                                                <p:ajax event="keyup" delay="300" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:nameSummary" global="false"/>
+                                                <p:ajax event="input" delay="300" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:nameSummary" global="false"/>
                                             </p:inputText>
                                         </div>
                                     </div>
@@ -1947,19 +1955,16 @@
                                             </div>
                                         </div>
                                         <div class="sia-bulk-field">
-                                            <p:outputLabel for="bulkFormat" value="#{langBean.msg('documents.bulk.format')}" styleClass="sia-bulk-field-label"/>
-                                            <p:inputText id="bulkFormat"
-                                                         value="#{documentBulkImportBean.selectedRow.format}"
-                                                         maxlength="255">
-                                                <p:ajax event="keyup" delay="300"
-                                                        listener="#{documentBulkImportBean.persistSelectedRow}"
-                                                        update="bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
-                                                        process="@this" global="false"/>
-                                                <p:ajax event="blur"
-                                                        listener="#{documentBulkImportBean.persistSelectedRow}"
-                                                        update="bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
-                                                        process="@this" global="false"/>
-                                            </p:inputText>
+                                            <p:outputLabel for="rowFormat:conceptAutocomplete" value="#{langBean.msg('documents.bulk.format')}" styleClass="sia-bulk-field-label"/>
+                                            <sharedInput:conceptAutocomplete
+                                                    id="rowFormat"
+                                                    editConceptUrl=""
+                                                    required="false"
+                                                    selectedConcept="#{documentBulkImportBean.selectedRow.format}"
+                                                    completeMethod="#{documentBulkImportBean.autocompleteFormat}"
+                                                    itemSelectListener="#{documentBulkImportBean.persistSelectedRow}"
+                                                    ajaxUpdateTargets="bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
+                                                    ajaxProcessTargets="@this"/>
                                         </div>
                                         <div class="sia-bulk-field">
                                             <p:outputLabel for="bulkDescription" value="#{langBean.msg('documents.bulk.description')}" styleClass="sia-bulk-field-label"/>
@@ -1997,7 +2002,11 @@
                                                                itemLabel="#{ru.fullIdentifier}"/>
                                                 <p:ajax event="change"
                                                         listener="#{documentBulkImportBean.onAttachmentTargetsChange}"
-                                                        update="bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
+                                                        update="bulkDocumentImport:bulkIdentifier bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
+                                                        process="@this" global="false"/>
+                                                <p:ajax event="toggleSelect"
+                                                        listener="#{documentBulkImportBean.onAttachmentTargetsChange}"
+                                                        update="bulkDocumentImport:bulkIdentifier bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
                                                         process="@this" global="false"/>
                                             </p:selectCheckboxMenu>
                                         </div>
@@ -2021,7 +2030,11 @@
                                                                itemLabel="#{find.fullIdentifier}"/>
                                                 <p:ajax event="change"
                                                         listener="#{documentBulkImportBean.onAttachmentTargetsChange}"
-                                                        update="bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
+                                                        update="bulkDocumentImport:bulkIdentifier bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
+                                                        process="@this" global="false"/>
+                                                <p:ajax event="toggleSelect"
+                                                        listener="#{documentBulkImportBean.onAttachmentTargetsChange}"
+                                                        update="bulkDocumentImport:bulkIdentifier bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
                                                         process="@this" global="false"/>
                                             </p:selectCheckboxMenu>
                                         </div>
@@ -2044,6 +2057,10 @@
                                                                itemValue="#{place}"
                                                                itemLabel="#{place.name}"/>
                                                 <p:ajax event="change"
+                                                        listener="#{documentBulkImportBean.persistSelectedRow}"
+                                                        update="bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
+                                                        process="@this" global="false"/>
+                                                <p:ajax event="toggleSelect"
                                                         listener="#{documentBulkImportBean.persistSelectedRow}"
                                                         update="bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
                                                         process="@this" global="false"/>

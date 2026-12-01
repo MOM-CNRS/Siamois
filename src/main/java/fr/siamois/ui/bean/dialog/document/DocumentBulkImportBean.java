@@ -205,6 +205,7 @@ public class DocumentBulkImportBean implements Serializable {
             }
         }
         selectedRow = rows.isEmpty() ? null : rows.get(0);
+        rows.forEach(this::assignFormatFromExtension);
         refreshIdentifiers();
         draftDirty = false;
     }
@@ -361,6 +362,7 @@ public class DocumentBulkImportBean implements Serializable {
             ensureLockedProject(row);
             rows.add(row);
             selectedRow = row;
+            assignFormatFromExtension(row);
             draftUpdatedAt = OffsetDateTime.now();
         } catch (IllegalStateException e) {
             if ("MAX_ITEMS".equals(e.getMessage())) {
@@ -775,7 +777,7 @@ public class DocumentBulkImportBean implements Serializable {
                 row.getIdentifier(),
                 row.isIdentifierEdited(),
                 row.getTitle(),
-                row.getFormat(),
+                conceptId(row.getFormat()),
                 conceptId(row.getType()),
                 conceptId(row.getNature()),
                 row.getDescription(),
@@ -1123,18 +1125,58 @@ public class DocumentBulkImportBean implements Serializable {
         return naturesFor(selectedRow, input);
     }
 
+    /** The « Format du fichier » values offered for the focused row, resolved like its natures. */
+    public List<ConceptAutocompleteDTO> autocompleteFormat(String input) throws NoConfigForFieldException {
+        return formatsFor(selectedRow, input);
+    }
+
+    private List<ConceptAutocompleteDTO> formatsFor(BulkDocumentRow row, String input) throws NoConfigForFieldException {
+        Long projectId = resolveTypeCatalogProjectId(row);
+        Concept type = row == null ? null : resolveConcept(row.getType());
+        List<ConceptAutocompleteDTO> related = relatedToType(type, Document.FORMAT_FIELD_CODE, input, projectId);
+        return related != null ? related : fieldConfigurationService.fetchAutocomplete(
+                sessionSettingsBean.getUserInfo(), Document.FORMAT_FIELD_CODE, input, projectId);
+    }
+
+    /** The values the thesaurus relates to the type, or {@code null} when it relates none and the whole list stands. */
+    private List<ConceptAutocompleteDTO> relatedToType(Concept type, String fieldCode, String input, Long projectId)
+            throws NoConfigForFieldException {
+        if (type == null) {
+            return null;
+        }
+        List<ConceptAutocompleteDTO> related = fieldConfigurationService.fetchAutocompleteRelated(
+                sessionSettingsBean.getUserInfo(), fieldCode, type, null, projectId);
+        if (related.isEmpty()) {
+            return null;
+        }
+        return StringUtils.hasText(input)
+                ? fieldConfigurationService.fetchAutocompleteRelated(
+                        sessionSettingsBean.getUserInfo(), fieldCode, type, input.trim(), projectId)
+                : related;
+    }
+
+    /**
+     * Gives a row without a format the one its extension stands for, when the list offered to it has exactly one.
+     * Nothing is set otherwise: the field then waits for the user.
+     */
+    private void assignFormatFromExtension(BulkDocumentRow row) {
+        String extension = row == null ? null : DocumentImportDraftService.extensionOf(row.getFileName());
+        if (extension == null || row.getFormat() != null) {
+            return;
+        }
+        try {
+            BulkFileFormatMatcher.match(extension, formatsFor(row, null)).ifPresent(row::setFormat);
+        } catch (NoConfigForFieldException | RuntimeException e) {
+            log.debug("No format could be guessed for {}", row.getFileName(), e);
+        }
+    }
+
     private List<ConceptAutocompleteDTO> naturesFor(BulkDocumentRow row, String input) throws NoConfigForFieldException {
         Long projectId = resolveTypeCatalogProjectId(row);
         Concept type = row == null ? null : resolveConcept(row.getType());
-        if (type != null) {
-            List<ConceptAutocompleteDTO> related = fieldConfigurationService.fetchAutocompleteRelated(
-                    sessionSettingsBean.getUserInfo(), Document.NATURE_FIELD_CODE, type, null, projectId);
-            if (!related.isEmpty()) {
-                return StringUtils.hasText(input)
-                        ? fieldConfigurationService.fetchAutocompleteRelated(
-                                sessionSettingsBean.getUserInfo(), Document.NATURE_FIELD_CODE, type, input.trim(), projectId)
-                        : related;
-            }
+        List<ConceptAutocompleteDTO> related = relatedToType(type, Document.NATURE_FIELD_CODE, input, projectId);
+        if (related != null) {
+            return related;
         }
         return fieldConfigurationService.fetchAutocomplete(
                 DocumentForm.supportNaturesField(), input, projectId, type == null ? null : type.getId());
@@ -1142,7 +1184,35 @@ public class DocumentBulkImportBean implements Serializable {
 
     public void onTypeChange() {
         clearNatureOutsideList(selectedRow);
+        reassignFormat(selectedRow);
         refreshIdentifierAndPersistSelectedRow();
+    }
+
+    /** Drops a format the row's new type or project does not offer, then guesses one again if it has none. */
+    private void reassignFormat(BulkDocumentRow row) {
+        if (row == null) {
+            return;
+        }
+        if (row.getFormat() != null) {
+            try {
+                if (isOutside(formatsFor(row, null), row.getFormat())) {
+                    row.setFormat(null);
+                }
+            } catch (NoConfigForFieldException e) {
+                return;
+            }
+        }
+        assignFormatFromExtension(row);
+    }
+
+    /** False when the list may be truncated at the result limit: absence then proves nothing. */
+    private boolean isOutside(List<ConceptAutocompleteDTO> offered, ConceptAutocompleteDTO value) {
+        if (offered.size() >= fieldConfigurationService.resultLimit()) {
+            return false;
+        }
+        Long id = conceptId(value);
+        return offered.stream()
+                .noneMatch(dto -> dto.concept() != null && Objects.equals(dto.concept().getId(), id));
     }
 
     /**
@@ -1153,20 +1223,12 @@ public class DocumentBulkImportBean implements Serializable {
         if (row == null || row.getNature() == null) {
             return;
         }
-        Long natureId = conceptId(row.getNature());
-        List<ConceptAutocompleteDTO> offered;
         try {
-            offered = naturesFor(row, null);
+            if (isOutside(naturesFor(row, null), row.getNature())) {
+                row.setNature(null);
+            }
         } catch (NoConfigForFieldException e) {
-            return;
-        }
-        if (offered.size() >= fieldConfigurationService.resultLimit()) {
-            return;
-        }
-        boolean stillOffered = offered.stream()
-                .anyMatch(dto -> dto.concept() != null && Objects.equals(dto.concept().getId(), natureId));
-        if (!stillOffered) {
-            row.setNature(null);
+            // No configuration to check against: the nature stays.
         }
     }
 
@@ -1226,6 +1288,7 @@ public class DocumentBulkImportBean implements Serializable {
                 row.setProjects(new ArrayList<>());
             }
             clearNatureOutsideList(row);
+            reassignFormat(row);
         }
         refreshIdentifiers();
         draftDirty = true;
@@ -1639,8 +1702,10 @@ public class DocumentBulkImportBean implements Serializable {
         }
         document.replaceNatureBy(resolveConcept(row.getNature()));
         document.setTitle(row.getTitle() == null ? null : row.getTitle().trim());
-        if (StringUtils.hasText(row.getFormat())) {
-            document.setFormat(row.getFormat().trim());
+        if (row.getFormat() != null) {
+            document.setFormatConcept(resolveConcept(row.getFormat()));
+            // The fiche and the export templates read the « Format du fichier » field, which holds text.
+            document.setFormat(typeLabel(row.getFormat()));
         }
         document.setDescription(row.getDescription() == null ? null : row.getDescription().trim());
         document.setFileName(row.getFileName());
@@ -1771,7 +1836,7 @@ public class DocumentBulkImportBean implements Serializable {
         /** The project configures no format for this type: the document is named when it is created. */
         private boolean identifierAssignedAtImport;
         private String title;
-        private String format;
+        private ConceptAutocompleteDTO format;
         private ConceptAutocompleteDTO type;
         private ConceptAutocompleteDTO nature;
         private String description;
@@ -1812,9 +1877,7 @@ public class DocumentBulkImportBean implements Serializable {
         row.setTitle(item.getTitle() != null
                 ? item.getTitle()
                 : DocumentImportDraftService.defaultTitle(item.getOriginalFileName()));
-        row.setFormat(item.getFormat() != null
-                ? item.getFormat()
-                : DocumentImportDraftService.defaultFormat(item.getOriginalFileName()));
+        row.setFormat(toAutocomplete(item.getFormatConcept()));
         row.setIdentifierEdited(item.isIdentifierEdited());
         row.setType(toAutocomplete(item.getType()));
         row.setNature(toAutocomplete(item.getNature()));

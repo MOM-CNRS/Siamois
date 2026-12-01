@@ -127,7 +127,7 @@ class DocumentImportDraftServiceTest {
         assertThat(item.getOriginalFileName()).isEqualTo("plan.pdf");
         assertThat(item.getStoredFileName()).isEqualTo("uuid.pdf");
         assertThat(item.getTitle()).isEqualTo("plan");
-        assertThat(item.getFormat()).isEqualTo("pdf");
+        assertThat(item.getFormatConcept()).isNull();
         assertThat(item.getIdentifier()).isNull();
         assertThat(item.getMd5Sum()).isNotBlank();
         assertThat(item.getStatus()).isEqualTo(DocumentImportItemStatus.DRAFT);
@@ -351,7 +351,6 @@ class DocumentImportDraftServiceTest {
                 null);
 
         assertThat(item.getTitle()).isEqualTo("README");
-        assertThat(item.getFormat()).isNull();
         assertThat(item.getOriginalFileName()).isEqualTo("README");
     }
 
@@ -412,13 +411,16 @@ class DocumentImportDraftServiceTest {
         when(draftRepository.save(draft)).thenReturn(draft);
         Concept type = new Concept();
         type.setId(10L);
+        Concept format = new Concept();
+        format.setId(40L);
+        when(conceptRepository.findById(40L)).thenReturn(Optional.of(format));
         Concept nature = new Concept();
         nature.setId(20L);
         when(conceptRepository.findById(10L)).thenReturn(Optional.of(type));
         when(conceptRepository.findById(20L)).thenReturn(Optional.of(nature));
 
         DocumentImportDraftService.ItemMetadata meta = new DocumentImportDraftService.ItemMetadata(
-                "  DOC-9  ", false, "  Un titre ", " pdf ", 10L, 20L, "  Une description  ",
+                "  DOC-9  ", false, "  Un titre ", 40L, 10L, 20L, "  Une description  ",
                 null, null, null, null);
 
         DocumentImportItem updated = service.updateItemMetadata(7L, 10L, 55L, meta);
@@ -428,8 +430,7 @@ class DocumentImportDraftServiceTest {
         assertThat(updated.getNature()).isSameAs(nature);
         assertThat(updated.getDescription()).isEqualTo("Une description");
         assertThat(updated.getTitle()).isEqualTo("Un titre");
-        assertThat(updated.getFormat()).isEqualTo("pdf");
-        assertThat(updated.getFormatConcept()).isNull();
+        assertThat(updated.getFormatConcept()).isSameAs(format);
         assertThat(updated.getErrorMessage()).isNull();
     }
 
@@ -563,12 +564,12 @@ class DocumentImportDraftServiceTest {
     }
 
     @Test
-    void defaultTitleAndFormat_splitTheFileName() {
+    void defaultTitleAndExtension_splitTheFileName() {
         assertThat(DocumentImportDraftService.defaultTitle("Plan masse.v2.PDF")).isEqualTo("Plan masse.v2");
-        assertThat(DocumentImportDraftService.defaultFormat("Plan masse.v2.PDF")).isEqualTo("pdf");
+        assertThat(DocumentImportDraftService.extensionOf("Plan masse.v2.PDF")).isEqualTo("pdf");
         for (String noExtension : new String[]{"readme", ".gitignore", "notes."}) {
             assertThat(DocumentImportDraftService.defaultTitle(noExtension)).isEqualTo(noExtension);
-            assertThat(DocumentImportDraftService.defaultFormat(noExtension)).isNull();
+            assertThat(DocumentImportDraftService.extensionOf(noExtension)).isNull();
         }
     }
 }
