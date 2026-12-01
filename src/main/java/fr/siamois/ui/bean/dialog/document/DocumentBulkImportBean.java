@@ -109,7 +109,10 @@ public class DocumentBulkImportBean implements Serializable {
     private List<SpecimenSummaryDTO> findOptions = new ArrayList<>();
     private List<SpatialUnitDTO> placeOptions = new ArrayList<>();
 
+    /** The project every file of this import goes into; shown in the dialog title. */
     private ActionUnitDTO defaultProject;
+    /** True when the dialog was opened from a project (or a record of one): the project cannot be changed. */
+    private boolean projectFromContext;
     private RecordingUnitSummaryDTO defaultRecordingUnit;
     private SpecimenSummaryDTO defaultFind;
     private SpatialUnitDTO defaultPlace;
@@ -123,6 +126,7 @@ public class DocumentBulkImportBean implements Serializable {
         draftUpdatedAt = null;
         draftDirty = false;
         defaultProject = null;
+        projectFromContext = false;
         defaultRecordingUnit = null;
         defaultFind = null;
         defaultPlace = null;
@@ -150,6 +154,7 @@ public class DocumentBulkImportBean implements Serializable {
         String targetId = params.get("targetId");
         init();
         applyRemoteDefault(targetType, targetId);
+        projectFromContext = isProjectFieldLocked();
         reloadRowsFromDraft();
         rememberDefaultTarget(targetType, targetId);
         setActionOnComplete(() ->
@@ -256,9 +261,22 @@ public class DocumentBulkImportBean implements Serializable {
         setDefaultProject(actionUnitService.findById(summary.getId()));
     }
 
+    /** « Import en lot de fichiers dans le projet X », or without the project while none is chosen. */
+    public String dialogTitle() {
+        if (isProjectFieldLocked()) {
+            String name = StringUtils.hasText(defaultProject.getName()) ? defaultProject.getName() : String.valueOf(defaultProject.getId());
+            return langBean.msg("documents.bulk.titleInProject", name);
+        }
+        return langBean.msg("documents.bulk.title");
+    }
+
+    /** Opened without a project (organization-wide list, a place…): the dialog asks for one, once for every file. */
+    public boolean isProjectChoiceNeeded() {
+        return !projectFromContext;
+    }
+
     /**
-     * When the dialog was opened from a project (or an entity that belongs to one), the project
-     * field is fixed to that context and must not be edited in the form.
+     * True once the import has its project (from the context or chosen in the dialog): every row goes into it.
      */
     public boolean isProjectFieldLocked() {
         return defaultProject != null && defaultProject.getId() != null;
@@ -387,6 +405,21 @@ public class DocumentBulkImportBean implements Serializable {
     /** Number of rows checked for bulk apply (may include the focused row). */
     public long getMarkedCount() {
         return rows.stream().filter(BulkDocumentRow::isMarked).count();
+    }
+
+    /**
+     * Title of the detail panel: the focused file's name, or « N documents sélectionnés » when other
+     * checked rows will receive what is edited there.
+     */
+    public String detailTitle() {
+        if (selectedRow == null) {
+            return langBean.msg("documents.bulk.detailTitle");
+        }
+        long count = 1 + getApplyTargetCount();
+        if (count > 1) {
+            return langBean.msg("documents.bulk.detailTitleMany", count);
+        }
+        return selectedRow.getFileName();
     }
 
     /** Targets that will receive a copy from {@link #selectedRow} (excludes the source). */
@@ -891,7 +924,7 @@ public class DocumentBulkImportBean implements Serializable {
     }
 
     public List<ConceptAutocompleteDTO> autocompleteType(String input) {
-        Long projectId = resolveTypeCatalogProjectId();
+        Long projectId = resolveTypeCatalogProjectId(selectedRow);
         if (projectId == null) {
             return List.of();
         }
@@ -915,9 +948,9 @@ public class DocumentBulkImportBean implements Serializable {
                 .toList();
     }
 
-    private Long resolveTypeCatalogProjectId() {
-        if (selectedRow != null && selectedRow.getProjects() != null) {
-            for (ActionUnitDTO project : selectedRow.getProjects()) {
+    private Long resolveTypeCatalogProjectId(BulkDocumentRow row) {
+        if (row != null && row.getProjects() != null) {
+            for (ActionUnitDTO project : row.getProjects()) {
                 if (project != null && project.getId() != null) {
                     return project.getId();
                 }
@@ -960,8 +993,12 @@ public class DocumentBulkImportBean implements Serializable {
      * is related to none of them.
      */
     public List<ConceptAutocompleteDTO> autocompleteNature(String input) throws NoConfigForFieldException {
-        Long projectId = resolveTypeCatalogProjectId();
-        Concept type = selectedRow == null ? null : resolveConcept(selectedRow.getType());
+        return naturesFor(selectedRow, input);
+    }
+
+    private List<ConceptAutocompleteDTO> naturesFor(BulkDocumentRow row, String input) throws NoConfigForFieldException {
+        Long projectId = resolveTypeCatalogProjectId(row);
+        Concept type = row == null ? null : resolveConcept(row.getType());
         if (type != null) {
             List<ConceptAutocompleteDTO> related = fieldConfigurationService.fetchAutocompleteRelated(
                     sessionSettingsBean.getUserInfo(), Document.NATURE_FIELD_CODE, type, null, projectId);
@@ -977,22 +1014,22 @@ public class DocumentBulkImportBean implements Serializable {
     }
 
     public void onTypeChange() {
-        clearNatureOutsideList();
+        clearNatureOutsideList(selectedRow);
         refreshIdentifierAndPersistSelectedRow();
     }
 
     /**
-     * Type or project changed: drops the focused row's nature when it is no longer among those offered.
+     * Type or project changed: drops the row's nature when it is no longer among those offered.
      * Kept when the list cannot be read whole (no configuration, or truncated at the result limit).
      */
-    private void clearNatureOutsideList() {
-        if (selectedRow == null || selectedRow.getNature() == null) {
+    private void clearNatureOutsideList(BulkDocumentRow row) {
+        if (row == null || row.getNature() == null) {
             return;
         }
-        Long natureId = conceptId(selectedRow.getNature());
+        Long natureId = conceptId(row.getNature());
         List<ConceptAutocompleteDTO> offered;
         try {
-            offered = autocompleteNature(null);
+            offered = naturesFor(row, null);
         } catch (NoConfigForFieldException e) {
             return;
         }
@@ -1002,7 +1039,7 @@ public class DocumentBulkImportBean implements Serializable {
         boolean stillOffered = offered.stream()
                 .anyMatch(dto -> dto.concept() != null && Objects.equals(dto.concept().getId(), natureId));
         if (!stillOffered) {
-            selectedRow.setNature(null);
+            row.setNature(null);
         }
     }
 
@@ -1014,9 +1051,27 @@ public class DocumentBulkImportBean implements Serializable {
         persistSelectedRow();
     }
 
+    /**
+     * The project was chosen (or changed) in the dialog: every file goes into it, so each row takes it,
+     * gets its identifier re-suggested unless edited, and loses a nature that project no longer offers.
+     */
     public void onProjectsChange() {
-        clearNatureOutsideList();
-        refreshIdentifierAndPersistSelectedRow();
+        if (projectFromContext) {
+            return;
+        }
+        syncSelectedRowIntoList();
+        for (BulkDocumentRow row : rows) {
+            if (isProjectFieldLocked()) {
+                ensureLockedProject(row);
+            } else {
+                row.setProjects(new ArrayList<>());
+            }
+            clearNatureOutsideList(row);
+            if (!row.isIdentifierEdited()) {
+                refreshSuggestedIdentifier(row);
+            }
+        }
+        draftDirty = true;
     }
 
     /** UE / mobiliers changed: refresh the attachment-based identifier when not manually edited. */

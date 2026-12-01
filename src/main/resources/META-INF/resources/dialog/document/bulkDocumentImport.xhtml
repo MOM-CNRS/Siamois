@@ -10,10 +10,10 @@
 
         <p:dialog widgetVar="bulkDocumentImportDiag" id="bulkDocumentImportDiag" showEffect="fade"
                   closeOnEscape="false"
-                  fitViewport="true"
-                  width="88vw"
-                  minWidth="720"
-                  maxWidth="1200px"
+                  width="100vw"
+                  height="100vh"
+                  draggable="false"
+                  resizable="false"
                   appendToBody="true" modal="true"
                   onShow="SiaBulkDocDialog.bindCloseConfirm();"
                   styleClass="sia-new-unit-dialog ui-panel siamois-panel container-panel sia-bulk-doc-dialog">
@@ -24,7 +24,7 @@
                         <i class="pi pi-cloud-upload"/>
                     </span>
                     <span class="sia-bulk-header-text">
-                        <span class="sia-bulk-header-title">#{langBean.msg('documents.bulk.title')}</span>
+                        <h:outputText id="bulkDialogTitle" styleClass="sia-bulk-header-title" value="#{documentBulkImportBean.dialogTitle()}"/>
                         <h:panelGroup id="bulkReadyCount" styleClass="sia-bulk-header-meta">
                             <h:panelGroup rendered="#{not empty documentBulkImportBean.rows}"
                                           styleClass="sia-bulk-header-pill">
@@ -128,10 +128,18 @@
             </script>
 
             <style type="text/css">
+                /* Full page: the dialog covers the whole viewport, its body fills what the header and footer leave. */
                 .sia-bulk-doc-dialog.ui-dialog {
                     display: flex;
                     flex-direction: column;
-                    max-height: 92vh !important;
+                    position: fixed !important;
+                    top: 0 !important;
+                    left: 0 !important;
+                    width: 100vw !important;
+                    height: 100vh !important;
+                    max-width: none !important;
+                    max-height: 100vh !important;
+                    border-radius: 0 !important;
                 }
                 .sia-bulk-confirm-dialog.ui-dialog {
                     z-index: 10050 !important;
@@ -143,10 +151,37 @@
                 .sia-bulk-doc-dialog .ui-dialog-content {
                     padding: 0.85rem 1.1rem 0.65rem;
                     flex: 1 1 auto;
+                    display: flex;
+                    flex-direction: column;
                     overflow-y: auto !important;
+                    height: auto !important;
                     max-height: none !important;
                     min-height: 0;
                     background: #f6f8f7;
+                }
+                .sia-bulk-doc-dialog .sia-bulk-layout {
+                    flex: 1 1 auto;
+                    min-height: 0;
+                }
+                .sia-bulk-doc-dialog #bulkDocumentImport\:bulkBody {
+                    flex: 1 1 auto;
+                    display: flex;
+                    flex-direction: column;
+                    min-height: 0;
+                }
+                .sia-bulk-doc-dialog .sia-bulk-split {
+                    flex: 1 1 auto;
+                }
+                .sia-bulk-doc-dialog .sia-bulk-split > .sia-bulk-panel {
+                    max-height: none;
+                }
+                .sia-bulk-project-choice {
+                    display: flex;
+                    align-items: center;
+                    gap: 0.75rem;
+                }
+                .sia-bulk-project-choice .ui-autocomplete {
+                    min-width: 22rem;
                 }
                 .sia-bulk-doc-dialog .ui-dialog-footer {
                     flex: 0 0 auto;
@@ -408,6 +443,14 @@
                     background: #f3f7f4;
                     border-bottom: 1px solid #e3ebe6;
                     flex: 0 0 auto;
+                }
+                /* Holds a file name: no capitals, one line. */
+                .sia-bulk-detail-title {
+                    text-transform: none;
+                    font-size: 0.88rem;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
                 }
                 .sia-bulk-panel-list-header {
                     display: flex;
@@ -829,35 +872,6 @@
                     font-size: 1.85rem;
                     color: #b0bbb4;
                 }
-                .sia-bulk-file-banner {
-                    display: flex;
-                    align-items: center;
-                    gap: 0.65rem;
-                    margin-bottom: 0.85rem;
-                    padding: 0.65rem 0.75rem;
-                    border-radius: 10px;
-                    background: #f3f7f4;
-                    border: 1px solid #e1ebe4;
-                }
-                .sia-bulk-file-banner-icon {
-                    display: inline-flex;
-                    align-items: center;
-                    justify-content: center;
-                    width: 2rem;
-                    height: 2rem;
-                    border-radius: 0.5rem;
-                    background: #fff;
-                    color: var(--main-color, #2d6a4f);
-                    border: 1px solid #d7e3db;
-                    flex: 0 0 auto;
-                }
-                .sia-bulk-file-banner-name {
-                    font-size: 0.88rem;
-                    font-weight: 650;
-                    color: #243028;
-                    word-break: break-all;
-                    line-height: 1.35;
-                }
                 .sia-bulk-section {
                     margin-top: 0.85rem;
                     padding-top: 0.75rem;
@@ -1003,6 +1017,29 @@
 
             <h:panelGroup id="bulkDialogContent" layout="block" styleClass="sia-bulk-layout">
 
+                <!-- Opened without a project (organization-wide list, a place…): one project for every file. -->
+                <h:panelGroup rendered="#{documentBulkImportBean.projectChoiceNeeded}" layout="block"
+                              styleClass="sia-bulk-project-choice">
+                    <p:outputLabel for="bulkProject" value="#{langBean.msg('documents.bulk.chooseProject')} *"
+                                   styleClass="sia-bulk-field-label"/>
+                    <p:autoComplete id="bulkProject"
+                                    value="#{documentBulkImportBean.defaultProject}"
+                                    completeMethod="#{documentBulkImportBean.completeProject}"
+                                    var="project"
+                                    itemValue="#{project}"
+                                    itemLabel="#{project.name}"
+                                    converter="#{actionUnitDTOConverter}"
+                                    forceSelection="true"
+                                    dropdown="true"
+                                    scrollHeight="240"
+                                    panelStyleClass="sia-autocomplete-panel">
+                        <p:ajax event="itemSelect"
+                                listener="#{documentBulkImportBean.onProjectsChange}"
+                                update="bulkDocumentImport:bulkDialogTitle bulkDocumentImport:bulkBody bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
+                                process="@this" global="false"/>
+                    </p:autoComplete>
+                </h:panelGroup>
+
                 <p:fileUpload listener="#{documentBulkImportBean.handleFileUpload}"
                               mode="advanced"
                               multiple="true"
@@ -1057,7 +1094,7 @@
                                                          : langBean.msg('documents.bulk.markAll')}"
                                                      action="#{documentBulkImportBean.toggleMarkAll}"
                                                      process="@this"
-                                                     update="bulkDocumentImport:rowsTable bulkDocumentImport:detailPanel"
+                                                     update="bulkDocumentImport:rowsTable bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel"
                                                      styleClass="ui-button-flat ui-button-sm sia-bulk-mark-all"
                                                      rendered="#{not empty documentBulkImportBean.rows}"
                                                      disabled="#{documentBulkImportBean.rows.size() lt 2}"/>
@@ -1077,7 +1114,7 @@
                                          scrollHeight="240">
                                 <p:ajax event="rowSelect"
                                         listener="#{documentBulkImportBean.onRowSelect}"
-                                        update="bulkDocumentImport:detailPanel"
+                                        update="bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel"
                                         process="@this"
                                         global="false"
                                         onstart="PF('buiBulkDetail').show()"
@@ -1089,7 +1126,7 @@
                                                              itemLabel=""
                                                              onclick="event.stopPropagation();">
                                         <p:ajax event="change"
-                                                update="bulkDocumentImport:detailPanel"
+                                                update="bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel"
                                                 process="@this"
                                                 global="false"/>
                                     </p:selectBooleanCheckbox>
@@ -1128,13 +1165,6 @@
 
                                         <h:panelGroup rendered="#{not documentBulkImportBean.hasNoTargets(row)}"
                                                       layout="block" styleClass="sia-bulk-target-types">
-                                            <h:panelGroup rendered="#{not empty row.projects}"
-                                                          styleClass="sia-bulk-target-chip sia-bulk-target-project"
-                                                          title="#{documentBulkImportBean.projectsTooltip(row)}">
-                                                <i class="bi bi-folder2-open"/>
-                                                <span>#{row.projects.size()}</span>
-                                                <span>#{langBean.msg('documents.bulk.chip.projects')}</span>
-                                            </h:panelGroup>
                                             <h:panelGroup rendered="#{not empty row.recordingUnits}"
                                                           styleClass="sia-bulk-target-chip sia-bulk-target-ru"
                                                           title="#{documentBulkImportBean.recordingUnitsTooltip(row)}">
@@ -1197,7 +1227,11 @@
                         </div>
 
                         <div class="sia-bulk-panel">
-                            <h3 class="sia-bulk-panel-title">#{langBean.msg('documents.bulk.detailTitle')}</h3>
+                            <h:panelGroup id="detailTitle" layout="block"
+                                          styleClass="sia-bulk-panel-title sia-bulk-detail-title"
+                                          title="#{documentBulkImportBean.detailTitle()}">
+                                #{documentBulkImportBean.detailTitle()}
+                            </h:panelGroup>
                             <h:panelGroup id="detailPanel" layout="block">
                                 <h:panelGroup rendered="#{documentBulkImportBean.selectedRow == null}"
                                               layout="block" styleClass="sia-bulk-detail-empty">
@@ -1207,15 +1241,6 @@
 
                                 <h:panelGroup rendered="#{documentBulkImportBean.selectedRow != null}"
                                               layout="block" styleClass="sia-bulk-detail ui-fluid">
-
-                                    <div class="sia-bulk-file-banner">
-                                        <span class="sia-bulk-file-banner-icon" aria-hidden="true">
-                                            <i class="pi pi-file"/>
-                                        </span>
-                                        <div class="sia-bulk-file-banner-name">
-                                            #{documentBulkImportBean.selectedRow.fileName}
-                                        </div>
-                                    </div>
 
                                     <h:panelGroup rendered="#{documentBulkImportBean.rows.size() gt 1}"
                                                   layout="block" styleClass="sia-bulk-apply-bar">
@@ -1242,7 +1267,7 @@
                                                                  action="#{documentBulkImportBean.applyConceptsToMarked}"
                                                                  icon="pi pi-copy"
                                                                  process="@this"
-                                                                 update="bulkDocumentImport:rowsTable bulkDocumentImport:detailPanel bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
+                                                                 update="bulkDocumentImport:rowsTable bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
                                                                  styleClass="ui-button-sm"
                                                                  disabled="#{not documentBulkImportBean.applyEnabled}"
                                                                  title="#{documentBulkImportBean.applyEnabled
@@ -1255,39 +1280,6 @@
                                     <div class="sia-bulk-section">
                                         <h4 class="sia-bulk-section-title">#{langBean.msg('documents.bulk.section.required')}</h4>
                                         <div class="sia-bulk-field">
-                                            <p:outputLabel for="rowProjects" value="#{langBean.msg('documents.bulk.projects')} *" styleClass="sia-bulk-field-label"/>
-                                            <p:autoComplete id="rowProjects"
-                                                            value="#{documentBulkImportBean.selectedRow.projects}"
-                                                            completeMethod="#{documentBulkImportBean.completeProject}"
-                                                            var="project"
-                                                            itemValue="#{project}"
-                                                            itemLabel="#{project.name}"
-                                                            converter="#{actionUnitDTOConverter}"
-                                                            multiple="true"
-                                                            forceSelection="true"
-                                                            dropdown="true"
-                                                            scrollHeight="240"
-                                                            disabled="#{documentBulkImportBean.projectFieldLocked}"
-                                                            title="#{documentBulkImportBean.projectFieldLocked
-                                                                ? langBean.msg('documents.bulk.projectsLocked')
-                                                                : ''}"
-                                                            panelStyleClass="sia-autocomplete-panel">
-                                                <p:ajax event="itemSelect"
-                                                        listener="#{documentBulkImportBean.onProjectsChange}"
-                                                        update="bulkDocumentImport:detailPanel bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
-                                                        process="@this" global="false"/>
-                                                <p:ajax event="itemUnselect"
-                                                        listener="#{documentBulkImportBean.onProjectsChange}"
-                                                        update="bulkDocumentImport:detailPanel bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
-                                                        process="@this" global="false"/>
-                                            </p:autoComplete>
-                                            <h:panelGroup rendered="#{documentBulkImportBean.projectFieldLocked}"
-                                                          layout="block"
-                                                          styleClass="sia-bulk-field-hint">
-                                                #{langBean.msg('documents.bulk.projectsLocked')}
-                                            </h:panelGroup>
-                                        </div>
-                                        <div class="sia-bulk-field">
                                             <p:outputLabel for="rowType:conceptAutocomplete" value="#{langBean.msg('documents.bulk.type')} *" styleClass="sia-bulk-field-label"/>
                                             <sharedInput:conceptAutocomplete
                                                     id="rowType"
@@ -1296,7 +1288,7 @@
                                                     selectedConcept="#{documentBulkImportBean.selectedRow.type}"
                                                     completeMethod="#{documentBulkImportBean.autocompleteType}"
                                                     itemSelectListener="#{documentBulkImportBean.onTypeChange}"
-                                                    ajaxUpdateTargets="bulkDocumentImport:detailPanel bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
+                                                    ajaxUpdateTargets="bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
                                                     ajaxProcessTargets="@this"/>
                                         </div>
                                         <div class="sia-bulk-field">
@@ -1369,7 +1361,7 @@
                                                                itemLabel="#{ru.fullIdentifier}"/>
                                                 <p:ajax event="change"
                                                         listener="#{documentBulkImportBean.onAttachmentTargetsChange}"
-                                                        update="bulkDocumentImport:detailPanel bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
+                                                        update="bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
                                                         process="@this" global="false"/>
                                             </p:selectCheckboxMenu>
                                         </div>
@@ -1393,7 +1385,7 @@
                                                                itemLabel="#{find.fullIdentifier}"/>
                                                 <p:ajax event="change"
                                                         listener="#{documentBulkImportBean.onAttachmentTargetsChange}"
-                                                        update="bulkDocumentImport:detailPanel bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
+                                                        update="bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
                                                         process="@this" global="false"/>
                                             </p:selectCheckboxMenu>
                                         </div>

@@ -602,8 +602,9 @@ class DocumentBulkImportBeanTest {
         ConceptAutocompleteDTO type = new ConceptAutocompleteDTO(conceptDto(147L), "Photo", "fr");
         DocumentBulkImportBean.BulkDocumentRow row = new DocumentBulkImportBean.BulkDocumentRow();
         row.setType(type);
-        row.getProjects().add(project);
+        bean.getRows().add(row);
         bean.setSelectedRow(row);
+        bean.setDefaultProject(project);
         when(documentService.suggestAttachmentBasedIdentifier(any(), any(), any(), any()))
                 .thenReturn("Fouille_000099");
 
@@ -1232,6 +1233,39 @@ class DocumentBulkImportBeanTest {
     }
 
     @Test
+    void detailTitle_isTheFileName_orTheCountOfSelectedDocuments() {
+        when(langBean.msg(anyString(), any())).thenAnswer(inv -> inv.getArgument(0) + ":" + inv.getArgument(1));
+        DocumentBulkImportBean.BulkDocumentRow first = new DocumentBulkImportBean.BulkDocumentRow();
+        first.setClientKey("a");
+        first.setFileName("plan.pdf");
+        DocumentBulkImportBean.BulkDocumentRow second = new DocumentBulkImportBean.BulkDocumentRow();
+        second.setClientKey("b");
+        DocumentBulkImportBean.BulkDocumentRow third = new DocumentBulkImportBean.BulkDocumentRow();
+        third.setClientKey("c");
+        bean.getRows().addAll(List.of(first, second, third));
+        bean.setSelectedRow(first);
+
+        assertThat(bean.detailTitle()).isEqualTo("plan.pdf");
+
+        second.setMarked(true);
+        third.setMarked(true);
+        assertThat(bean.detailTitle()).isEqualTo("documents.bulk.detailTitleMany:3");
+    }
+
+    @Test
+    void dialogTitle_namesTheProject() {
+        when(langBean.msg(anyString())).thenAnswer(inv -> inv.getArgument(0));
+        when(langBean.msg(anyString(), any())).thenAnswer(inv -> inv.getArgument(0) + ":" + inv.getArgument(1));
+        assertThat(bean.dialogTitle()).isEqualTo("documents.bulk.title");
+
+        ActionUnitDTO project = new ActionUnitDTO();
+        project.setId(5L);
+        project.setName("Fouille A");
+        bean.setDefaultProject(project);
+        assertThat(bean.dialogTitle()).isEqualTo("documents.bulk.titleInProject:Fouille A");
+    }
+
+    @Test
     void projectFieldLocked_whenDefaultProjectPresent() {
         assertThat(bean.isProjectFieldLocked()).isFalse();
         ActionUnitDTO project = new ActionUnitDTO();
@@ -1319,8 +1353,9 @@ class DocumentBulkImportBeanTest {
 
         DocumentBulkImportBean.BulkDocumentRow row = new DocumentBulkImportBean.BulkDocumentRow();
         row.setClientKey("a");
-        row.getProjects().add(thin);
+        bean.getRows().add(row);
         bean.setSelectedRow(row);
+        bean.setDefaultProject(thin);
 
         bean.onProjectsChange();
 
