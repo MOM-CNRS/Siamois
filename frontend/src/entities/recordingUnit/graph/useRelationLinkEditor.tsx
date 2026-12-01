@@ -74,6 +74,8 @@ export function useRelationLinkEditor({ unitId, projectId, organizationId, typeC
       queryClient.invalidateQueries({ queryKey: queryKeys.relationList(unitId) }),
       // The relations read for the stratigraphy view's pointer: any unit's may have changed.
       queryClient.invalidateQueries({ queryKey: ["relation-hover"] }),
+      // The project's Harris matrix shows every relation of its units.
+      queryClient.invalidateQueries({ queryKey: ["project-stratigraphy"] }),
     ]);
     onChanged?.();
   }, [queryClient, unitId, onChanged]);

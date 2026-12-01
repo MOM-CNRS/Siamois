@@ -10,6 +10,7 @@ import {ProjectDetailHeader} from "./DetailHeader";
 import {ProjectFicheTab} from "./FicheTab";
 import {projectHomeWidgets} from "./homeWidgets";
 import {PlacesTab} from "./PlacesTab";
+import {StratigraphyTab} from "./stratigraphy/StratigraphyTab";
 import {getProjectTypes} from "./projectTypes";
 import {jsfRoutes} from "../shared/routes";
 import type {ProjectDetail, ProjectSummary} from "./types";
@@ -123,6 +124,13 @@ export const projectEntityConfig: EntityTypeConfig<
         path: "finds",
         badge: (entity) => entity._counts?.finds ?? 0,
       }),
+      // The project's Harris matrix: every stratigraphic relation between its units.
+      {
+        key: "stratigraphy",
+        label: t("project.tab.stratigraphy"),
+        icon: "bi bi-layers",
+        render: (entity, helpers) => <StratigraphyTab projectId={entity.id} helpers={helpers} />,
+      },
       relationTab<ProjectDetail>({
         key: "phases",
         label: t("entity.phase.plural"),

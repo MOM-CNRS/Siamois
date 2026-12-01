@@ -47,9 +47,6 @@ interface NodeActions {
   remove?: (zone: ZoneKey, ref: GraphUnitRef, anchor: HTMLElement) => void;
   // Stratigraphy view: relates a unit of the parent with no relation yet to the current unit.
   link?: (unitId: string, label: string, anchor: HTMLElement) => void;
-  // Stratigraphy view: shows another parent's box; adds a parent (absent when the caller cannot write).
-  selectParent?: (parentId: string) => void;
-  addParent?: (anchor: HTMLElement) => void;
 }
 
 interface GraphNodeData extends Record<string, unknown> {
@@ -73,9 +70,6 @@ interface GraphNodeData extends Record<string, unknown> {
   inParent?: boolean;
   outsideParent?: boolean;
   sameParent?: boolean;
-  // box only: every parent of the center, for the tabs on its border, and how many the graph doesn't carry.
-  parents?: GraphUnitRef[];
-  hiddenParents?: number;
   actions: NodeActions;
 }
 
@@ -177,22 +171,17 @@ function GraphNode({ id, data }: Readonly<NodeProps<Node<GraphNodeData>>>) {
 }
 
 // The frame around a zone: pure background, nothing in it reacts. In the stratigraphy view, also the parent's box (its
-// name, on its bottom border, opens it).
+// name, on its bottom border, opens it; the parents' tabs and "+" stand apart, in the graph's corner).
 function FrameNode({ data }: Readonly<NodeProps<Node<GraphNodeData>>>) {
   if (data.kind === "box") {
     const open = data.unitId ? () => data.actions.open(data.unitId!, data.label) : undefined;
     return (
       <div className="sia-graph-box">
         <div className="sia-graph-box-tabs nodrag nopan">
-          <ParentPicker
-            border
-            parents={data.parents ?? []}
-            hidden={data.hiddenParents ?? 0}
-            active={data.unitId}
-            onPick={(id) => data.actions.selectParent?.(id)}
-            onOpen={open}
-            onAdd={data.actions.addParent}
-          />
+          <button type="button" className="sia-graph-box-name" title={t("recordingUnit.graph.openParent", { label: data.label })} onClick={open}>
+            {data.label}
+            <i className="bi bi-box-arrow-up-right" aria-hidden="true" />
+          </button>
         </div>
       </div>
     );
@@ -231,8 +220,7 @@ export function OffGraphRelations({ label, relations }: Readonly<{ label: string
 const OFF_GRAPH_MAX = 15;
 
 interface ParentPickerProps {
-  // On the box's border: no title, and the active tab opens its parent.
-  border?: boolean;
+  // Opens the parent of the active tab.
   onOpen?: () => void;
   parents: GraphUnitRef[];
   // Parents the graph doesn't carry.
@@ -244,11 +232,11 @@ interface ParentPickerProps {
 }
 
 // Stratigraphy view: the parent whose box shows, one tab per parent of the center (the first by default), and "+" to add one.
-export function ParentPicker({ border, onOpen, parents, hidden, active, onPick, onAdd }: Readonly<ParentPickerProps>) {
+export function ParentPicker({ onOpen, parents, hidden, active, onPick, onAdd }: Readonly<ParentPickerProps>) {
   const current = parents.some((p) => p.resourceId === active) ? active : parents[0]?.resourceId;
   return (
-    <div className={`sia-graph-parent-picker${border ? " is-border" : ""}`} role="tablist" aria-label={t("recordingUnit.graph.parents")}>
-      {!border && <span className="sia-graph-parent-picker-title">{t("recordingUnit.graph.parents")}</span>}
+    <div className="sia-graph-parent-picker" role="tablist" aria-label={t("recordingUnit.graph.parents")}>
+      <span className="sia-graph-parent-picker-title">{t("recordingUnit.graph.parents")}</span>
       {parents.map((p) => {
         const isCurrent = p.resourceId === current;
         const label = p.label ?? p.resourceId;
@@ -431,10 +419,7 @@ export function toBoxFlow(graph: RelationGraph, actions: NodeActions, editable: 
     },
   };
   const layout = layoutBoxes(graph, labels, { editable, parent, parentUnits });
-  const nodes = flowNodes(layout.nodes, actions).map((n) => (n.data.kind === "box"
-    ? { ...n, data: { ...n.data, parents: graph.parents.values, hiddenParents: graph.parents.total - graph.parents.values.length } }
-    : n));
-  return { nodes, edges: [], links: layout.links };
+  return { nodes: flowNodes(layout.nodes, actions), edges: [], links: layout.links };
 }
 
 export function toFlow(graph: RelationGraph, actions: NodeActions, editable: boolean, detailed = false): { nodes: Node<GraphNodeData>[]; edges: Edge[]; links: LayoutLink[] } {
@@ -477,6 +462,23 @@ function viewKey(mode: RelationsMode, detailed: boolean): string {
 }
 
 // Whether the unit under the pointer has relations the graph doesn't show, to list beside it.
+// The parent whose box the boxes view draws: the one picked, else the first.
+function shownParentOf(data: RelationGraph | undefined, picked: string | undefined): GraphUnitRef | undefined {
+  const parents = data?.parents.values ?? [];
+  return parents.find((p) => p.resourceId === picked) ?? parents[0];
+}
+
+// The unit under the pointer, in the boxes view only (the one whose relations are read whole).
+function hoveredUnitOf(flow: { nodes: Array<Node<GraphNodeData>> } | null, hovered: string | null, boxes: boolean): string | undefined {
+  if (!boxes || !hovered) return undefined;
+  return flow?.nodes.find((n) => n.id === hovered)?.data.unitId;
+}
+
+// Opens a unit, when there is one.
+function opener(unit: GraphUnitRef | undefined, open: (unitId: string, label: string) => void): (() => void) | undefined {
+  return unit && (() => open(unit.resourceId, unit.label ?? unit.resourceId));
+}
+
 function showsOffGraph(offGraph: HoverRelations | null | undefined): offGraph is HoverRelations {
   return !!offGraph && (offGraph.absent.length > 0 || offGraph.unread > 0);
 }
@@ -518,7 +520,7 @@ export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOve
   const hover = useCallback((nodeId: string, on: boolean) => setHovered((current) => nextHovered(current, nodeId, on)), []);
   // The parent whose box the boxes view draws: the first until another tab is picked.
   const [parent, setParent] = useState<string | undefined>(undefined);
-  const shownParent = data?.parents.values.find((p) => p.resourceId === parent) ?? data?.parents.values[0];
+  const shownParent = shownParentOf(data, parent);
   // The shown parent's units, so those with no relation to this one show in its box too.
   const parentUnits = useQuery({
     queryKey: queryKeys.parentUnits(shownParent?.resourceId ?? ""),
@@ -528,8 +530,7 @@ export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOve
   const actions = useMemo<NodeActions>(() => ({
     open,
     hover,
-    selectParent: setParent,
-    ...(canEdit ? { add, edit, remove, link, addParent: (anchor: HTMLElement) => add("parents", anchor) } : {}),
+    ...(canEdit ? { add, edit, remove, link } : {}),
   }), [canEdit, open, hover, add, edit, remove, link]);
 
   const flow = useMemo(() => {
@@ -540,20 +541,24 @@ export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOve
 
   // The relations of the unit under the pointer, and the tiles they join, colored by kind.
   // The stratigraphy view reads the hovered unit's relations whole: those with units off the graph are listed beside it.
-  const hoveredUnit = mode === "boxes" && hovered ? flow?.nodes.find((n) => n.id === hovered)?.data.unitId : undefined;
+  const hoveredUnit = hoveredUnitOf(flow, hovered, mode === "boxes");
   const hoverRelations = useHoverRelations(hoveredUnit, mode === "boxes");
   // Only the hovered unit's own relations count: a unit left keeps its read list in the cache.
   const hoverList = hoveredUnit ? hoverRelations.data : undefined;
   const focus = useMemo(() => flow && focusOf(flow, hovered, mode === "boxes", hoverList), [flow, hovered, mode, hoverList]);
 
+  // The list's own controls, in the list mode; its "+" for a writer.
+  const writer = canEdit ? editor : undefined;
+  const listSlots = mode === "list"
+    ? { start: <RelationsListControls list={list} />, end: <RelationsListEnd list={list} editor={data && writer} /> }
+    : {};
   const toolbar = (
     <RelationsToolbar
       mode={mode}
       onModeChange={setMode}
       detailed={detailed}
       onDetailedChange={setDetailed}
-      start={mode === "list" ? <RelationsListControls list={list} /> : undefined}
-      end={mode === "list" ? <RelationsListEnd list={list} editor={canEdit && data ? editor : undefined} /> : undefined}
+      {...listSlots}
     />
   );
 
@@ -562,7 +567,7 @@ export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOve
       <div className="sia-relation-graph" style={entityChipStyle("recordingUnit")}>
         {toolbar}
         <div className="entity-list-panel embedded">
-          <RelationsList list={list} onOpen={open} editor={canEdit ? editor : undefined} />
+          <RelationsList list={list} onOpen={open} editor={writer} />
         </div>
         {editor.overlays}
       </div>
@@ -577,8 +582,8 @@ export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOve
       {toolbar}
       <div className="sia-relation-graph-canvas">
       <ReactFlow
-        // Remounted with the display mode, so the view fits the new layout.
-        key={viewKey(mode, detailed)}
+        // Remounted with the unit shown and the display mode, so the view fits (centered) each new fiche and layout.
+        key={`${data?.center.resourceId ?? recordingUnitId}|${viewKey(mode, detailed)}`}
         nodes={focus?.nodes ?? flow.nodes}
         edges={flow.edges}
         nodeTypes={nodeTypes}
@@ -596,15 +601,16 @@ export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOve
         proOptions={{ hideAttribution: true }}
       >
         <Background />
-        {/* Without a parent there is no box to carry the tabs: adding the first one is up here. */}
-        {mode === "boxes" && data && canEdit && !flow.nodes.some((n) => n.data.kind === "box") && (
+        {/* The parents apart from the box: which one it draws, and "+" to add one. */}
+        {mode === "boxes" && data && (canEdit || data.parents.values.length > 0) && (
           <Panel position="top-left">
             <ParentPicker
               parents={data.parents.values}
               hidden={data.parents.total - data.parents.values.length}
               active={parent}
               onPick={setParent}
-              onAdd={(anchor) => add("parents", anchor)}
+              onOpen={opener(shownParent, actions.open)}
+              onAdd={canEdit ? (anchor) => add("parents", anchor) : undefined}
             />
           </Panel>
         )}

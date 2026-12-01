@@ -202,11 +202,51 @@ function list(data: unknown[], url: URL) {
   return { data: rows, meta: { total: data.length, limit, offset } };
 }
 
+
+// A project's stratigraphy, for its Harris matrix: three sectors, two structures, and a matrix of order and synchrony.
+function projectStratigraphy() {
+  const sector = { id: "900", label: "Secteur" };
+  const structure = { id: "901", label: "Structure" };
+  const places = [
+    { id: "5", label: "Secteur 5", type: sector, parentIds: [] },
+    { id: "6", label: "Secteur 6", type: sector, parentIds: [] },
+    { id: "7", label: "Secteur 7", type: sector, parentIds: [] },
+    { id: "51", label: "Sondage 5.1", type: null, parentIds: ["5"] },
+  ];
+  const placeOf: Record<number, string> = {};
+  [213, 220, 221, 223, 229, 225, 226, 227, 228, 198, 199, 203, 201, 202, 204, 211, 209, 210].forEach((n) => (placeOf[n] = n % 2 ? "5" : "51"));
+  [215, 217, 222, 224, 218, 216, 230, 168, 231, 237, 200, 205, 206, 208, 207, 212].forEach((n) => (placeOf[n] = "6"));
+  [214, 219, 232, 234, 235, 236, 238, 240, 239, 233].forEach((n) => (placeOf[n] = "7"));
+  const parentOf: Record<number, string> = { 227: "1051", 228: "1051", 238: "1050", 240: "1050", 239: "1050" };
+  const order: Array<[number, number]> = [
+    [213, 214], [220, 221], [220, 217], [221, 223], [221, 225], [221, 224], [223, 229], [223, 227], [223, 228], [223, 226],
+    [229, 226], [225, 226], [214, 222], [214, 219], [215, 222], [217, 218], [217, 216], [222, 216], [222, 232], [224, 230],
+    [218, 230], [218, 168], [216, 168], [216, 231], [231, 237], [231, 233], [219, 232], [219, 234], [219, 235], [219, 236],
+    [219, 233], [234, 238], [234, 240], [234, 239], [235, 239], [198, 199], [198, 200], [199, 203], [199, 201], [199, 202],
+    [199, 204], [203, 211], [202, 204], [204, 211], [204, 209], [204, 210], [200, 205], [200, 206], [200, 207], [205, 208],
+    [206, 207], [208, 212], [211, 213],
+  ];
+  const ids = [...new Set(order.flat())];
+  const units = [
+    ...ids.map((n) => ({ id: String(n), label: String(n), type: null, placeId: placeOf[n] ?? null, parentIds: parentOf[n] ? [parentOf[n]] : [], linked: true })),
+    { id: "1050", label: "ST 50", type: structure, placeId: "7", parentIds: [], linked: false },
+    { id: "1051", label: "ST 51", type: structure, placeId: "5", parentIds: [], linked: false },
+  ];
+  const links = [
+    ...order.map(([from, to]) => ({ from: String(from), to: String(to), kind: "stratigraphy", type: { id: "161", label: "recouvre" }, uncertain: from === 211 })),
+    { from: "227", to: "228", kind: "synchronous", type: null, uncertain: false },
+    { from: "228", to: "229", kind: "synchronous", type: null, uncertain: false },
+    { from: "229", to: "227", kind: "synchronous", type: null, uncertain: false },
+  ];
+  return { units, places, links };
+}
+
 const routes: [RegExp, (m: RegExpMatchArray, url: URL, init?: RequestInit) => unknown][] = [
   // Writes of the relation graph: accepted, not applied (the harness has no store behind it).
   [/^\/api\/v1\/recording-units\/\d+\/(parents|children|stratigraphic-relationships)(\/\d+)?$/, (_m, url, init) => (init?.method && init.method !== "GET" ? undefined : url.searchParams.get("tree") === "true" ? list(recordingUnits.slice(0, 2), url) : { data: [] })],
   [/^\/api\/v1\/organizations\/\d+\/concepts$/, () => ({ data: ["coupe", "recouvre", "s'appuie sur", "égal à"].map((label, i) => ({ id: String(160 + i), resolvedLabel: label })) })],
   [/^\/api\/v1\/recording-units\/(\d+)\/relation-graph$/, (m) => relationGraph(Number(m[1]))],
+  [/^\/api\/v1\/projects\/\d+\/stratigraphy$/, () => projectStratigraphy()],
   [/^\/api\/v1\/recording-units\/(\d+)\/relations$/, (m, url) => relationList(Number(m[1]), url)],
   [/^\/api\/auth\/session-token$/, () => ({ accessToken: "dev-harness", expiresIn: 3600, tokenType: "Bearer" })],
   [/^\/api\/v1\/organizations\/\d+\/counts$/, () => ({ data: { projects: projects.length, places: 9, recordingUnits: 240, finds: 1200, phases: 18, containers: 40 } })],
