@@ -583,6 +583,24 @@ public class DocumentBulkImportBean implements Serializable {
     }
 
     /**
+     * « Annuler » confirmed: the whole draft goes, its files included, and the dialog closes empty.
+     */
+    public void abandonAndClose() {
+        Long personId = currentPersonId();
+        Long institutionId = currentInstitutionId();
+        if (personId != null && institutionId != null) {
+            draftService.abandonDraft(personId, institutionId);
+        }
+        rows = new ArrayList<>();
+        selectedRow = null;
+        draftUpdatedAt = null;
+        draftDirty = false;
+        reportVisible = false;
+        reportLines = new ArrayList<>();
+        PrimeFaces.current().executeScript("PF('bulkDocumentImportDiag').hide();");
+    }
+
+    /**
      * User confirmed discarding unsaved edits: reload last saved draft and close.
      * Persisted draft remains available for later resume.
      */

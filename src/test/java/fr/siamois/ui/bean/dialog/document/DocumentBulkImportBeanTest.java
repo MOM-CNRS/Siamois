@@ -1253,6 +1253,27 @@ class DocumentBulkImportBeanTest {
     }
 
     @Test
+    void abandonAndClose_dropsTheWholeDraftAndEmptiesTheDialog() {
+        DocumentBulkImportBean.BulkDocumentRow row = new DocumentBulkImportBean.BulkDocumentRow();
+        row.setClientKey("a");
+        bean.getRows().add(row);
+        bean.setSelectedRow(row);
+        bean.setDraftDirty(true);
+
+        try (MockedStatic<PrimeFaces> faces = mockStatic(PrimeFaces.class)) {
+            PrimeFaces pf = mock(PrimeFaces.class, RETURNS_DEEP_STUBS);
+            faces.when(PrimeFaces::current).thenReturn(pf);
+            bean.abandonAndClose();
+            verify(pf).executeScript("PF('bulkDocumentImportDiag').hide();");
+        }
+
+        verify(draftService).abandonDraft(7L, 10L);
+        assertThat(bean.getRows()).isEmpty();
+        assertThat(bean.getSelectedRow()).isNull();
+        assertThat(bean.isDraftDirty()).isFalse();
+    }
+
+    @Test
     void dialogTitle_namesTheProject() {
         when(langBean.msg(anyString())).thenAnswer(inv -> inv.getArgument(0));
         when(langBean.msg(anyString(), any())).thenAnswer(inv -> inv.getArgument(0) + ":" + inv.getArgument(1));

@@ -34,6 +34,30 @@
                             <span class="sia-bulk-header-draft">#{documentBulkImportBean.draftStatusLabel()}</span>
                         </h:panelGroup>
                     </span>
+                    <p:fileUpload id="bulkUploadHeader" listener="#{documentBulkImportBean.handleFileUpload}"
+                                  mode="advanced"
+                                  multiple="true"
+                                  auto="true"
+                                  sequential="true"
+                                  dragDrop="true"
+                                  process="@this"
+                                  update="bulkDocumentImport:bulkBody bulkDocumentImport:bulkFooterActions bulkDocumentImport:bulkReadyCount"
+                                  oncomplete="if (PF('bulkDocumentImportDiag')) { PF('bulkDocumentImportDiag').initPosition(); }"
+                                  label="#{langBean.msg('documents.bulk.chooseFiles')}"
+                                  sizeLimit="#{documentBulkImportBean.maxFileSize()}"
+                                  styleClass="sia-bulk-dropzone sia-bulk-dropzone-compact">
+                        <f:facet name="empty">
+                            <div class="sia-bulk-dropzone-visual">
+                                <span class="sia-bulk-dropzone-icon" aria-hidden="true">
+                                    <i class="pi pi-cloud-upload"/>
+                                </span>
+                                <div class="sia-bulk-dropzone-copy">
+                                    <p class="sia-bulk-dropzone-title">#{langBean.msg('documents.bulk.dropTitle')}</p>
+                                    <p class="sia-bulk-dropzone-hint">#{langBean.msg('documents.bulk.uploadHint')}</p>
+                                </div>
+                            </div>
+                        </f:facet>
+                    </p:fileUpload>
                 </p:outputPanel>
             </f:facet>
 
@@ -404,6 +428,96 @@
                 }
                 .sia-bulk-dropzone-browse .pi {
                     font-size: 0.9rem;
+                }
+
+                /* No file yet: the dialog shows the dropzone alone, over all the room there is. */
+                .sia-bulk-doc-dialog:not(:has(.sia-bulk-has-files)) #bulkDocumentImport\:bulkBody,
+                .sia-bulk-doc-dialog:not(:has(.sia-bulk-has-files)) .sia-bulk-dropzone-compact {
+                    display: none !important;
+                }
+                .sia-bulk-dropzone-main.ui-fileupload {
+                    flex: 1 1 auto;
+                    display: flex !important;
+                    flex-direction: column;
+                }
+                .sia-bulk-dropzone-main .ui-fileupload-content {
+                    flex: 1 1 auto;
+                    display: flex !important;
+                }
+                .sia-bulk-dropzone-main .ui-fileupload-empty {
+                    flex: 1 1 auto;
+                }
+                /* Files loaded: the big one goes, a compact one sits in the header, right of the title. */
+                .sia-bulk-doc-dialog:has(.sia-bulk-has-files) .sia-bulk-dropzone-main {
+                    display: none !important;
+                }
+                /* Title (with the compact dropzone) takes the row, the close cross stays top right after it. */
+                .sia-bulk-doc-dialog .ui-dialog-titlebar {
+                    display: flex;
+                    align-items: flex-start;
+                    gap: 0.75rem;
+                }
+                .sia-bulk-doc-dialog .ui-dialog-titlebar .ui-dialog-title {
+                    flex: 1 1 auto;
+                    min-width: 0;
+                    width: auto;
+                    float: none;
+                    overflow: visible;
+                    white-space: normal;
+                }
+                .sia-bulk-doc-dialog .ui-dialog-titlebar .ui-dialog-titlebar-icon {
+                    flex: 0 0 auto;
+                    float: none;
+                    position: static;
+                    margin: 0.2rem 0 0 0;
+                }
+                .sia-bulk-doc-dialog .sia-bulk-header {
+                    float: none;
+                    width: 100%;
+                    flex-wrap: wrap;
+                }
+                .sia-bulk-dropzone-compact.ui-fileupload {
+                    margin-left: auto !important;
+                    width: 24rem;
+                    max-width: 100%;
+                    min-height: 3.4rem !important;
+                    border-radius: 10px !important;
+                }
+                .sia-bulk-dropzone-compact .ui-fileupload-content,
+                .sia-bulk-dropzone-compact .ui-fileupload-empty,
+                .sia-bulk-dropzone-compact .sia-bulk-dropzone-visual {
+                    min-height: 3.4rem !important;
+                }
+                .sia-bulk-dropzone-compact .sia-bulk-dropzone-visual {
+                    flex-direction: row;
+                    justify-content: flex-start;
+                    gap: 0.65rem;
+                    padding: 0.4rem 0.75rem;
+                    text-align: left;
+                }
+                .sia-bulk-dropzone-compact .sia-bulk-dropzone-icon {
+                    width: 2.2rem;
+                    height: 2.2rem;
+                    flex: 0 0 auto;
+                }
+                .sia-bulk-dropzone-compact .sia-bulk-dropzone-icon .pi {
+                    font-size: 1.05rem;
+                }
+                .sia-bulk-dropzone-compact .sia-bulk-dropzone-copy {
+                    align-items: flex-start;
+                    gap: 0.1rem;
+                }
+                .sia-bulk-dropzone-compact .sia-bulk-dropzone-title {
+                    font-size: 0.88rem;
+                }
+                .sia-bulk-dropzone-compact .sia-bulk-dropzone-hint {
+                    font-size: 0.76rem;
+                }
+                @media (max-width: 900px) {
+                    .sia-bulk-dropzone-compact.ui-fileupload {
+                        margin-left: 0 !important;
+                        width: 100%;
+                    }
                 }
 
                 .sia-bulk-split {
@@ -988,11 +1102,20 @@
                     background: rgba(246, 248, 247, 0.72) !important;
                     backdrop-filter: blur(1.5px);
                 }
+                .sia-bulk-doc-dialog .ui-dialog-footer {
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    border: none !important;
+                }
                 .sia-bulk-footer {
+                    margin: 0;
                     background: var(--siamois-green-light-100, #eaf5ec);
                     border-top: 1px solid #d7e5db;
                 }
                 .sia-bulk-footer .panel-footer {
+                    margin: 0 !important;
+                    border: none !important;
+                    border-radius: 0 !important;
                     padding: 0.55rem 0.85rem;
                 }
                 .sia-bulk-footer-hint {
@@ -1040,7 +1163,11 @@
                     </p:autoComplete>
                 </h:panelGroup>
 
-                <p:fileUpload listener="#{documentBulkImportBean.handleFileUpload}"
+                <!--
+                Two dropzones, one listener. Which one shows is decided in CSS only (the .sia-bulk-has-files marker in
+                bulkBody): re-rendering a fileUpload while a multi-file drop is still queued would drop the rest.
+                -->
+                <p:fileUpload id="bulkUploadMain" listener="#{documentBulkImportBean.handleFileUpload}"
                               mode="advanced"
                               multiple="true"
                               auto="true"
@@ -1051,7 +1178,7 @@
                               oncomplete="if (PF('bulkDocumentImportDiag')) { PF('bulkDocumentImportDiag').initPosition(); }"
                               label="#{langBean.msg('documents.bulk.chooseFiles')}"
                               sizeLimit="#{documentBulkImportBean.maxFileSize()}"
-                              styleClass="sia-bulk-dropzone">
+                              styleClass="sia-bulk-dropzone sia-bulk-dropzone-main">
                     <f:facet name="empty">
                         <div class="sia-bulk-dropzone-visual">
                             <span class="sia-bulk-dropzone-icon" aria-hidden="true">
@@ -1070,6 +1197,7 @@
                 </p:fileUpload>
 
                 <h:panelGroup id="bulkBody" layout="block">
+                    <h:panelGroup rendered="#{not empty documentBulkImportBean.rows}" styleClass="sia-bulk-has-files"/>
 
                     <div class="sia-bulk-split">
 
@@ -1436,6 +1564,20 @@
                     <p:toolbar class="panel-footer">
                         <p:toolbarGroup align="right">
                             <h:panelGroup id="bulkFooterActions">
+                            <p:commandButton id="bulkAbandonButton"
+                                             rendered="#{not empty documentBulkImportBean.rows}"
+                                             action="#{documentBulkImportBean.abandonAndClose}"
+                                             value="#{langBean.msg('documents.bulk.abandon')}"
+                                             icon="pi pi-trash"
+                                             process="@this"
+                                             immediate="true"
+                                             update="bulkDocumentImport:bulkBody bulkDocumentImport:bulkFooterActions bulkDocumentImport:bulkReadyCount"
+                                             styleClass="ui-button-flat ui-button-danger"
+                                             style="margin-right: 0.65rem">
+                                <p:confirm header="#{langBean.msg('documents.bulk.confirmAbandon.header')}"
+                                           message="#{langBean.msg('documents.bulk.confirmAbandon.message')}"
+                                           icon="pi pi-exclamation-triangle"/>
+                            </p:commandButton>
                             <p:commandLink value="#{langBean.msg('documents.bulk.close')}"
                                            onclick="SiaBulkDocDialog.requestClose(); return false;"
                                            style="margin-right: 1rem"/>
