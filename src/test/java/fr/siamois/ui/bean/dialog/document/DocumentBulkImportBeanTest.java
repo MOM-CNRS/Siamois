@@ -259,7 +259,10 @@ class DocumentBulkImportBeanTest {
         row.getRecordingUnits().add(ru);
 
         assertThat(bean.countTargets(row)).isEqualTo(2);
-        assertThat(bean.previewTargetLabels(row)).containsExactly("Site A", "UE-2");
+        // The list shows one name, the most specific, and counts the others; the project comes last.
+        assertThat(bean.firstTargetLabel(row)).isEqualTo("UE-2");
+        assertThat(bean.otherTargetsCount(row)).isEqualTo(1);
+        assertThat(bean.allTargetsTooltip(row)).isEqualTo("UE-2\nSite A");
     }
 
     @Test
@@ -1113,19 +1116,118 @@ class DocumentBulkImportBeanTest {
     }
 
     @Test
-    void toggleMarkAll_marksAndClearsAllRows() {
-        DocumentBulkImportBean.BulkDocumentRow a = new DocumentBulkImportBean.BulkDocumentRow();
-        a.setClientKey("a");
-        DocumentBulkImportBean.BulkDocumentRow b = new DocumentBulkImportBean.BulkDocumentRow();
-        b.setClientKey("b");
-        bean.setRows(new ArrayList<>(List.of(a, b)));
+    void headerCheckbox_checksAndUnchecksTheRowsOnScreen() {
+        bean.setRows(new ArrayList<>(List.of(namedRow("a", "plan.pdf"), namedRow("b", "photo.jpg"))));
 
-        assertThat(bean.isAllMarked()).isFalse();
-        bean.toggleMarkAll();
+        bean.setHeaderChecked(true);
+        // The posted value alone changes nothing: only the checkbox's own event applies it.
+        assertThat(bean.getMarkedCount()).isZero();
+        bean.onHeaderCheck();
         assertThat(bean.isAllMarked()).isTrue();
         assertThat(bean.getMarkedCount()).isEqualTo(2);
-        bean.toggleMarkAll();
-        assertThat(bean.isAllMarked()).isFalse();
+
+        bean.setHeaderChecked(false);
+        bean.onHeaderCheck();
+        assertThat(bean.getMarkedCount()).isZero();
+    }
+
+    @Test
+    void headerCheckboxAndApply_leaveTheRowsAFilterHides() {
+        DocumentBulkImportBean.BulkDocumentRow plan = namedRow("a", "plan.pdf");
+        DocumentBulkImportBean.BulkDocumentRow planDetail = namedRow("b", "plan-detail.pdf");
+        DocumentBulkImportBean.BulkDocumentRow photo = namedRow("c", "photo.jpg");
+        bean.setRows(new ArrayList<>(List.of(plan, planDetail, photo)));
+        bean.setSelectedRow(plan);
+        photo.setMarked(true);
+        bean.getListState().setNameQuery("plan");
+
+        bean.setHeaderChecked(true);
+        bean.onHeaderCheck();
+
+        assertThat(planDetail.isMarked()).isTrue();
+        // The hidden row keeps its mark but is no target while hidden.
+        assertThat(photo.isMarked()).isTrue();
+        assertThat(bean.getApplyTargetCount()).isEqualTo(1);
+    }
+
+    @Test
+    void nameFilter_containsOrStartsWith_ignoringCaseAndAccents() {
+        DocumentBulkImportBean.BulkDocumentRow first = namedRow("a", "Élévation nord.pdf");
+        DocumentBulkImportBean.BulkDocumentRow second = namedRow("b", "plan elevation.pdf");
+        bean.setRows(new ArrayList<>(List.of(first, second)));
+
+        bean.getListState().setNameQuery("ELEV");
+        assertThat(bean.getVisibleRows()).containsExactly(first, second);
+
+        bean.getListState().setNameMode(BulkRowListState.NAME_STARTS_WITH);
+        assertThat(bean.getVisibleRows()).containsExactly(first);
+
+        bean.clearFilters();
+        assertThat(bean.getVisibleRows()).containsExactly(first, second);
+        assertThat(bean.getListState().isFiltering()).isFalse();
+    }
+
+    @Test
+    void typeFilter_keepsAnyOfTheCheckedTypes_andIgnoresATypeNoRowHasAnyMore() {
+        DocumentBulkImportBean.BulkDocumentRow plan = namedRow("a", "a.pdf");
+        plan.setType(new ConceptAutocompleteDTO(conceptDto(1L), "Plan", "fr"));
+        DocumentBulkImportBean.BulkDocumentRow photo = namedRow("b", "b.jpg");
+        photo.setType(new ConceptAutocompleteDTO(conceptDto(2L), "Photo", "fr"));
+        DocumentBulkImportBean.BulkDocumentRow untyped = namedRow("c", "c.txt");
+        bean.setRows(new ArrayList<>(List.of(plan, photo, untyped)));
+
+        bean.getListState().setTypes(new ArrayList<>(List.of("2", "none")));
+        assertThat(bean.getVisibleRows()).containsExactly(photo, untyped);
+
+        bean.getListState().setTypes(new ArrayList<>(List.of("99")));
+        assertThat(bean.getVisibleRows()).containsExactly(plan, photo, untyped);
+    }
+
+    @Test
+    void stateFilter_keepsTheCheckedStates() {
+        DocumentBulkImportBean.BulkDocumentRow incomplete = namedRow("a", "a.pdf");
+        bean.setRows(new ArrayList<>(List.of(incomplete)));
+
+        bean.getListState().setStates(new ArrayList<>(List.of("READY", "DUPLICATE")));
+        assertThat(bean.getVisibleRows()).isEmpty();
+
+        bean.getListState().setStates(new ArrayList<>(List.of("READY", "INCOMPLETE")));
+        assertThat(bean.getVisibleRows()).containsExactly(incomplete);
+    }
+
+    @Test
+    void sort_goesAscendingThenDescendingThenBackToTheImportOrder() {
+        DocumentBulkImportBean.BulkDocumentRow b = namedRow("1", "beta.pdf");
+        DocumentBulkImportBean.BulkDocumentRow a = namedRow("2", "Alpha.pdf");
+        DocumentBulkImportBean.BulkDocumentRow c = namedRow("3", "Écran.pdf");
+        bean.setRows(new ArrayList<>(List.of(b, a, c)));
+
+        bean.toggleSort("name");
+        assertThat(bean.getVisibleRows()).containsExactly(a, b, c);
+        bean.toggleSort("name");
+        assertThat(bean.getVisibleRows()).containsExactly(c, b, a);
+
+        bean.toggleSort("name");
+        assertThat(bean.getVisibleRows()).containsExactly(b, a, c);
+    }
+
+    @Test
+    void sortByType_putsUntypedRowsLast() {
+        DocumentBulkImportBean.BulkDocumentRow untyped = namedRow("a", "a.pdf");
+        DocumentBulkImportBean.BulkDocumentRow plan = namedRow("b", "b.pdf");
+        plan.setType(new ConceptAutocompleteDTO(conceptDto(1L), "Plan", "fr"));
+        bean.setRows(new ArrayList<>(List.of(untyped, plan)));
+
+        bean.toggleSort("type");
+
+        assertThat(bean.getVisibleRows()).containsExactly(plan, untyped);
+    }
+
+    private static DocumentBulkImportBean.BulkDocumentRow namedRow(String key, String fileName) {
+        DocumentBulkImportBean.BulkDocumentRow row = new DocumentBulkImportBean.BulkDocumentRow();
+        row.setClientKey(key);
+        row.setFileName(fileName);
+        return row;
     }
 
     @Test

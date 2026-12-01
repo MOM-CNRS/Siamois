@@ -127,6 +127,58 @@
                             siaBulkDocRequestClose();
                         }
                     },
+                    /*
+                     * Loading overlay over the whole dialog while files are sent. Driven by jQuery File Upload's
+                     * start/stop, not by oncomplete (once per file). Files go one at a time, so « stop » can fire
+                     * between two of them: hiding waits a moment for the next « start ».
+                     */
+                    bindSplitter: function () {
+                        // The share is held on <html>: it survives the AJAX updates that re-render the panels.
+                        var setShare = function (percent) {
+                            var clamped = Math.min(75, Math.max(25, percent));
+                            document.documentElement.style.setProperty('--sia-bulk-list-width', clamped + '%');
+                        };
+                        var shareAt = function (splitter, clientX) {
+                            var box = splitter.parentElement.getBoundingClientRect();
+                            return (clientX - box.left) / box.width * 100;
+                        };
+                        $(document)
+                            .off('.siaBulkSplit')
+                            .on('pointerdown.siaBulkSplit', '.sia-bulk-splitter', function (down) {
+                                var splitter = this;
+                                down.preventDefault();
+                                document.body.classList.add('sia-bulk-resizing');
+                                $(document)
+                                    .on('pointermove.siaBulkSplit.drag', function (move) {
+                                        setShare(shareAt(splitter, move.originalEvent.clientX));
+                                    })
+                                    .on('pointerup.siaBulkSplit.drag pointercancel.siaBulkSplit.drag', function () {
+                                        document.body.classList.remove('sia-bulk-resizing');
+                                        $(document).off('.drag');
+                                    });
+                            })
+                            .on('keydown.siaBulkSplit', '.sia-bulk-splitter', function (e) {
+                                var step = e.key === 'ArrowLeft' ? -2 : (e.key === 'ArrowRight' ? 2 : 0);
+                                if (step) {
+                                    e.preventDefault();
+                                    var box = this.getBoundingClientRect();
+                                    setShare(shareAt(this, box.left) + step);
+                                }
+                            });
+                    },
+                    bindUploadOverlay: function () {
+                        var hideTimer = null;
+                        $(document)
+                            .off('.siaBulkUpload')
+                            .on('fileuploadstart.siaBulkUpload', '.sia-bulk-dropzone', function () {
+                                clearTimeout(hideTimer);
+                                PF('buiBulkUpload').show();
+                            })
+                            .on('fileuploadstop.siaBulkUpload', '.sia-bulk-dropzone', function () {
+                                clearTimeout(hideTimer);
+                                hideTimer = setTimeout(function () { PF('buiBulkUpload').hide(); }, 300);
+                            });
+                    },
                     bindCloseConfirm: function () {
                         var self = this;
                         var attempt = function (remaining) {
@@ -148,6 +200,8 @@
                         attempt(10);
                     }
                 };
+                window.SiaBulkDocDialog.bindUploadOverlay();
+                window.SiaBulkDocDialog.bindSplitter();
                 //]]>
             </script>
 
@@ -540,7 +594,6 @@
                     display: flex;
                     flex-direction: column;
                     min-height: 0;
-                    max-height: min(56vh, 520px);
                     box-shadow: 0 1px 2px rgba(30, 50, 40, 0.04);
                 }
                 .sia-bulk-panel-list {
@@ -581,10 +634,6 @@
                     align-items: center;
                     gap: 0.45rem;
                     flex: 0 0 auto;
-                }
-                .sia-bulk-mark-all.ui-button {
-                    font-size: 0.72rem !important;
-                    padding: 0.2rem 0.55rem !important;
                 }
                 .sia-bulk-apply-bar {
                     display: flex;
@@ -780,24 +829,6 @@
                     font-size: 0.85rem;
                     font-style: normal;
                 }
-                .sia-bulk-index {
-                    display: inline-flex;
-                    align-items: center;
-                    justify-content: center;
-                    min-width: 1.55rem;
-                    height: 1.55rem;
-                    padding: 0 0.35rem;
-                    border-radius: 999px;
-                    background: #eef4f0;
-                    color: #5a675f;
-                    font-size: 0.72rem;
-                    font-weight: 700;
-                }
-                .sia-bulk-summary-table tr.ui-state-highlight .sia-bulk-index,
-                .sia-bulk-summary-table tr.ui-selected .sia-bulk-index {
-                    background: var(--siamois-green-light-100, #eaf5ec);
-                    color: var(--main-color, #2d6a4f);
-                }
                 .sia-bulk-file {
                     display: flex;
                     align-items: center;
@@ -849,77 +880,6 @@
                     height: 1.85rem !important;
                     border-radius: 0.45rem !important;
                 }
-                .sia-bulk-targets {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 0.35rem;
-                    min-width: 9rem;
-                }
-                .sia-bulk-target-types {
-                    display: flex;
-                    flex-wrap: wrap;
-                    gap: 0.3rem;
-                }
-                .sia-bulk-target-chip {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 0.3rem;
-                    padding: 0.12rem 0.45rem;
-                    border-radius: 999px;
-                    font-size: 0.72rem;
-                    font-weight: 600;
-                    line-height: 1.3;
-                    white-space: nowrap;
-                    border: 1px solid transparent;
-                }
-                .sia-bulk-target-chip i {
-                    font-size: 0.75rem;
-                }
-                .sia-bulk-target-project {
-                    background: #eef3ff;
-                    color: #2f4f9c;
-                    border-color: #d5e0fb;
-                }
-                .sia-bulk-target-ru {
-                    background: #eaf7ef;
-                    color: #1f6b38;
-                    border-color: #cfe9d8;
-                }
-                .sia-bulk-target-find {
-                    background: #fff4e5;
-                    color: #8a5a00;
-                    border-color: #f0dfb8;
-                }
-                .sia-bulk-target-place {
-                    background: #f3eef8;
-                    color: #5b3d7a;
-                    border-color: #e0d4ec;
-                }
-                .sia-bulk-target-names {
-                    display: flex;
-                    flex-wrap: wrap;
-                    gap: 0.25rem;
-                }
-                .sia-bulk-target-name {
-                    display: inline-block;
-                    max-width: 7.5rem;
-                    padding: 0.08rem 0.4rem;
-                    border-radius: 4px;
-                    background: #f4f5f6;
-                    color: #444;
-                    font-size: 0.7rem;
-                    font-weight: 500;
-                    white-space: nowrap;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                    border: 1px solid #e6e8ea;
-                }
-                .sia-bulk-target-more {
-                    font-size: 0.7rem;
-                    color: #777;
-                    font-weight: 600;
-                    align-self: center;
-                }
                 .sia-bulk-target-empty {
                     font-size: 0.75rem;
                     color: #a0a4a8;
@@ -948,8 +908,6 @@
 
                 .sia-bulk-detail {
                     padding: 0.85rem 0.95rem 1rem;
-                    overflow: auto;
-                    max-height: min(50vh, 460px);
                 }
                 .sia-bulk-detail .col-form-label,
                 .sia-bulk-detail .sia-bulk-field-label {
@@ -1123,12 +1081,211 @@
                     color: #5d6a63;
                     margin-left: 0.25rem;
                 }
+                /* ---- Work area: two joined panels filling the page, each scrolling on its own ---- */
+                .sia-bulk-doc-dialog .ui-dialog-content {
+                    padding: 0 !important;
+                    overflow: hidden !important;
+                }
+                .sia-bulk-doc-dialog .sia-bulk-layout {
+                    gap: 0;
+                }
+                .sia-bulk-doc-dialog .sia-bulk-project-choice {
+                    padding: 0.5rem 0.9rem;
+                    border-bottom: 1px solid #dde5e0;
+                    background: #fff;
+                }
+                .sia-bulk-doc-dialog .sia-bulk-dropzone-main {
+                    margin: 1rem !important;
+                }
+                .sia-bulk-doc-dialog .sia-bulk-split {
+                    display: flex;
+                    flex: 1 1 0;
+                    gap: 0;
+                    min-height: 0;
+                }
+                .sia-bulk-doc-dialog .sia-bulk-split > .sia-bulk-panel {
+                    min-width: 0;
+                    min-height: 0;
+                    max-height: none;
+                    border: none;
+                    border-radius: 0;
+                    box-shadow: none;
+                }
+                .sia-bulk-doc-dialog .sia-bulk-split > .sia-bulk-panel-list {
+                    flex: 0 0 var(--sia-bulk-list-width, 52%);
+                }
+                .sia-bulk-doc-dialog .sia-bulk-split > .sia-bulk-panel-detail {
+                    flex: 1 1 0;
+                }
+                .sia-bulk-splitter {
+                    position: relative;
+                    flex: 0 0 5px;
+                    cursor: col-resize;
+                    touch-action: none;
+                    background: #dde5e0;
+                }
+                .sia-bulk-splitter:hover,
+                .sia-bulk-splitter:focus-visible,
+                .sia-bulk-resizing .sia-bulk-splitter {
+                    background: var(--main-color, #2d6a4f);
+                    outline: none;
+                }
+                .sia-bulk-resizing {
+                    cursor: col-resize;
+                    user-select: none;
+                }
+                .sia-bulk-panel-detail > [id$="detailPanel"] {
+                    flex: 1 1 0;
+                    min-height: 0;
+                    overflow: auto;
+                }
+                .sia-bulk-doc-dialog .sia-bulk-summary-table {
+                    flex: 1 1 0;
+                    display: flex;
+                    flex-direction: column;
+                    min-height: 0;
+                }
+                .sia-bulk-summary-table .ui-datatable-scrollable-header {
+                    flex: 0 0 auto;
+                }
+                .sia-bulk-summary-table .ui-datatable-scrollable-body {
+                    flex: 1 1 0;
+                    min-height: 0;
+                    height: auto !important;
+                    max-height: none !important;
+                    overflow: auto !important;
+                }
+                /* Fixed columns: below this width the table scrolls sideways instead of squeezing its cells. */
+                .sia-bulk-summary-table .ui-datatable-scrollable-header-box > table,
+                .sia-bulk-summary-table .ui-datatable-scrollable-body > table {
+                    table-layout: fixed;
+                    width: 100% !important;
+                    min-width: 54rem;
+                }
+                /* Content widths: each cell adds its 1.3rem of padding. The file name takes the largest share. */
+                .sia-bulk-summary-table tr > :nth-child(1) { width: 1.5rem !important; }
+                .sia-bulk-summary-table tr > :nth-child(2) { width: 15rem !important; }
+                .sia-bulk-summary-table tr > :nth-child(3) { width: 8rem !important; }
+                .sia-bulk-summary-table tr > :nth-child(4) { width: 12rem !important; }
+                .sia-bulk-summary-table tr > :nth-child(5) { width: 6.5rem !important; }
+                .sia-bulk-summary-table tr > :nth-child(6) { width: 2rem !important; }
+                .sia-bulk-summary-table .ui-datatable-empty-message > td {
+                    width: auto !important;
+                }
+                /* One line per cell, one height per row, whatever the content. */
+                .sia-bulk-summary-table .ui-datatable-data > tr:not(.ui-datatable-empty-message) {
+                    height: 3rem;
+                }
+                .sia-bulk-summary-table .ui-datatable-data > tr:not(.ui-datatable-empty-message) > td {
+                    height: 3rem;
+                    padding-top: 0 !important;
+                    padding-bottom: 0 !important;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+                .sia-bulk-summary-table .sia-bulk-file,
+                .sia-bulk-summary-table .sia-bulk-type-cell {
+                    max-width: 100%;
+                }
+                .sia-bulk-targets {
+                    display: flex;
+                    align-items: center;
+                    gap: 0.35rem;
+                    min-width: 0;
+                }
+                .sia-bulk-target-name {
+                    min-width: 0;
+                    padding: 0.1rem 0.45rem;
+                    border: 1px solid #e6e8ea;
+                    border-radius: 4px;
+                    background: #f4f5f6;
+                    color: #444;
+                    font-size: 0.75rem;
+                    font-weight: 500;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+                .sia-bulk-target-more {
+                    flex: 0 0 auto;
+                    font-size: 0.75rem;
+                    font-weight: 600;
+                    color: #66706a;
+                }
+                .sia-bulk-doc-dialog .sia-bulk-report {
+                    flex: 0 0 auto;
+                    margin: 0;
+                    border-radius: 0;
+                    border-width: 1px 0 0;
+                }
+                @media (max-width: 900px) {
+                    .sia-bulk-doc-dialog .sia-bulk-split {
+                        flex-direction: column;
+                    }
+                    .sia-bulk-doc-dialog .sia-bulk-split > .sia-bulk-panel {
+                        flex: 1 1 0;
+                    }
+                    .sia-bulk-splitter {
+                        display: none;
+                    }
+                    .sia-bulk-panel-detail {
+                        border-top: 5px solid #dde5e0 !important;
+                    }
+                }
+                /* ---- File list: filter bar, sortable headers ---- */
+                .sia-bulk-filters {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    gap: 0.4rem;
+                    flex: 0 0 auto;
+                    padding: 0.45rem 0.65rem;
+                    background: #fff;
+                    border-bottom: 1px solid #e0ebe4;
+                }
+                .sia-bulk-filter-mode {
+                    height: 2.2rem;
+                    border: 1px solid #ced4da;
+                    border-radius: 4px;
+                    background: #fff;
+                }
+                .sia-bulk-filters .sia-bulk-filter-name {
+                    flex: 1 1 10rem;
+                    min-width: 8rem;
+                }
+                .sia-bulk-filter-menu {
+                    flex: 0 1 11rem;
+                    min-width: 8rem;
+                }
+                .sia-bulk-sort {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 0.35rem;
+                    color: inherit !important;
+                    text-decoration: none;
+                }
+                .sia-bulk-sort .pi {
+                    font-size: 0.7rem;
+                }
+                .sia-bulk-sort .pi-sort-alt {
+                    opacity: 0.45;
+                }
+                .sia-bulk-summary-table .ui-datatable-thead > tr > th:first-child {
+                    text-align: center;
+                }
             </style>
 
             <p:blockUI block="detailPanel" widgetVar="buiBulkDetail">
                 <div class="sia-bulk-loading-detail">
                     <span class="sia-bulk-loading-detail-spinner" aria-hidden="true"/>
                     <p class="sia-bulk-loading-detail-label">#{langBean.msg('documents.bulk.loading.detail')}</p>
+                </div>
+            </p:blockUI>
+            <p:blockUI block="bulkDocumentImportDiag" widgetVar="buiBulkUpload">
+                <div class="sia-bulk-loading">
+                    <i class="pi pi-spin pi-spinner"/>
+                    <span>#{langBean.msg('documents.bulk.loading.upload')}</span>
                 </div>
             </p:blockUI>
             <p:blockUI block="bulkDocumentImportDiag" widgetVar="buiBulkSubmit">
@@ -1213,30 +1370,66 @@
                                     </div>
                                 </div>
                                 <div class="sia-bulk-panel-list-actions">
-                                    <h:panelGroup rendered="#{not empty documentBulkImportBean.rows}"
-                                                  styleClass="sia-bulk-panel-list-count">
-                                        #{documentBulkImportBean.rows.size()}
+                                    <h:panelGroup id="listCount">
+                                        <h:panelGroup rendered="#{not empty documentBulkImportBean.rows}"
+                                                      styleClass="sia-bulk-panel-list-count">
+                                            <h:outputText value="#{documentBulkImportBean.visibleRows.size()} / "
+                                                          rendered="#{documentBulkImportBean.listState.filtering}"/>
+                                            #{documentBulkImportBean.rows.size()}
+                                        </h:panelGroup>
                                     </h:panelGroup>
-                                    <p:commandButton value="#{documentBulkImportBean.allMarked
-                                                         ? langBean.msg('documents.bulk.markNone')
-                                                         : langBean.msg('documents.bulk.markAll')}"
-                                                     action="#{documentBulkImportBean.toggleMarkAll}"
-                                                     process="@this"
-                                                     update="bulkDocumentImport:rowsTable bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel"
-                                                     styleClass="ui-button-flat ui-button-sm sia-bulk-mark-all"
-                                                     rendered="#{not empty documentBulkImportBean.rows}"
-                                                     disabled="#{documentBulkImportBean.rows.size() lt 2}"/>
                                 </div>
                             </div>
+                            <h:panelGroup id="listFilters" layout="block" styleClass="sia-bulk-filters">
+                                <h:selectOneMenu value="#{documentBulkImportBean.listState.nameMode}"
+                                                 styleClass="sia-bulk-filter-mode"
+                                                 title="#{langBean.msg('documents.bulk.filter.nameMode')}">
+                                    <f:selectItem itemValue="CONTAINS" itemLabel="#{langBean.msg('documents.bulk.filter.contains')}"/>
+                                    <f:selectItem itemValue="STARTS_WITH" itemLabel="#{langBean.msg('documents.bulk.filter.startsWith')}"/>
+                                    <p:ajax event="change" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel" global="false"/>
+                                </h:selectOneMenu>
+                                <p:inputText value="#{documentBulkImportBean.listState.nameQuery}"
+                                             placeholder="#{langBean.msg('documents.bulk.filter.name')}"
+                                             onkeydown="if (event.key === 'Enter') { event.preventDefault(); }"
+                                             styleClass="sia-bulk-filter-name">
+                                    <p:ajax event="keyup" delay="300" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel" global="false"/>
+                                </p:inputText>
+                                <p:selectCheckboxMenu id="typeFilter"
+                                                      value="#{documentBulkImportBean.listState.types}"
+                                                      label="#{langBean.msg('documents.bulk.type')}"
+                                                      multiple="true"
+                                                      filter="true" filterMatchMode="contains"
+                                                      scrollHeight="240"
+                                                      styleClass="sia-bulk-filter-menu">
+                                    <f:selectItems value="#{documentBulkImportBean.typeFilterOptions}"/>
+                                    <p:ajax event="change" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel" global="false"/>
+                                    <p:ajax event="toggleSelect" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel" global="false"/>
+                                </p:selectCheckboxMenu>
+                                <p:selectCheckboxMenu id="stateFilter"
+                                                      value="#{documentBulkImportBean.listState.states}"
+                                                      label="#{langBean.msg('documents.bulk.status')}"
+                                                      multiple="true"
+                                                      scrollHeight="240"
+                                                      styleClass="sia-bulk-filter-menu">
+                                    <f:selectItems value="#{documentBulkImportBean.stateFilterOptions}"/>
+                                    <p:ajax event="change" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel" global="false"/>
+                                    <p:ajax event="toggleSelect" process="@this" update="bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel" global="false"/>
+                                </p:selectCheckboxMenu>
+                                <p:commandButton value="#{langBean.msg('documents.bulk.filter.clear')}"
+                                                 action="#{documentBulkImportBean.clearFilters}"
+                                                 process="@this"
+                                                 update="bulkDocumentImport:listFilters bulkDocumentImport:rowsTable bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel"
+                                                 styleClass="ui-button-flat ui-button-sm"
+                                                 global="false"/>
+                            </h:panelGroup>
                             <p:dataTable id="rowsTable"
                                          widgetVar="bulkDocRowsTable"
-                                         value="#{documentBulkImportBean.rows}"
+                                         value="#{documentBulkImportBean.visibleRows}"
                                          var="row"
-                                         rowIndexVar="idx"
                                          selection="#{documentBulkImportBean.selectedRow}"
                                          selectionMode="single"
                                          rowKey="#{row.clientKey}"
-                                         emptyMessage="#{langBean.msg('documents.bulk.empty')}"
+                                         emptyMessage="#{langBean.msg(documentBulkImportBean.listState.filtering ? 'documents.bulk.filter.noMatch' : 'documents.bulk.empty')}"
                                          styleClass="sia-bulk-summary-table"
                                          scrollable="true"
                                          scrollHeight="240">
@@ -1250,6 +1443,18 @@
 
                                 <p:column style="width:2.4rem;" styleClass="sia-bulk-mark-cell"
                                           exportable="false">
+                                    <f:facet name="header">
+                                        <p:selectBooleanCheckbox value="#{documentBulkImportBean.headerChecked}"
+                                                                 title="#{documentBulkImportBean.allMarked
+                                                                     ? langBean.msg('documents.bulk.markNone')
+                                                                     : langBean.msg('documents.bulk.markAll')}">
+                                            <p:ajax event="change"
+                                                    listener="#{documentBulkImportBean.onHeaderCheck}"
+                                                    process="@this"
+                                                    update="bulkDocumentImport:rowsTable bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel"
+                                                    global="false"/>
+                                        </p:selectBooleanCheckbox>
+                                    </f:facet>
                                     <p:selectBooleanCheckbox value="#{row.marked}"
                                                              itemLabel=""
                                                              onclick="event.stopPropagation();">
@@ -1260,11 +1465,17 @@
                                     </p:selectBooleanCheckbox>
                                 </p:column>
 
-                                <p:column headerText="#" style="width:2.75rem; text-align:center;">
-                                    <span class="sia-bulk-index">#{idx + 1}</span>
-                                </p:column>
-
-                                <p:column headerText="#{langBean.msg('documents.bulk.file')}">
+                                <p:column>
+                                    <f:facet name="header">
+                                        <p:commandLink action="#{documentBulkImportBean.toggleSort('name')}"
+                                                       process="@this"
+                                                       update="bulkDocumentImport:rowsTable"
+                                                       styleClass="sia-bulk-sort"
+                                                       global="false">
+                                            <span>#{langBean.msg('documents.bulk.file')}</span>
+                                            <i class="#{documentBulkImportBean.listState.sortIcon('name')}" aria-hidden="true"/>
+                                        </p:commandLink>
+                                    </f:facet>
                                     <div class="sia-bulk-file">
                                         <span class="sia-bulk-file-icon" aria-hidden="true">
                                             <i class="pi pi-file"/>
@@ -1273,7 +1484,17 @@
                                     </div>
                                 </p:column>
 
-                                <p:column headerText="#{langBean.msg('documents.bulk.type')}">
+                                <p:column>
+                                    <f:facet name="header">
+                                        <p:commandLink action="#{documentBulkImportBean.toggleSort('type')}"
+                                                       process="@this"
+                                                       update="bulkDocumentImport:rowsTable"
+                                                       styleClass="sia-bulk-sort"
+                                                       global="false">
+                                            <span>#{langBean.msg('documents.bulk.type')}</span>
+                                            <i class="#{documentBulkImportBean.listState.sortIcon('type')}" aria-hidden="true"/>
+                                        </p:commandLink>
+                                    </f:facet>
                                     <h:panelGroup rendered="#{row.type != null}"
                                                   styleClass="sia-bulk-type-cell"
                                                   title="#{row.type.conceptLabelToDisplay.label}">
@@ -1284,52 +1505,45 @@
                                     </h:panelGroup>
                                 </p:column>
 
-                                <p:column headerText="#{langBean.msg('documents.bulk.targets')}" style="min-width:12rem;">
-                                    <div class="sia-bulk-targets">
+                                <p:column>
+                                    <f:facet name="header">
+                                        <p:commandLink action="#{documentBulkImportBean.toggleSort('targets')}"
+                                                       process="@this"
+                                                       update="bulkDocumentImport:rowsTable"
+                                                       styleClass="sia-bulk-sort"
+                                                       global="false">
+                                            <span>#{langBean.msg('documents.bulk.targets')}</span>
+                                            <i class="#{documentBulkImportBean.listState.sortIcon('targets')}" aria-hidden="true"/>
+                                        </p:commandLink>
+                                    </f:facet>
+                                    <div class="sia-bulk-targets"
+                                         title="#{documentBulkImportBean.allTargetsTooltip(row)}">
                                         <h:panelGroup rendered="#{documentBulkImportBean.hasNoTargets(row)}"
                                                       styleClass="sia-bulk-target-empty">
                                             #{langBean.msg('documents.bulk.summary.noTargets')}
                                         </h:panelGroup>
-
                                         <h:panelGroup rendered="#{not documentBulkImportBean.hasNoTargets(row)}"
-                                                      layout="block" styleClass="sia-bulk-target-types">
-                                            <h:panelGroup rendered="#{not empty row.recordingUnits}"
-                                                          styleClass="sia-bulk-target-chip sia-bulk-target-ru"
-                                                          title="#{documentBulkImportBean.recordingUnitsTooltip(row)}">
-                                                <i class="bi bi-layers"/>
-                                                <span>#{row.recordingUnits.size()}</span>
-                                                <span>#{langBean.msg('documents.bulk.chip.recordingUnits')}</span>
-                                            </h:panelGroup>
-                                            <h:panelGroup rendered="#{not empty row.finds}"
-                                                          styleClass="sia-bulk-target-chip sia-bulk-target-find"
-                                                          title="#{documentBulkImportBean.findsTooltip(row)}">
-                                                <i class="bi bi-bucket"/>
-                                                <span>#{row.finds.size()}</span>
-                                                <span>#{langBean.msg('documents.bulk.chip.finds')}</span>
-                                            </h:panelGroup>
-                                            <h:panelGroup rendered="#{not empty row.places}"
-                                                          styleClass="sia-bulk-target-chip sia-bulk-target-place"
-                                                          title="#{documentBulkImportBean.placesTooltip(row)}">
-                                                <i class="bi bi-geo-alt"/>
-                                                <span>#{row.places.size()}</span>
-                                                <span>#{langBean.msg('documents.bulk.chip.places')}</span>
-                                            </h:panelGroup>
+                                                      styleClass="sia-bulk-target-name">
+                                            #{documentBulkImportBean.firstTargetLabel(row)}
                                         </h:panelGroup>
-
-                                        <h:panelGroup rendered="#{not documentBulkImportBean.hasNoTargets(row)}"
-                                                      layout="block" styleClass="sia-bulk-target-names">
-                                            <ui:repeat value="#{documentBulkImportBean.previewTargetLabels(row)}" var="label">
-                                                <span class="sia-bulk-target-name" title="#{label}">#{label}</span>
-                                            </ui:repeat>
-                                            <h:panelGroup rendered="#{documentBulkImportBean.remainingTargetsCount(row) gt 0}"
-                                                          styleClass="sia-bulk-target-more">
-                                                +#{documentBulkImportBean.remainingTargetsCount(row)}
-                                            </h:panelGroup>
+                                        <h:panelGroup rendered="#{documentBulkImportBean.otherTargetsCount(row) gt 0}"
+                                                      styleClass="sia-bulk-target-more">
+                                            +#{documentBulkImportBean.otherTargetsCount(row)}
                                         </h:panelGroup>
                                     </div>
                                 </p:column>
 
-                                <p:column headerText="#{langBean.msg('documents.bulk.status')}" style="width:7.5rem;">
+                                <p:column style="width:7.5rem;">
+                                    <f:facet name="header">
+                                        <p:commandLink action="#{documentBulkImportBean.toggleSort('state')}"
+                                                       process="@this"
+                                                       update="bulkDocumentImport:rowsTable"
+                                                       styleClass="sia-bulk-sort"
+                                                       global="false">
+                                            <span>#{langBean.msg('documents.bulk.status')}</span>
+                                            <i class="#{documentBulkImportBean.listState.sortIcon('state')}" aria-hidden="true"/>
+                                        </p:commandLink>
+                                    </f:facet>
                                     <span class="sia-bulk-badge #{documentBulkImportBean.isRowReady(row)
                                             ? 'sia-bulk-badge-ready'
                                             : (documentBulkImportBean.isFullDuplicate(row) ? 'sia-bulk-badge-dup' : 'sia-bulk-badge-warn')}"
@@ -1354,7 +1568,11 @@
                             </p:dataTable>
                         </div>
 
-                        <div class="sia-bulk-panel">
+                        <!-- Drag (or arrow keys) to share the width between the list and the detail. -->
+                        <div class="sia-bulk-splitter" role="separator" aria-orientation="vertical" tabindex="0"
+                             aria-label="#{langBean.msg('documents.bulk.resizePanels')}"/>
+
+                        <div class="sia-bulk-panel sia-bulk-panel-detail">
                             <h:panelGroup id="detailTitle" layout="block"
                                           styleClass="sia-bulk-panel-title sia-bulk-detail-title"
                                           title="#{documentBulkImportBean.detailTitle()}">
@@ -1395,7 +1613,7 @@
                                                                  action="#{documentBulkImportBean.applyConceptsToMarked}"
                                                                  icon="pi pi-copy"
                                                                  process="@this"
-                                                                 update="bulkDocumentImport:rowsTable bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
+                                                                 update="bulkDocumentImport:listFilters bulkDocumentImport:listCount bulkDocumentImport:rowsTable bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
                                                                  styleClass="ui-button-sm"
                                                                  disabled="#{not documentBulkImportBean.applyEnabled}"
                                                                  title="#{documentBulkImportBean.applyEnabled
@@ -1416,7 +1634,7 @@
                                                     selectedConcept="#{documentBulkImportBean.selectedRow.type}"
                                                     completeMethod="#{documentBulkImportBean.autocompleteType}"
                                                     itemSelectListener="#{documentBulkImportBean.onTypeChange}"
-                                                    ajaxUpdateTargets="bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
+                                                    ajaxUpdateTargets="bulkDocumentImport:listFilters bulkDocumentImport:listCount bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:rowsTable bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
                                                     ajaxProcessTargets="@this"/>
                                         </div>
                                         <div class="sia-bulk-field">

@@ -32,6 +32,7 @@ import fr.siamois.ui.bean.LangBean;
 import fr.siamois.ui.bean.SessionSettingsBean;
 import fr.siamois.utils.DocumentUtils;
 import fr.siamois.utils.MessageUtils;
+import jakarta.faces.model.SelectItem;
 import jakarta.servlet.ServletContext;
 import lombok.Data;
 import lombok.Getter;
@@ -56,6 +57,7 @@ import java.io.Serializable;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -113,6 +115,10 @@ public class DocumentBulkImportBean implements Serializable {
     private ActionUnitDTO defaultProject;
     /** True when the dialog was opened from a project (or a record of one): the project cannot be changed. */
     private boolean projectFromContext;
+    /** Filters and sort of the file list. */
+    private BulkRowListState listState = new BulkRowListState();
+    /** Value posted by the header checkbox, applied by {@link #onHeaderCheck()}. */
+    private boolean headerChecked;
     private RecordingUnitSummaryDTO defaultRecordingUnit;
     private SpecimenSummaryDTO defaultFind;
     private SpatialUnitDTO defaultPlace;
@@ -127,6 +133,7 @@ public class DocumentBulkImportBean implements Serializable {
         draftDirty = false;
         defaultProject = null;
         projectFromContext = false;
+        listState = new BulkRowListState();
         defaultRecordingUnit = null;
         defaultFind = null;
         defaultPlace = null;
@@ -407,6 +414,112 @@ public class DocumentBulkImportBean implements Serializable {
         return rows.stream().filter(BulkDocumentRow::isMarked).count();
     }
 
+    // ---- File list: filters and sort ----
+
+    private static final String NO_TYPE_KEY = "none";
+    private static final List<RowState> STATE_ORDER = List.of(RowState.READY, RowState.INCOMPLETE, RowState.DUPLICATE);
+
+    /** What the status column shows. */
+    public enum RowState { READY, INCOMPLETE, DUPLICATE }
+
+    public RowState rowState(BulkDocumentRow row) {
+        if (isRowReady(row)) {
+            return RowState.READY;
+        }
+        return isFullDuplicate(row) ? RowState.DUPLICATE : RowState.INCOMPLETE;
+    }
+
+    /** The rows the table shows: those the filters keep, in the sorted order. */
+    public List<BulkDocumentRow> getVisibleRows() {
+        Set<String> typeFilter = activeTypeFilter();
+        List<String> stateFilter = listState.getStates();
+        List<BulkDocumentRow> visible = rows.stream()
+                .filter(row -> listState.matchesName(row.getFileName()))
+                .filter(row -> typeFilter.isEmpty() || typeFilter.contains(typeKey(row)))
+                // A row's state can cost a query: only read when a state is checked.
+                .filter(row -> stateFilter == null || stateFilter.isEmpty()
+                        || stateFilter.contains(rowState(row).name()))
+                .collect(Collectors.toCollection(ArrayList::new));
+        String column = listState.getSortColumn();
+        if (column != null) {
+            Comparator<BulkDocumentRow> order = rowOrder(column);
+            // The sort is stable: equal values stay in the order the files were added in.
+            visible.sort(listState.isSortDescending() ? order.reversed() : order);
+        }
+        return visible;
+    }
+
+    private Comparator<BulkDocumentRow> rowOrder(String column) {
+        return switch (column) {
+            case "name" -> textOrder(BulkDocumentRow::getFileName);
+            case "type" -> textOrder(this::rowTypeLabel);
+            case "targets" -> textOrder(this::firstTargetLabel);
+            case "state" -> Comparator.comparingInt(row -> STATE_ORDER.indexOf(rowState(row)));
+            default -> throw new IllegalArgumentException("Unknown sort column: " + column);
+        };
+    }
+
+    /** Ignores case and accents; empty values come last in ascending order. */
+    private static Comparator<BulkDocumentRow> textOrder(Function<BulkDocumentRow, String> value) {
+        return Comparator.comparing(
+                (BulkDocumentRow row) -> BulkRowListState.normalize(value.apply(row)),
+                Comparator.<String, Boolean>comparing(String::isEmpty).thenComparing(Comparator.naturalOrder()));
+    }
+
+    private String rowTypeLabel(BulkDocumentRow row) {
+        return row.getType() == null ? "" : typeLabel(row.getType());
+    }
+
+    private static String typeKey(BulkDocumentRow row) {
+        Long id = conceptId(row.getType());
+        return id == null ? NO_TYPE_KEY : String.valueOf(id);
+    }
+
+    /** The checked types some row still has: a type no row carries any more must not hide everything. */
+    private Set<String> activeTypeFilter() {
+        if (listState.getTypes() == null || listState.getTypes().isEmpty()) {
+            return Set.of();
+        }
+        Set<String> present = rows.stream().map(DocumentBulkImportBean::typeKey).collect(Collectors.toSet());
+        return listState.getTypes().stream().filter(present::contains).collect(Collectors.toSet());
+    }
+
+    /** The types carried by the files of the import, plus « no type » when some have none. */
+    public List<SelectItem> getTypeFilterOptions() {
+        Map<String, String> labels = new TreeMap<>();
+        boolean untyped = false;
+        for (BulkDocumentRow row : rows) {
+            if (row.getType() == null) {
+                untyped = true;
+            } else {
+                labels.put(typeKey(row), rowTypeLabel(row));
+            }
+        }
+        List<SelectItem> options = labels.entrySet().stream()
+                .sorted(Map.Entry.comparingByValue(String.CASE_INSENSITIVE_ORDER))
+                .map(entry -> new SelectItem(entry.getKey(), entry.getValue()))
+                .collect(Collectors.toCollection(ArrayList::new));
+        if (untyped) {
+            options.add(new SelectItem(NO_TYPE_KEY, langBean.msg("documents.bulk.filter.noType")));
+        }
+        return options;
+    }
+
+    public List<SelectItem> getStateFilterOptions() {
+        return STATE_ORDER.stream()
+                .map(state -> new SelectItem(state.name(),
+                        langBean.msg("documents.bulk.status." + state.name().toLowerCase(Locale.ROOT))))
+                .toList();
+    }
+
+    public void toggleSort(String column) {
+        listState.toggleSort(column);
+    }
+
+    public void clearFilters() {
+        listState.clearFilters();
+    }
+
     /**
      * Title of the detail panel: the focused file's name, or « N documents sélectionnés » when other
      * checked rows will receive what is edited there.
@@ -424,32 +537,34 @@ public class DocumentBulkImportBean implements Serializable {
 
     /** Targets that will receive a copy from {@link #selectedRow} (excludes the source). */
     public long getApplyTargetCount() {
-        if (selectedRow == null) {
-            return 0;
-        }
-        String sourceKey = selectedRow.getClientKey();
-        return rows.stream()
-                .filter(BulkDocumentRow::isMarked)
-                .filter(row -> sourceKey == null || !sourceKey.equals(row.getClientKey()))
-                .count();
+        return resolveApplyTargets().size();
     }
 
     public boolean isApplyEnabled() {
         return selectedRow != null && getApplyTargetCount() > 0;
     }
 
+    /** True when every row on screen is checked. */
     public boolean isAllMarked() {
-        return !rows.isEmpty() && rows.stream().allMatch(BulkDocumentRow::isMarked);
+        List<BulkDocumentRow> visible = getVisibleRows();
+        return !visible.isEmpty() && visible.stream().allMatch(BulkDocumentRow::isMarked);
     }
 
+    /** Checks or unchecks the rows on screen; those a filter hides keep their state. */
     public void setAllMarked(boolean marked) {
-        for (BulkDocumentRow row : rows) {
-            row.setMarked(marked);
-        }
+        getVisibleRows().forEach(row -> row.setMarked(marked));
     }
 
-    public void toggleMarkAll() {
-        setAllMarked(!isAllMarked());
+    public boolean isHeaderChecked() {
+        return isAllMarked();
+    }
+
+    /**
+     * Applies the header checkbox. Done here rather than in the setter: a request that merely decodes the table
+     * would otherwise uncheck rows.
+     */
+    public void onHeaderCheck() {
+        setAllMarked(headerChecked);
     }
 
     /**
@@ -492,7 +607,8 @@ public class DocumentBulkImportBean implements Serializable {
             return List.of();
         }
         String sourceKey = selectedRow.getClientKey();
-        return rows.stream()
+        // Checked rows a filter hides are left alone: nothing is copied onto a file that is not on screen.
+        return getVisibleRows().stream()
                 .filter(BulkDocumentRow::isMarked)
                 .filter(row -> sourceKey == null || !sourceKey.equals(row.getClientKey()))
                 .toList();
@@ -592,6 +708,7 @@ public class DocumentBulkImportBean implements Serializable {
             draftService.abandonDraft(personId, institutionId);
         }
         rows = new ArrayList<>();
+        listState = new BulkRowListState();
         selectedRow = null;
         draftUpdatedAt = null;
         draftDirty = false;
@@ -689,97 +806,47 @@ public class DocumentBulkImportBean implements Serializable {
         return countTargets(row) == 0;
     }
 
-    public String projectsTooltip(BulkDocumentRow row) {
-        if (row == null || row.getProjects() == null || row.getProjects().isEmpty()) {
-            return "";
-        }
-        return row.getProjects().stream()
-                .map(this::projectLabel)
-                .reduce((a, b) -> a + "\n" + b)
-                .orElse("");
+    /** Name of the first target, shown in the list; the others are counted by {@link #otherTargetsCount}. */
+    public String firstTargetLabel(BulkDocumentRow row) {
+        List<String> labels = targetLabels(row);
+        return labels.isEmpty() ? "" : labels.get(0);
     }
 
-    public String recordingUnitsTooltip(BulkDocumentRow row) {
-        if (row == null || row.getRecordingUnits() == null || row.getRecordingUnits().isEmpty()) {
-            return "";
-        }
-        return row.getRecordingUnits().stream()
-                .map(this::recordingUnitLabel)
-                .reduce((a, b) -> a + "\n" + b)
-                .orElse("");
+    public int otherTargetsCount(BulkDocumentRow row) {
+        return Math.max(0, targetLabels(row).size() - 1);
     }
 
-    public String findsTooltip(BulkDocumentRow row) {
-        if (row == null || row.getFinds() == null || row.getFinds().isEmpty()) {
-            return "";
-        }
-        return row.getFinds().stream()
-                .map(this::findLabel)
-                .reduce((a, b) -> a + "\n" + b)
-                .orElse("");
+    /** Every target, one per line. */
+    public String allTargetsTooltip(BulkDocumentRow row) {
+        return String.join("\n", targetLabels(row));
     }
 
-    public String placesTooltip(BulkDocumentRow row) {
-        if (row == null || row.getPlaces() == null || row.getPlaces().isEmpty()) {
-            return "";
-        }
-        return row.getPlaces().stream()
-                .map(this::placeLabel)
-                .reduce((a, b) -> a + "\n" + b)
-                .orElse("");
-    }
-
-    /** Premiers libellés de cibles à afficher en chips (tous types confondus). */
-    public List<String> previewTargetLabels(BulkDocumentRow row) {
+    /**
+     * The labels of a row's targets, the most specific first: recording units, finds, places, and the project
+     * last since every row of the import has the same one.
+     */
+    private List<String> targetLabels(BulkDocumentRow row) {
         if (row == null) {
             return List.of();
         }
         List<String> labels = new ArrayList<>();
-        if (row.getProjects() != null) {
-            for (Object o : row.getProjects()) {
-                if (!(o instanceof ActionUnitDTO project)) {
-                    continue;
-                }
-                if (labels.size() >= 4) {
-                    break;
-                }
-                labels.add(projectLabel(project));
-            }
-        }
-        if (row.getRecordingUnits() != null && labels.size() < 4) {
-            for (Object o : row.getRecordingUnits()) {
-                if (!(o instanceof RecordingUnitSummaryDTO ru)) {
-                    continue;
-                }
-                if (labels.size() >= 4) {
-                    break;
-                }
-                labels.add(recordingUnitLabel(ru));
-            }
-        }
-        if (row.getFinds() != null && labels.size() < 4) {
-            for (Object o : row.getFinds()) {
-                if (!(o instanceof SpecimenSummaryDTO find)) {
-                    continue;
-                }
-                if (labels.size() >= 4) {
-                    break;
-                }
-                labels.add(findLabel(find));
-            }
-        }
-        if (row.getPlaces() != null && labels.size() < 4) {
-            for (Object o : row.getPlaces()) {
-                if (!(o instanceof SpatialUnitDTO place)) {
-                    continue;
-                }
-                if (labels.size() >= 4) {
-                    break;
-                }
-                labels.add(placeLabel(place));
-            }
-        }
+        addLabels(labels, row.getRecordingUnits(), RecordingUnitSummaryDTO.class, this::recordingUnitLabel);
+        addLabels(labels, row.getFinds(), SpecimenSummaryDTO.class, this::findLabel);
+        addLabels(labels, row.getPlaces(), SpatialUnitDTO.class, this::placeLabel);
+        addLabels(labels, row.getProjects(), ActionUnitDTO.class, this::projectLabel);
         return labels;
+    }
+
+    /** Skips what is not of the expected type, see {@link #sanitizeTargetLists}. */
+    private static <T> void addLabels(List<String> labels, List<?> values, Class<T> type, Function<T, String> label) {
+        if (values == null) {
+            return;
+        }
+        for (Object value : values) {
+            if (type.isInstance(value)) {
+                labels.add(label.apply(type.cast(value)));
+            }
+        }
     }
 
     private String projectLabel(ActionUnitDTO project) {
@@ -855,10 +922,6 @@ public class DocumentBulkImportBean implements Serializable {
             }
             row.setPlaces(cleaned);
         }
-    }
-
-    public int remainingTargetsCount(BulkDocumentRow row) {
-        return Math.max(0, countTargets(row) - previewTargetLabels(row).size());
     }
 
     public String targetSummary(BulkDocumentRow row) {
