@@ -1,4 +1,4 @@
-import type {ProjectStratigraphy, StratigraphyUnit, TypeRef} from "./types";
+import type {ProjectStratigraphy, StratigraphyLink, StratigraphyPlace, StratigraphyUnit, TypeRef} from "./types";
 
 // A Harris matrix of a project: each unit on a row by its stratigraphic order (the more recent above), synchronous
 // units on the same row, in columns by a type of place (the sector the unit lies in) and in boxes by a type of
@@ -86,76 +86,189 @@ export interface HarrisLayout {
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 const byLabel = (a: { label: string }, b: { label: string }) => collator.compare(a.label, b.label);
 
+type Pair = [string, string];
+type PlacesById = Map<string, StratigraphyPlace>;
+type UnitsById = Map<string, StratigraphyUnit>;
+type Order = (a: string, b: string) => number;
+
+interface Tile {
+  id: string;
+  label: string;
+  column: string;
+  lane: string;
+  unitId: string;
+}
+
+interface ColumnHeader {
+  height: number;
+  label: (column: string) => string;
+}
+
+const NO_COLUMN = "~none";
+// Separates a cell key's parts: its column, its lane and its row.
+const SEP = "\u0000";
+
+const labelOf = (u: StratigraphyUnit) => u.label ?? u.id;
+const cellKey = (d: { column: string; lane: string }, row: number) => `${d.column}${SEP}${d.lane}${SEP}${row}`;
+const laneOfCell = (key: string) => key.split(SEP).slice(0, 2).join(SEP);
+const yOf = (row: number) => HEADER_HEIGHT + row * ROW_HEIGHT + (ROW_HEIGHT - NODE_HEIGHT) / 2;
+
 export function layoutHarris(data: ProjectStratigraphy, labels: HarrisLabels, options: HarrisOptions = {}): HarrisLayout {
   const { columnType = null, groupTypes: grouping = [], collapsed = new Set<string>() } = options;
-  const unitsById = new Map(data.units.map((u) => [u.id, u]));
-  const placesById = new Map(data.places.map((p) => [p.id, p]));
+  const unitsById: UnitsById = new Map(data.units.map((u) => [u.id, u]));
+  const placesById: PlacesById = new Map(data.places.map((p) => [p.id, p]));
   const linked = data.units.filter((u) => u.linked);
-  const labelOf = (u: StratigraphyUnit) => u.label ?? u.id;
 
-  // Columns: the nearest place of the column type, up from the unit's place.
-  const columnTypeLabel = columnType ? data.places.find((p) => p.type?.id === columnType)?.type?.label ?? "" : "";
-  const columnOf = new Map<string, { key: string; label: string }>();
+  // Columns: the nearest place of the column type, up from the unit's place. Boxes: the nearest containing unit of a
+  // grouping type, one box per column it has units in.
+  const columnOf = columnsOf(linked, placesById, columnType);
+  const boxOf = boxesOf(linked, unitsById, grouping, columnOf);
+
+  // Each unit's tile. A folded box is laid out unfolded, then drawn as one tile where it is: folding moves nothing.
+  const repOf = new Map<string, string>();
+  const display = new Map<string, Tile>();
+  for (const u of linked) {
+    const id = `unit:${u.id}`;
+    repOf.set(u.id, id);
+    display.set(id, { id, label: labelOf(u), column: columnOf.get(u.id)!, lane: boxOf.get(u.id) ?? "", unitId: u.id });
+  }
+
+  // The order between units, from the more recent to the older; synchronous units share a row (one rank node each).
+  const orderLinks = linkPairs(data.links, repOf, "stratigraphy");
+  const syncLinks = linkPairs(data.links, repOf, "synchronous");
+  const find = syncGroups([...display.keys()], orderLinks, syncLinks);
+  const byLabelOf: Order = (a, b) => collator.compare(display.get(a)!.label, display.get(b)!.label);
+  const rankNodes = [...new Set([...display.keys()].map(find))].sort(byLabelOf);
+
+  // Each rank node as low as its more recent units push it: the longest path from the top, contradictory relations
+  // (a cycle) left out of the count so that the rest still reads from top to bottom.
+  const rank = longestPath(rankNodes, rankSuccessors(orderLinks, find));
+  const sequence = syncSequence(syncLinks, find, byLabelOf);
+  const edges = edgesOf(data.links, repOf);
+
+  // Columns, then lanes in each: the units in no box first, then one lane per box.
+  const boxLabel = (boxId: string) => boxLabelOf(boxId, unitsById);
+  const columnKeys = [...new Set([...display.values()].map((d) => d.column))].sort((a, b) => compareColumns(a, b, placesById));
+  const lanesOf = lanesByColumn(display, boxLabel);
+
+  // The tiles of each lane on each row, ordered to cross as few links as can be.
+  const passRow = new Map<string, number>();
+  const rowOf = (id: string) => passRow.get(id) ?? rank.get(find(id)) ?? 0;
+  const cells = unitCells(display, rowOf);
+  const { chains, passesOf } = addPasses(edges, display, cells, passRow, rowOf);
+  const laneWidth = laneWidths(cells, passRow);
+
+  // The x of each lane, and of each column.
+  const maxRow = Math.max(0, ...rank.values());
+  const noColumn = labels.noColumn(columnTypeLabelOf(data, columnType));
+  const header: ColumnHeader | null = columnType
+    ? { height: HEADER_HEIGHT + (maxRow + 1) * ROW_HEIGHT + COLUMN_PADDING, label: (c) => columnLabel(c, placesById, noColumn) }
+    : null;
+  const { laneX, columns } = placeColumns(columnKeys, lanesOf, laneWidth, header);
+
+  // A tile's x, its left side; a pass's x, the line's.
+  const position = new Map<string, number>();
+  const place = () => placeCells(cells, passRow, laneWidth, laneX, position);
+  place();
+  const centerOf = (id: string) => position.get(id)! + (passRow.has(id) ? 0 : NODE_WIDTH / 2);
+  orderCells(cells, chains, find, centerOf, place, sequence);
+
+  // Boxes behind their tiles.
+  const { members, boxes } = boxNodes(display, rowOf, position, boxLabel);
+  const nodes: HarrisNode[] = [...columns, ...boxes];
+  for (const d of display.values()) {
+    nodes.push({ id: d.id, kind: "unit", x: position.get(d.id)!, y: yOf(rowOf(d.id)), width: NODE_WIDTH, height: NODE_HEIGHT, label: d.label, unitId: d.unitId });
+  }
+  attachPasses(edges, passesOf, position, passRow);
+
+  const folded = fold(nodes, edges, members, collapsed, labels);
+  const byId = new Map(folded.nodes.map((n) => [n.id, n]));
+  const tiles = folded.nodes.filter((n) => n.kind === "unit" || n.kind === "folded");
+  for (const e of folded.edges) e.points = route(e, byId.get(e.source)!, byId.get(e.target)!, tiles);
+  markRedundant(folded.edges);
+  return { ...folded, columnTypes: typesOf(data.places), groupTypes: typesOf(containers(data)) };
+}
+
+function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
+  map.set(key, [...(map.get(key) ?? []), value]);
+}
+
+// The key of a link between two tiles: a synchrony the same either way.
+function linkKey(kind: HarrisEdge["kind"], a: string, b: string): string {
+  if (kind !== "synchronous") return `o:${a}|${b}`;
+  const [first, second] = a < b ? [a, b] : [b, a];
+  return `s:${first}|${second}`;
+}
+
+function columnTypeLabelOf(data: ProjectStratigraphy, columnType: string | null): string {
+  if (!columnType) return "";
+  return data.places.find((p) => p.type?.id === columnType)?.type?.label ?? "";
+}
+
+function columnLabel(column: string, placesById: PlacesById, noColumn: string): string {
+  if (column === NO_COLUMN) return noColumn;
+  return placesById.get(column)?.label ?? column;
+}
+
+// Each unit's column: the nearest place of the column type, up from its place; "" when there are no columns.
+function columnsOf(linked: StratigraphyUnit[], placesById: PlacesById, columnType: string | null): Map<string, string> {
+  const columnOf = new Map<string, string>();
   for (const u of linked) {
     if (!columnType) {
-      columnOf.set(u.id, { key: "", label: "" });
+      columnOf.set(u.id, "");
       continue;
     }
     const place = nearest(u.placeId ? [u.placeId] : [], (id) => placesById.get(id)?.parentIds ?? [],
       (id) => placesById.get(id)?.type?.id === columnType);
-    columnOf.set(u.id, place
-      ? { key: place, label: placesById.get(place)?.label ?? place }
-      : { key: "~none", label: labels.noColumn(columnTypeLabel) });
+    columnOf.set(u.id, place ?? NO_COLUMN);
   }
+  return columnOf;
+}
 
-  // Boxes: the nearest containing unit of a grouping type, one box per column it has units in.
-  const boxOf = new Map<string, { id: string; parent: string; column: string }>();
-  if (grouping.length) {
-    const wanted = new Set(grouping);
-    for (const u of linked) {
-      const parent = nearest(u.parentIds, (id) => unitsById.get(id)?.parentIds ?? [], (id) => wanted.has(unitsById.get(id)?.type?.id ?? ""));
-      if (!parent) continue;
-      const column = columnOf.get(u.id)!.key;
-      boxOf.set(u.id, { id: `box:${parent}:${column}`, parent, column });
-    }
-  }
-  const boxSize = new Map<string, number>();
-  for (const b of boxOf.values()) boxSize.set(b.id, (boxSize.get(b.id) ?? 0) + 1);
-
-  // Each unit's tile. A folded box is laid out unfolded, then drawn as one tile where it is: folding moves nothing.
-  const repOf = new Map<string, string>();
-  const display = new Map<string, { id: string; label: string; column: string; lane: string; unitId: string }>();
+// Each unit's box: its nearest containing unit of a grouping type, in its column.
+function boxesOf(linked: StratigraphyUnit[], unitsById: UnitsById, grouping: readonly string[],
+                 columnOf: Map<string, string>): Map<string, string> {
+  const boxOf = new Map<string, string>();
+  const wanted = new Set(grouping);
+  if (!wanted.size) return boxOf;
   for (const u of linked) {
-    const id = `unit:${u.id}`;
-    repOf.set(u.id, id);
-    display.set(id, { id, label: labelOf(u), column: columnOf.get(u.id)!.key, lane: boxOf.get(u.id)?.id ?? "", unitId: u.id });
+    const parent = nearest(u.parentIds, (id) => unitsById.get(id)?.parentIds ?? [], (id) => wanted.has(unitsById.get(id)?.type?.id ?? ""));
+    if (parent) boxOf.set(u.id, `box:${parent}:${columnOf.get(u.id)}`);
   }
+  return boxOf;
+}
 
-  // The order between units, from the more recent to the older.
-  const orderLinks: Array<[string, string]> = [];
-  for (const l of data.links) {
+function boxLabelOf(boxId: string, unitsById: UnitsById): string {
+  const parent = unitsById.get(boxId.split(":")[1]);
+  return parent ? labelOf(parent) : boxId;
+}
+
+// The links of a kind between two different tiles.
+function linkPairs(links: StratigraphyLink[], repOf: Map<string, string>, kind: StratigraphyLink["kind"]): Pair[] {
+  const out: Pair[] = [];
+  for (const l of links) {
+    if (l.kind !== kind) continue;
     const a = repOf.get(l.from);
     const b = repOf.get(l.to);
-    if (l.kind === "stratigraphy" && a && b && a !== b) orderLinks.push([a, b]);
+    if (a && b && a !== b) out.push([a, b]);
   }
+  return out;
+}
 
-  // Synchronous units share a row: one rank node for each set of them. A synchrony that contradicts the order (a unit
-  // above another, both said synchronous with a third) joins nothing: its units keep the rows the order gives them.
-  const root = new Map<string, string>();
+// Synchronous units share a row: one rank node for each set of them, found by `find`. A synchrony that contradicts the
+// order (a unit above another, both said synchronous with a third) joins nothing: its units keep the rows the order
+// gives them.
+function syncGroups(ids: string[], orderLinks: Pair[], syncLinks: Pair[]): (id: string) => string {
+  const root = new Map(ids.map((id) => [id, id]));
   const find = (id: string): string => {
     let r = id;
     while (root.has(r) && root.get(r) !== r) r = root.get(r)!;
     root.set(id, r);
     return r;
   };
-  for (const id of display.keys()) root.set(id, id);
-  const syncLinks = data.links
-    .filter((l) => l.kind === "synchronous")
-    .map((l) => [repOf.get(l.from), repOf.get(l.to)] as const)
-    .filter((p): p is readonly [string, string] => !!p[0] && !!p[1] && p[0] !== p[1]);
   const below = new Map<string, string[]>();
-  for (const [a, b] of orderLinks) below.set(a, [...(below.get(a) ?? []), b]);
-  const membersOf = new Map([...display.keys()].map((id) => [id, [id]]));
+  for (const [a, b] of orderLinks) push(below, a, b);
+  const membersOf = new Map(ids.map((id) => [id, [id]]));
   const next = (r: string) => membersOf.get(r)!.flatMap((m) => (below.get(m) ?? []).map(find));
   for (const [a, b] of syncLinks) {
     const ra = find(a);
@@ -164,192 +277,206 @@ export function layoutHarris(data: ProjectStratigraphy, labels: HarrisLabels, op
     root.set(ra, rb);
     membersOf.set(rb, [...membersOf.get(rb)!, ...membersOf.get(ra)!]);
   }
+  return find;
+}
 
-  // The order between rank nodes.
+// The order between rank nodes.
+function rankSuccessors(orderLinks: Pair[], find: (id: string) => string): Map<string, Set<string>> {
   const successors = new Map<string, Set<string>>();
   for (const [a, b] of orderLinks) {
     const ra = find(a);
     const rb = find(b);
     if (ra === rb) continue;
-    if (!successors.has(ra)) successors.set(ra, new Set());
-    successors.get(ra)!.add(rb);
+    const targets = successors.get(ra) ?? new Set<string>();
+    targets.add(rb);
+    successors.set(ra, targets);
   }
-  const rankNodes = [...new Set([...display.keys()].map(find))].sort((a, b) => collator.compare(display.get(a)!.label, display.get(b)!.label));
+  return successors;
+}
 
-  // Each rank node as low as its more recent units push it: the longest path from the top, contradictory relations
-  // (a cycle) left out of the count so that the rest still reads from top to bottom.
-  const rank = longestPath(rankNodes, successors);
-
-  // In a set of synchronous units, each next to those it is declared synchronous with, as far as a line allows.
+// In a set of synchronous units, each next to those it is declared synchronous with, as far as a line allows.
+function syncSequence(syncLinks: Pair[], find: (id: string) => string, byLabelOf: Order): Map<string, number> {
+  const declared = new Map<string, string[]>();
+  for (const [a, b] of syncLinks) {
+    if (find(a) !== find(b)) continue;
+    push(declared, a, b);
+    push(declared, b, a);
+  }
+  const members = [...declared.keys()].sort((a, b) => (declared.get(a)!.length - declared.get(b)!.length) || byLabelOf(a, b));
   const sequence = new Map<string, number>();
-  {
-    const declared = new Map<string, string[]>();
-    for (const [a, b] of syncLinks) {
-      if (find(a) !== find(b)) continue;
-      declared.set(a, [...(declared.get(a) ?? []), b]);
-      declared.set(b, [...(declared.get(b) ?? []), a]);
-    }
-    const byLabelOf = (a: string, b: string) => collator.compare(display.get(a)!.label, display.get(b)!.label);
-    const members = [...declared.keys()].sort((a, b) => (declared.get(a)!.length - declared.get(b)!.length) || byLabelOf(a, b));
-    let i = 0;
-    for (const start of members) {
-      if (sequence.has(start)) continue;
-      const stack = [start];
-      while (stack.length) {
-        const id = stack.pop()!;
-        if (sequence.has(id)) continue;
-        sequence.set(id, i++);
-        stack.push(...[...declared.get(id)!].sort(byLabelOf).reverse().filter((n) => !sequence.has(n)));
-      }
-    }
+  for (const start of members) {
+    if (!sequence.has(start)) walkSequence(start, declared, byLabelOf, sequence);
   }
+  return sequence;
+}
 
-  // Edges between the tiles drawn: every link, once.
+function walkSequence(start: string, declared: Map<string, string[]>, byLabelOf: Order, sequence: Map<string, number>) {
+  const stack = [start];
+  while (stack.length) {
+    const id = stack.pop()!;
+    if (sequence.has(id)) continue;
+    sequence.set(id, sequence.size);
+    stack.push(...[...declared.get(id)!].sort(byLabelOf).reverse().filter((n) => !sequence.has(n)));
+  }
+}
+
+// Edges between the tiles drawn: every link, once.
+function edgesOf(links: StratigraphyLink[], repOf: Map<string, string>): HarrisEdge[] {
   const edges: HarrisEdge[] = [];
   const seen = new Set<string>();
-  for (const l of data.links) {
+  for (const l of links) {
     const a = repOf.get(l.from);
     const b = repOf.get(l.to);
     if (!a || !b || a === b) continue;
-    const key = l.kind === "synchronous" ? `s:${[a, b].sort().join("|")}` : `o:${a}|${b}`;
+    const key = linkKey(l.kind, a, b);
     if (seen.has(key)) continue;
     seen.add(key);
     edges.push({ id: `edge:${key}`, source: a, target: b, kind: l.kind, uncertain: l.uncertain, label: l.type?.label, points: [] });
   }
+  return edges;
+}
 
-  // Columns, then lanes in each: the units in no box first, then one lane per box.
-  const columnKeys = [...new Set([...display.values()].map((d) => d.column))].sort((a, b) => {
-    if (a === "~none") return 1;
-    if (b === "~none") return -1;
-    return collator.compare(placesById.get(a)?.label ?? a, placesById.get(b)?.label ?? b);
-  });
+// The columns by their place's label, the units in no place of the column type last.
+function compareColumns(a: string, b: string, placesById: PlacesById): number {
+  if (a === NO_COLUMN) return 1;
+  if (b === NO_COLUMN) return -1;
+  return collator.compare(placesById.get(a)?.label ?? a, placesById.get(b)?.label ?? b);
+}
+
+// The lanes of a column: the units in no box first, then the boxes by label.
+function compareLanes(a: string, b: string, boxLabel: (boxId: string) => string): number {
+  if (a === "") return -1;
+  if (b === "") return 1;
+  return collator.compare(boxLabel(a), boxLabel(b));
+}
+
+function lanesByColumn(display: Map<string, Tile>, boxLabel: (boxId: string) => string): Map<string, string[]> {
   const lanesOf = new Map<string, string[]>();
   for (const d of display.values()) {
     const lanes = lanesOf.get(d.column) ?? [];
     if (!lanes.includes(d.lane)) lanes.push(d.lane);
     lanesOf.set(d.column, lanes);
   }
-  for (const [column, lanes] of lanesOf) {
-    lanesOf.set(column, lanes.sort((a, b) => (a === "" ? -1 : b === "" ? 1 : collator.compare(boxLabel(a), boxLabel(b)))));
-  }
-  function boxLabel(boxId: string): string {
-    const parent = unitsById.get(boxId.split(":")[1]);
-    return parent ? labelOf(parent) : boxId;
-  }
+  for (const lanes of lanesOf.values()) lanes.sort((a, b) => compareLanes(a, b, boxLabel));
+  return lanesOf;
+}
 
-  // The tiles of each lane on each row, ordered to cross as few links as can be.
-  // A link down more than one row keeps a pass on each row between its ends, in its older unit's lane: the tiles
-  // make room for it, so that it crosses the rows between them.
-  const passRow = new Map<string, number>();
-  const passesOf = new Map<string, string[]>();
-  const rowOf = (id: string) => passRow.get(id) ?? rank.get(find(id)) ?? 0;
+function unitCells(display: Map<string, Tile>, rowOf: (id: string) => number): Map<string, string[]> {
   const cells = new Map<string, string[]>();
-  const cellKey = (d: { column: string; lane: string }, row: number) => `${d.column}\u0000${d.lane}\u0000${row}`;
-  for (const d of [...display.values()].sort(byLabel)) {
-    const key = cellKey(d, rowOf(d.id));
-    cells.set(key, [...(cells.get(key) ?? []), d.id]);
-  }
-  // Each link's chain, from its more recent end down: what orders the rows.
-  const chains: Array<[string, string]> = [];
+  for (const d of [...display.values()].sort(byLabel)) push(cells, cellKey(d, rowOf(d.id)), d.id);
+  return cells;
+}
+
+// A link down more than one row keeps a pass on each row between its ends, in its older unit's lane: the tiles make
+// room for it, so that it crosses the rows between them. Each link's chain, from its more recent end down, orders the
+// rows.
+function addPasses(edges: HarrisEdge[], display: Map<string, Tile>, cells: Map<string, string[]>,
+                   passRow: Map<string, number>, rowOf: (id: string) => number) {
+  const chains: Pair[] = [];
+  const passesOf = new Map<string, string[]>();
   for (const e of edges) {
+    const synchronous = e.kind === "synchronous";
     // A synchrony runs from its upper end, when the order keeps its ends apart.
-    const [top, bottom] = e.kind === "synchronous" && rowOf(e.target) < rowOf(e.source) ? [e.target, e.source] : [e.source, e.target];
-    if (e.kind === "synchronous" && rowOf(top) === rowOf(bottom)) continue;
+    const [top, bottom] = synchronous && rowOf(e.target) < rowOf(e.source) ? [e.target, e.source] : [e.source, e.target];
     const from = rowOf(top);
     const to = rowOf(bottom);
+    if (synchronous && from === to) continue;
     let upper = top;
     const passes: string[] = [];
     for (let row = from + 1; row < to; row++) {
       const id = `pass:${e.id}:${row}`;
       passRow.set(id, row);
       passes.push(id);
-      const key = cellKey(display.get(bottom)!, row);
-      cells.set(key, [...(cells.get(key) ?? []), id]);
+      push(cells, cellKey(display.get(bottom)!, row), id);
       chains.push([upper, id]);
       upper = id;
     }
     chains.push([upper, bottom]);
     if (passes.length) passesOf.set(e.id, passes);
   }
-  const widthOf = (id: string) => (passRow.has(id) ? PASS_WIDTH : CELL_WIDTH);
-  const cellWidth = (ids: string[]) => ids.reduce((sum, id) => sum + widthOf(id), 0);
+  return { chains, passesOf };
+}
+
+function widthOf(id: string, passRow: Map<string, number>): number {
+  return passRow.has(id) ? PASS_WIDTH : CELL_WIDTH;
+}
+
+function cellWidth(ids: string[], passRow: Map<string, number>): number {
+  return ids.reduce((sum, id) => sum + widthOf(id, passRow), 0);
+}
+
+function laneWidths(cells: Map<string, string[]>, passRow: Map<string, number>): Map<string, number> {
   const laneWidth = new Map<string, number>();
   for (const [key, ids] of cells) {
-    const lane = key.split("\u0000").slice(0, 2).join("\u0000");
-    laneWidth.set(lane, Math.max(laneWidth.get(lane) ?? 0, cellWidth(ids)));
+    const lane = laneOfCell(key);
+    laneWidth.set(lane, Math.max(laneWidth.get(lane) ?? 0, cellWidth(ids, passRow)));
   }
+  return laneWidth;
+}
 
-  // The x of each lane, and of each column.
+function placeColumns(columnKeys: string[], lanesOf: Map<string, string[]>, laneWidth: Map<string, number>,
+                      header: ColumnHeader | null) {
   const laneX = new Map<string, number>();
   const columns: HarrisNode[] = [];
-  const maxRow = Math.max(0, ...rank.values());
   let x = 0;
-  columnKeys.forEach((column, index) => {
+  for (const [index, column] of columnKeys.entries()) {
     const start = x;
     let lx = start + COLUMN_PADDING;
     for (const lane of lanesOf.get(column) ?? []) {
-      const key = `${column}\u0000${lane}`;
-      laneX.set(key, lx + (lane ? BOX_PADDING : 0));
-      lx += (laneWidth.get(key) ?? CELL_WIDTH) + (lane ? 2 * BOX_PADDING : 0) + LANE_GAP;
+      const key = `${column}${SEP}${lane}`;
+      const padding = lane ? BOX_PADDING : 0;
+      laneX.set(key, lx + padding);
+      lx += (laneWidth.get(key) ?? CELL_WIDTH) + 2 * padding + LANE_GAP;
     }
     const width = Math.max(COLUMN_MIN_WIDTH, lx - LANE_GAP + COLUMN_PADDING - start);
-    if (columnType) {
-      const label = column === "~none" ? labels.noColumn(columnTypeLabel) : placesById.get(column)?.label ?? column;
-      columns.push({ id: `column:${column}`, kind: "column", x: start, y: 0, width, height: HEADER_HEIGHT + (maxRow + 1) * ROW_HEIGHT + COLUMN_PADDING, label, index });
+    if (header) {
+      columns.push({ id: `column:${column}`, kind: "column", x: start, y: 0, width, height: header.height, label: header.label(column), index });
     }
     x = start + width + COLUMN_GAP;
-  });
+  }
+  return { laneX, columns };
+}
 
-  // A tile's x, its left side; a pass's x, the line's.
-  const position = new Map<string, number>();
-  const place = () => {
-    for (const [key, ids] of cells) {
-      const [column, lane] = key.split("\u0000");
-      const width = laneWidth.get(`${column}\u0000${lane}`) ?? CELL_WIDTH;
-      let at = laneX.get(`${column}\u0000${lane}`)! + (width - cellWidth(ids)) / 2;
-      for (const id of ids) {
-        position.set(id, at);
-        at += widthOf(id);
-      }
+function placeCells(cells: Map<string, string[]>, passRow: Map<string, number>, laneWidth: Map<string, number>,
+                    laneX: Map<string, number>, position: Map<string, number>) {
+  for (const [key, ids] of cells) {
+    const lane = laneOfCell(key);
+    const width = laneWidth.get(lane) ?? CELL_WIDTH;
+    let at = laneX.get(lane)! + (width - cellWidth(ids, passRow)) / 2;
+    for (const id of ids) {
+      position.set(id, at);
+      at += widthOf(id, passRow);
     }
-  };
-  place();
-  const centerOf = (id: string) => position.get(id)! + (passRow.has(id) ? 0 : NODE_WIDTH / 2);
-  orderCells(cells, chains, find, centerOf, place, sequence);
+  }
+}
 
-  const nodes: HarrisNode[] = [...columns];
-  const yOf = (row: number) => HEADER_HEIGHT + row * ROW_HEIGHT + (ROW_HEIGHT - NODE_HEIGHT) / 2;
-  // Boxes behind their tiles.
+function boxNodes(display: Map<string, Tile>, rowOf: (id: string) => number, position: Map<string, number>,
+                  boxLabel: (boxId: string) => string) {
   const members = new Map<string, string[]>();
-  for (const d of display.values()) if (d.lane) members.set(d.lane, [...(members.get(d.lane) ?? []), d.id]);
+  for (const d of display.values()) if (d.lane) push(members, d.lane, d.id);
+  const boxes: HarrisNode[] = [];
   for (const [boxId, ids] of members) {
     const rows = ids.map(rowOf);
     const xs = ids.map((id) => position.get(id)!);
-    const parent = boxId.split(":")[1];
     const left = Math.min(...xs) - BOX_PADDING;
     const top = yOf(Math.min(...rows)) - BOX_PADDING - BOX_HEADER;
-    nodes.push({
+    boxes.push({
       id: boxId, kind: "box", x: left, y: top,
       width: Math.max(...xs) + NODE_WIDTH + BOX_PADDING - left,
       height: yOf(Math.max(...rows)) + NODE_HEIGHT + BOX_PADDING - top,
-      label: boxLabel(boxId), unitId: parent, count: ids.length,
+      label: boxLabel(boxId), unitId: boxId.split(":")[1], count: ids.length,
     });
   }
-  for (const d of display.values()) {
-    nodes.push({ id: d.id, kind: "unit", x: position.get(d.id)!, y: yOf(rowOf(d.id)), width: NODE_WIDTH, height: NODE_HEIGHT, label: d.label, unitId: d.unitId });
-  }
+  return { members, boxes };
+}
 
+// Where each link crosses the rows between its ends.
+function attachPasses(edges: HarrisEdge[], passesOf: Map<string, string[]>, position: Map<string, number>,
+                      passRow: Map<string, number>) {
   for (const e of edges) {
     const passes = passesOf.get(e.id);
     if (passes) e.via = passes.map((id) => ({ x: position.get(id)!, y: yOf(passRow.get(id)!) }));
   }
-
-  const folded = fold(nodes, edges, members, collapsed, labels);
-  const byId = new Map(folded.nodes.map((n) => [n.id, n]));
-  const tiles = folded.nodes.filter((n) => n.kind === "unit" || n.kind === "folded");
-  for (const e of folded.edges) e.points = route(e, byId.get(e.source)!, byId.get(e.target)!, tiles);
-  markRedundant(folded.edges);
-  return { ...folded, columnTypes: typesOf(data.places), groupTypes: typesOf(containers(data)) };
 }
 
 // A link's line, at right angles. Down the order: from the bottom of the more recent tile, across the gap below it,
@@ -416,34 +543,63 @@ function markRedundant(edges: HarrisEdge[]) {
 // The bridges of the links drawn: where a link's stretch across crosses another's upright, neither at its end; by
 // link id.
 export function bridges(edges: Array<Pick<HarrisEdge, "id" | "points">>): Map<string, Hop[]> {
+  const uprights = uprightsOf(edges);
   const out = new Map<string, Hop[]>();
-  const uprights: Array<{ edge: string; x: number; top: number; bottom: number }> = [];
+  for (const e of edges) {
+    const hops = hopsOf(e, uprights);
+    if (hops.length) out.set(e.id, hops);
+  }
+  return out;
+}
+
+interface Upright {
+  edge: string;
+  x: number;
+  top: number;
+  bottom: number;
+}
+
+function uprightsOf(edges: Array<Pick<HarrisEdge, "id" | "points">>): Upright[] {
+  const uprights: Upright[] = [];
   for (const e of edges) {
     for (let i = 1; i < e.points.length; i++) {
       const [p, q] = [e.points[i - 1], e.points[i]];
       if (p.x === q.x && p.y !== q.y) uprights.push({ edge: e.id, x: p.x, top: Math.min(p.y, q.y), bottom: Math.max(p.y, q.y) });
     }
   }
-  for (const e of edges) {
-    const hops: Hop[] = [];
-    for (let i = 1; i < e.points.length; i++) {
-      const [p, q] = [e.points[i - 1], e.points[i]];
-      if (p.y !== q.y) continue;
-      const [left, right] = [Math.min(p.x, q.x), Math.max(p.x, q.x)];
-      const xs = new Set<number>();
-      for (const u of uprights) {
-        if (u.edge === e.id || u.x <= left + 2 * HOP_RADIUS || u.x >= right - 2 * HOP_RADIUS) continue;
-        if (u.top < p.y - 1 && u.bottom > p.y + 1) xs.add(u.x);
-      }
-      // Bridges too close together make one.
-      let last = -Infinity;
-      for (const x of [...xs].sort((a, b) => a - b)) {
-        if (x - last < 2 * HOP_RADIUS + 2) continue;
-        hops.push({ segment: i - 1, x });
-        last = x;
-      }
-    }
-    if (hops.length) out.set(e.id, hops);
+  return uprights;
+}
+
+function hopsOf(e: Pick<HarrisEdge, "id" | "points">, uprights: Upright[]): Hop[] {
+  const hops: Hop[] = [];
+  for (let i = 1; i < e.points.length; i++) {
+    const [p, q] = [e.points[i - 1], e.points[i]];
+    if (p.y !== q.y) continue;
+    for (const x of spaced(crossings(e.id, p, q, uprights))) hops.push({ segment: i - 1, x });
+  }
+  return hops;
+}
+
+// Where a stretch across crosses the uprights of the other links, neither at its end.
+function crossings(edge: string, p: Point, q: Point, uprights: Upright[]): number[] {
+  const [left, right] = [Math.min(p.x, q.x), Math.max(p.x, q.x)];
+  const xs = new Set<number>();
+  for (const u of uprights) {
+    if (u.edge === edge || u.x <= left + 2 * HOP_RADIUS || u.x >= right - 2 * HOP_RADIUS) continue;
+    if (u.top < p.y - 1 && u.bottom > p.y + 1) xs.add(u.x);
+  }
+  return [...xs];
+}
+
+// Bridges too close together make one.
+function spaced(xs: number[]): number[] {
+  const out: number[] = [];
+  let last = -Infinity;
+  const sorted = [...xs].sort((a, b) => a - b);
+  for (const x of sorted) {
+    if (x - last < 2 * HOP_RADIUS + 2) continue;
+    out.push(x);
+    last = x;
   }
   return out;
 }
@@ -453,7 +609,7 @@ function simplify(points: Point[]): Point[] {
   const out: Point[] = [];
   for (const p of points) {
     const last = out[out.length - 1];
-    if (last && last.x === p.x && last.y === p.y) continue;
+    if (last?.x === p.x && last?.y === p.y) continue;
     const before = out[out.length - 2];
     if (before && last && ((before.x === last.x && last.x === p.x) || (before.y === last.y && last.y === p.y))) out.pop();
     out.push(p);
@@ -463,31 +619,42 @@ function simplify(points: Point[]): Point[] {
 
 // Each folded box drawn as one tile on its top row, as wide as the box, carrying its units' links.
 function fold(nodes: HarrisNode[], edges: HarrisEdge[], members: Map<string, string[]>, collapsed: ReadonlySet<string>, labels: HarrisLabels) {
+  const { tileOf, tiles } = foldedTiles(nodes, members, collapsed, labels);
+  if (!tileOf.size) return { nodes, edges };
+  const kept = nodes.filter((n) => !tileOf.has(n.id) && !(n.kind === "box" && collapsed.has(n.id)));
+  return { nodes: [...kept, ...tiles], edges: foldEdges(edges, tileOf) };
+}
+
+function foldedTiles(nodes: HarrisNode[], members: Map<string, string[]>, collapsed: ReadonlySet<string>, labels: HarrisLabels) {
   const tileOf = new Map<string, string>();
-  const out: HarrisNode[] = [];
+  const tiles: HarrisNode[] = [];
   for (const n of nodes) {
     if (n.kind !== "box" || !collapsed.has(n.id)) continue;
     const id = `folded:${n.id}`;
     for (const m of members.get(n.id) ?? []) tileOf.set(m, id);
-    out.push({
+    tiles.push({
       id, kind: "folded", x: n.x, y: n.y + BOX_HEADER + BOX_PADDING, width: n.width, height: NODE_HEIGHT,
       label: labels.folded(n.label, n.count ?? 0), unitId: n.unitId, count: n.count,
     });
   }
-  if (!tileOf.size) return { nodes, edges };
-  const kept = nodes.filter((n) => !tileOf.has(n.id) && !(n.kind === "box" && collapsed.has(n.id)));
+  return { tileOf, tiles };
+}
+
+// The links of the folded units carried by their tile, once.
+function foldEdges(edges: HarrisEdge[], tileOf: Map<string, string>): HarrisEdge[] {
   const seen = new Set<string>();
   const folded: HarrisEdge[] = [];
   for (const e of edges) {
     const source = tileOf.get(e.source) ?? e.source;
     const target = tileOf.get(e.target) ?? e.target;
     if (source === target) continue;
-    const key = e.kind === "synchronous" ? `s:${[source, target].sort().join("|")}` : `o:${source}|${target}`;
+    const key = linkKey(e.kind, source, target);
     if (seen.has(key)) continue;
     seen.add(key);
-    folded.push(source === e.source && target === e.target ? e : { ...e, id: `edge:${key}`, source, target });
+    const same = source === e.source && target === e.target;
+    folded.push(same ? e : { ...e, id: `edge:${key}`, source, target });
   }
-  return { nodes: [...kept, ...out], edges: folded };
+  return folded;
 }
 
 // The units above the linked ones: those a box can be made of.
@@ -531,34 +698,51 @@ function nearest(starts: string[], parents: (id: string) => string[], matches: (
 // Each node's row: one below the lowest of the nodes above it. The links that close a cycle (contradictory relations)
 // are found by a walk down from the top and left out, so that a cycle lifts nothing to the top.
 function longestPath(nodes: string[], successors: Map<string, Set<string>>): Map<string, number> {
+  return ranksOf(nodes, acyclicLinks(nodes, successors));
+}
+
+// The links kept: all but those that close a cycle, found walking down from the nodes nothing is above.
+function acyclicLinks(nodes: string[], successors: Map<string, Set<string>>): Map<string, string[]> {
   const state = new Map<string, 1 | 2>();
   const kept = new Map<string, string[]>();
   const indegree = new Map(nodes.map((n) => [n, 0]));
-  for (const targets of successors.values()) for (const t of targets) indegree.set(t, (indegree.get(t) ?? 0) + 1);
+  for (const targets of successors.values()) {
+    for (const t of targets) indegree.set(t, (indegree.get(t) ?? 0) + 1);
+  }
   const starts = [...nodes.filter((n) => indegree.get(n) === 0), ...nodes];
   for (const start of starts) {
-    if (state.has(start)) continue;
-    // An iterative depth-first walk: a link to a node still on the walk closes a cycle.
-    const stack: Array<{ node: string; next: string[] }> = [{ node: start, next: [...(successors.get(start) ?? [])] }];
-    state.set(start, 1);
-    while (stack.length) {
-      const top = stack[stack.length - 1];
-      const t = top.next.shift();
-      if (t === undefined) {
-        state.set(top.node, 2);
-        stack.pop();
-        continue;
-      }
-      if (state.get(t) === 1) continue;
-      kept.set(top.node, [...(kept.get(top.node) ?? []), t]);
-      if (!state.has(t)) {
-        state.set(t, 1);
-        stack.push({ node: t, next: [...(successors.get(t) ?? [])] });
-      }
+    if (!state.has(start)) walkDown(start, successors, state, kept);
+  }
+  return kept;
+}
+
+// An iterative depth-first walk: a link to a node still on the walk closes a cycle.
+function walkDown(start: string, successors: Map<string, Set<string>>, state: Map<string, 1 | 2>, kept: Map<string, string[]>) {
+  const stack: Array<{ node: string; next: string[] }> = [{ node: start, next: [...(successors.get(start) ?? [])] }];
+  state.set(start, 1);
+  while (stack.length) {
+    const top = stack[stack.length - 1];
+    const t = top.next.shift();
+    if (t === undefined) {
+      state.set(top.node, 2);
+      stack.pop();
+      continue;
+    }
+    if (state.get(t) === 1) continue;
+    push(kept, top.node, t);
+    if (!state.has(t)) {
+      state.set(t, 1);
+      stack.push({ node: t, next: [...(successors.get(t) ?? [])] });
     }
   }
+}
+
+// Each node one below the lowest of the nodes above it, along the links kept.
+function ranksOf(nodes: string[], kept: Map<string, string[]>): Map<string, number> {
   const remaining = new Map(nodes.map((n) => [n, 0]));
-  for (const targets of kept.values()) for (const t of targets) remaining.set(t, (remaining.get(t) ?? 0) + 1);
+  for (const targets of kept.values()) {
+    for (const t of targets) remaining.set(t, (remaining.get(t) ?? 0) + 1);
+  }
   const rank = new Map(nodes.map((n) => [n, 0]));
   const queue = nodes.filter((n) => remaining.get(n) === 0);
   while (queue.length) {
@@ -591,7 +775,7 @@ function reaches(from: string, to: string, next: (n: string) => string[]): boole
 // Orders each cell's tiles by the mean x of their neighbours, sweeping down then up, a few times.
 function orderCells(
   cells: Map<string, string[]>,
-  chains: Array<[string, string]>,
+  chains: Pair[],
   find: (id: string) => string,
   centerOf: (id: string) => number,
   place: () => void,
@@ -600,34 +784,38 @@ function orderCells(
   const up = new Map<string, string[]>();
   const down = new Map<string, string[]>();
   for (const [upper, lower] of chains) {
-    down.set(upper, [...(down.get(upper) ?? []), lower]);
-    up.set(lower, [...(up.get(lower) ?? []), upper]);
+    push(down, upper, lower);
+    push(up, lower, upper);
   }
   const byRow = new Map<number, string[]>();
-  for (const key of cells.keys()) {
-    const row = Number(key.split("\u0000")[2]);
-    byRow.set(row, [...(byRow.get(row) ?? []), key]);
-  }
+  for (const key of cells.keys()) push(byRow, Number(key.split(SEP)[2]), key);
   const rows = [...byRow.keys()].sort((a, b) => a - b);
-  const mean = (ids: string[] | undefined) => (ids?.length ? ids.reduce((s, id) => s + centerOf(id), 0) / ids.length : undefined);
+  const reversed = [...rows].reverse();
   for (let sweep = 0; sweep < SWEEPS; sweep++) {
     const downward = sweep % 2 === 0;
-    for (const row of downward ? rows : [...rows].reverse()) {
-      for (const key of byRow.get(row)!) {
-        const ids = cells.get(key)!;
-        // Synchronous tiles side by side: a set of them sorts by the mean of its members.
-        const weight = new Map<string, number>();
-        for (const id of ids) weight.set(id, mean(downward ? up.get(id) : down.get(id)) ?? centerOf(id));
-        const groupWeight = new Map<string, number[]>();
-        for (const id of ids) groupWeight.set(find(id), [...(groupWeight.get(find(id)) ?? []), weight.get(id)!]);
-        const keyOf = (id: string) => {
-          const ws = groupWeight.get(find(id))!;
-          return ws.reduce((s, w) => s + w, 0) / ws.length;
-        };
-        ids.sort((a, b) => keyOf(a) - keyOf(b) || collator.compare(find(a), find(b))
-          || (sequence.get(a) ?? 0) - (sequence.get(b) ?? 0) || centerOf(a) - centerOf(b));
-      }
+    const around = downward ? up : down;
+    const weightOf = (id: string) => meanCenter(around.get(id), centerOf) ?? centerOf(id);
+    for (const row of downward ? rows : reversed) {
+      for (const key of byRow.get(row)!) sortCell(cells.get(key)!, weightOf, find, sequence, centerOf);
       place();
     }
   }
+}
+
+function meanCenter(ids: string[] | undefined, centerOf: (id: string) => number): number | undefined {
+  if (!ids?.length) return undefined;
+  return ids.reduce((s, id) => s + centerOf(id), 0) / ids.length;
+}
+
+// Synchronous tiles side by side: a set of them sorts by the mean of its members.
+function sortCell(ids: string[], weightOf: (id: string) => number, find: (id: string) => string,
+                  sequence: Map<string, number>, centerOf: (id: string) => number) {
+  const groupWeight = new Map<string, number[]>();
+  for (const id of ids) push(groupWeight, find(id), weightOf(id));
+  const keyOf = (id: string) => {
+    const ws = groupWeight.get(find(id))!;
+    return ws.reduce((s, w) => s + w, 0) / ws.length;
+  };
+  ids.sort((a, b) => keyOf(a) - keyOf(b) || collator.compare(find(a), find(b))
+    || (sequence.get(a) ?? 0) - (sequence.get(b) ?? 0) || centerOf(a) - centerOf(b));
 }

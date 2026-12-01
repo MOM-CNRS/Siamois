@@ -131,3 +131,9 @@ describe("queryKeys with optional parts", () => {
     expect(startsWith(queryKeys.bookmark("/project/1", 1), queryKeys.bookmarks())).toBe(true);
   });
 });
+
+describe("queryKeys.projectStratigraphy", () => {
+  it("keys a project's Harris matrix by the project", () => {
+    expect(queryKeys.projectStratigraphy(7)).toEqual(["project-stratigraphy", 7]);
+  });
+});

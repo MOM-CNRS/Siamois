@@ -60,6 +60,12 @@ describe("projectEntityConfig detail tabs", () => {
     expect(projectEntityConfig.list.createForm).toBeDefined();
   });
 
+  it("renders the project's Harris matrix on the stratigraphy tab", () => {
+    const tab = projectEntityConfig.detail.tabs.find((t) => t.key === "stratigraphy")!;
+    const rendered = tab.render({ id: "9" } as ProjectDetail, { refetch: () => {} }) as { props?: { projectId?: unknown } };
+    expect(rendered.props?.projectId).toBe("9");
+  });
+
   it("renders Import massif on the project's documents tab", () => {
     const tab = projectEntityConfig.detail.tabs.find((t) => t.key === "documents")!;
     const rendered = tab.render({ id: "9" } as ProjectDetail, {

@@ -17,6 +17,7 @@ import java.util.List;
 @Repository
 public class ProjectStratigraphyQueries {
 
+    private static final String WITH_RECURSIVE = "WITH RECURSIVE ";
     private static final String PROJECT = "project";
 
     private static final String STRATIGRAPHIC = "l.fk_action_unit_id = :project "
@@ -46,11 +47,11 @@ public class ProjectStratigraphyQueries {
             + "LEFT JOIN concept c ON c.concept_id = l.fk_qualifier_concept_id "
             + "WHERE " + STRATIGRAPHIC + " ORDER BY l.relation_link_id";
 
-    private static final String HIERARCHY_SQL = "WITH RECURSIVE " + LINKED_CTE + ", " + ABOVE_CTE
+    private static final String HIERARCHY_SQL = WITH_RECURSIVE + LINKED_CTE + ", " + ABOVE_CTE
             + " SELECT child_id, parent_id FROM above ORDER BY child_id, parent_id";
 
     /** The linked units and the units above them: the latter are flagged as not linked when they are only containers. */
-    private static final String UNITS_SQL = "WITH RECURSIVE " + LINKED_CTE + ", " + ABOVE_CTE + ", "
+    private static final String UNITS_SQL = WITH_RECURSIVE + LINKED_CTE + ", " + ABOVE_CTE + ", "
             + "wanted(id) AS (SELECT id FROM linked UNION SELECT parent_id FROM above) "
             + "SELECT ru.recording_unit_id, ru.full_identifier, ru.fk_type, ct.external_id, ru.fk_spatial_unit_id, "
             + "EXISTS (SELECT 1 FROM linked WHERE linked.id = ru.recording_unit_id) "
@@ -59,7 +60,7 @@ public class ProjectStratigraphyQueries {
             + "ORDER BY lower(ru.full_identifier) NULLS LAST, ru.recording_unit_id";
 
     /** The places of the linked units and every place above them, with the (child, parent) pairs between them. */
-    private static final String PLACES_CTE = "WITH RECURSIVE " + LINKED_CTE + ", "
+    private static final String PLACES_CTE = WITH_RECURSIVE + LINKED_CTE + ", "
             + "own(id) AS (SELECT DISTINCT ru.fk_spatial_unit_id FROM recording_unit ru JOIN linked ON linked.id = ru.recording_unit_id "
             + "WHERE ru.fk_spatial_unit_id IS NOT NULL), "
             + "up(child_id, parent_id) AS ("

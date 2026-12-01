@@ -4695,7 +4695,7 @@ div#search-bar .sia-topbar-search-field .sia-search {
   background: var(--surface-card, #fff);
   border: 1px solid var(--surface-border, #ced4da);
   border-radius: 6px;
-  transition: opacity 120ms;
+  transition: opacity 0.15s ease, box-shadow 0.15s ease;
 }
 
 .sia-harris-unit.is-folded {
@@ -4710,10 +4710,6 @@ div#search-bar .sia-topbar-search-field .sia-search {
 
 .sia-harris-unit.is-near {
   box-shadow: 0 0 0 2px var(--primary-200, #93c5fd);
-}
-
-.sia-harris-unit {
-  transition: opacity 0.15s ease, box-shadow 0.15s ease;
 }
 
 .sia-harris-unit.is-dim {

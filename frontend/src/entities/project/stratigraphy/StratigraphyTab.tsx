@@ -24,7 +24,17 @@ import {entityChipStyle} from "../../../fields/display";
 import {t} from "../../../i18n";
 import type {DetailTabHelpers} from "../../shared/types";
 import {getProjectStratigraphy} from "./api";
-import {bridges, type HarrisLabels, type HarrisNode, type Hop, HOP_RADIUS, layoutHarris, type Point} from "./harrisLayout";
+import {
+  bridges,
+  type HarrisEdge,
+  type HarrisLabels,
+  type HarrisLayout,
+  type HarrisNode,
+  type Hop,
+  HOP_RADIUS,
+  layoutHarris,
+  type Point,
+} from "./harrisLayout";
 
 interface Props {
   projectId: string | number;
@@ -45,12 +55,15 @@ const LABELS: HarrisLabels = {
   folded: (label, count) => t("project.stratigraphy.folded", { label, count }),
 };
 
+// The class names that apply, in order.
+const classes = (...names: Array<string | false | undefined>) => names.filter(Boolean).join(" ");
+
 // A unit, or a folded box: opens on click; a folded box unfolds from its button.
-const UnitNode = memo(function UnitNode({ data }: NodeProps<Node<HarrisData>>) {
+const UnitNode = memo(function UnitNode({ data }: Readonly<NodeProps<Node<HarrisData>>>) {
   const { node, focus, dim } = data;
   const folded = node.kind === "folded";
   return (
-    <div className={`sia-harris-unit${folded ? " is-folded" : ""}${focus ? ` is-${focus}` : ""}${dim ? " is-dim" : ""}`}>
+    <div className={classes("sia-harris-unit", folded && "is-folded", focus && `is-${focus}`, dim && "is-dim")}>
       <Handle type="target" position={Position.Top} className="sia-harris-handle" isConnectable={false} />
       <button
         type="button"
@@ -77,7 +90,7 @@ const UnitNode = memo(function UnitNode({ data }: NodeProps<Node<HarrisData>>) {
 });
 
 // A box around the units of a containing unit, its title bar opening it and folding the box.
-const BoxNode = memo(function BoxNode({ data }: NodeProps<Node<HarrisData>>) {
+const BoxNode = memo(function BoxNode({ data }: Readonly<NodeProps<Node<HarrisData>>>) {
   const { node } = data;
   return (
     <div className="sia-harris-box">
@@ -96,7 +109,7 @@ const BoxNode = memo(function BoxNode({ data }: NodeProps<Node<HarrisData>>) {
 });
 
 // A column: a place of the chosen type, its name on top.
-const ColumnNode = memo(function ColumnNode({ data }: NodeProps<Node<HarrisData>>) {
+const ColumnNode = memo(function ColumnNode({ data }: Readonly<NodeProps<Node<HarrisData>>>) {
   const { node } = data;
   return (
     <div className={`sia-harris-column${(node.index ?? 0) % 2 ? " is-odd" : ""}`}>
@@ -140,7 +153,7 @@ function routePath(points: Point[], hops: Hop[] = [], offset = 0): string {
 }
 
 // A link, drawn along the route the layout gave it.
-function RouteEdge({ id, data, label, markerEnd }: EdgeProps) {
+export function RouteEdge({ id, data, label, markerEnd }: Readonly<EdgeProps>) {
   const { points, hops, double } = data as RouteData;
   if (points.length < 2) return null;
   // The label on the longest stretch.
@@ -176,9 +189,75 @@ function RouteEdge({ id, data, label, markerEnd }: EdgeProps) {
 
 const edgeTypes = { route: RouteEdge };
 
+const NODE_TYPE: Record<HarrisNode["kind"], string> = { column: "harrisColumn", box: "harrisBox", unit: "harrisUnit", folded: "harrisUnit" };
+// The tiles above every link, lit or not: a link over a tile would take the pointer off it.
+const NODE_Z: Record<HarrisNode["kind"], number> = { column: -2, box: -1, unit: 3, folded: 3 };
+
+// A tile under the pointer, linked to the one under it, or neither (dimmed) while one is; nothing for the others.
+function focusData(n: HarrisNode, hovered: string | null, near: ReadonlySet<string>): Pick<HarrisData, "focus" | "dim"> {
+  if (!hovered || (n.kind !== "unit" && n.kind !== "folded")) return {};
+  if (n.id === hovered) return { focus: "self" };
+  if (near.has(n.id)) return { focus: "near" };
+  return { dim: true };
+}
+
+function edgeClass(e: HarrisEdge, lit: boolean, hovered: string | null): string {
+  let state: string | false = false;
+  if (lit) state = "is-lit";
+  else if (hovered) state = "is-dim";
+  return classes("sia-harris-edge", `is-${e.kind}`, e.uncertain && "is-uncertain", state);
+}
+
+// The box a box or a folded tile stands for.
+function boxIdOf(n: HarrisNode): string[] {
+  if (n.kind === "box") return [n.id];
+  if (n.kind === "folded") return [n.id.slice("folded:".length)];
+  return [];
+}
+
+// The nodes and links React Flow draws for a layout, the hovered tile's links lit.
+export function toHarrisFlow(
+  layout: HarrisLayout,
+  hovered: string | null,
+  open: (unitId: string, label: string) => void,
+  toggle: (boxId: string) => void,
+): { nodes: Node<HarrisData>[]; edges: Edge[] } {
+  const touches = (e: HarrisEdge) => e.source === hovered || e.target === hovered;
+  const near = new Set<string>();
+  for (const e of layout.edges) {
+    if (e.source === hovered) near.add(e.target);
+    if (e.target === hovered) near.add(e.source);
+  }
+  const nodes: Node<HarrisData>[] = layout.nodes.map((n) => ({
+    id: n.id,
+    type: NODE_TYPE[n.kind],
+    position: { x: n.x, y: n.y },
+    style: { width: n.width, height: n.height },
+    zIndex: NODE_Z[n.kind],
+    selectable: false,
+    draggable: false,
+    data: { node: n, open, toggle, ...focusData(n, hovered, near) },
+  }));
+  // Each link along its route; the layout drew it, the handles only anchor it.
+  // The links another path already says only with the hovered tile's own; the bridges over the links shown.
+  const shown = layout.edges.filter((e) => !e.redundant || touches(e));
+  const hopsOf = bridges(shown);
+  const edges: Edge[] = shown.map((e) => {
+    const lit = hovered != null && touches(e);
+    return {
+      id: e.id, source: e.source, target: e.target, type: "route", className: edgeClass(e, lit, hovered), zIndex: lit ? 2 : 0,
+      interactionWidth: 0, focusable: false,
+      data: { points: e.points, hops: hopsOf.get(e.id), double: e.kind === "synchronous" } satisfies RouteData,
+      label: lit ? e.label : undefined,
+      ...(e.kind === "stratigraphy" ? { markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 } } : {}),
+    };
+  });
+  return { nodes, edges };
+}
+
 // The project's Harris matrix: every unit joined by a stratigraphic relation, the more recent above, the synchronous
 // side by side, in foldable boxes by a type of containing unit (the gear's settings).
-export function StratigraphyTab({ projectId, helpers }: Props) {
+export function StratigraphyTab({ projectId, helpers }: Readonly<Props>) {
   const query = useQuery({
     queryKey: queryKeys.projectStratigraphy(projectId),
     queryFn: () => getProjectStratigraphy(projectId),
@@ -217,52 +296,9 @@ export function StratigraphyTab({ projectId, helpers }: Props) {
   // A type no longer offered (another project, removed units) counts as none.
   const shownGroups = groupTypes.filter((id) => layout?.groupTypes.some((g) => g.id === id));
 
-  const flow = useMemo(() => {
-    if (!layout) return null;
-    const near = new Set<string>();
-    if (hovered) {
-      for (const e of layout.edges) {
-        if (e.source === hovered) near.add(e.target);
-        if (e.target === hovered) near.add(e.source);
-      }
-    }
-    const nodes: Node<HarrisData>[] = layout.nodes.map((n) => ({
-      id: n.id,
-      type: n.kind === "column" ? "harrisColumn" : n.kind === "box" ? "harrisBox" : "harrisUnit",
-      position: { x: n.x, y: n.y },
-      style: { width: n.width, height: n.height },
-      // The tiles above every link, lit or not: a link over a tile would take the pointer off it.
-      zIndex: n.kind === "column" ? -2 : n.kind === "box" ? -1 : 3,
-      selectable: false,
-      draggable: false,
-      data: {
-        node: n, open, toggle,
-        ...(hovered && (n.kind === "unit" || n.kind === "folded")
-          ? n.id === hovered ? { focus: "self" as const } : near.has(n.id) ? { focus: "near" as const } : { dim: true }
-          : {}),
-      },
-    }));
-    // Each link along its route; the layout drew it, the handles only anchor it.
-    // The links another path already says only with the hovered tile's own; the bridges over the links shown.
-    const shown = layout.edges.filter((e) => !e.redundant || e.source === hovered || e.target === hovered);
-    const hopsOf = bridges(shown);
-    const edges: Edge[] = shown.map((e) => {
-      const lit = hovered != null && (e.source === hovered || e.target === hovered);
-      const className = `sia-harris-edge is-${e.kind}${e.uncertain ? " is-uncertain" : ""}${lit ? " is-lit" : hovered ? " is-dim" : ""}`;
-      return {
-        id: e.id, source: e.source, target: e.target, type: "route", className, zIndex: lit ? 2 : 0, interactionWidth: 0, focusable: false,
-        data: { points: e.points, hops: hopsOf.get(e.id), double: e.kind === "synchronous" } satisfies RouteData,
-        label: lit ? e.label : undefined,
-        ...(e.kind === "stratigraphy" ? { markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 } } : {}),
-      };
-    });
-    return { nodes, edges };
-  }, [layout, hovered, open, toggle]);
+  const flow = useMemo(() => layout && toHarrisFlow(layout, hovered, open, toggle), [layout, hovered, open, toggle]);
 
-  const boxIds = useMemo(() => {
-    if (!layout) return [];
-    return layout.nodes.flatMap((n) => (n.kind === "box" ? [n.id] : n.kind === "folded" ? [n.id.slice("folded:".length)] : []));
-  }, [layout]);
+  const boxIds = useMemo(() => layout?.nodes.flatMap(boxIdOf) ?? [], [layout]);
   const linkedCount = query.data?.units.filter((u) => u.linked).length ?? 0;
 
   const toolbar = (

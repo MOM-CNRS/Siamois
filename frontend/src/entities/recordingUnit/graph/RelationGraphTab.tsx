@@ -462,6 +462,23 @@ function viewKey(mode: RelationsMode, detailed: boolean): string {
 }
 
 // Whether the unit under the pointer has relations the graph doesn't show, to list beside it.
+// The parent whose box the boxes view draws: the one picked, else the first.
+function shownParentOf(data: RelationGraph | undefined, picked: string | undefined): GraphUnitRef | undefined {
+  const parents = data?.parents.values ?? [];
+  return parents.find((p) => p.resourceId === picked) ?? parents[0];
+}
+
+// The unit under the pointer, in the boxes view only (the one whose relations are read whole).
+function hoveredUnitOf(flow: { nodes: Array<Node<GraphNodeData>> } | null, hovered: string | null, boxes: boolean): string | undefined {
+  if (!boxes || !hovered) return undefined;
+  return flow?.nodes.find((n) => n.id === hovered)?.data.unitId;
+}
+
+// Opens a unit, when there is one.
+function opener(unit: GraphUnitRef | undefined, open: (unitId: string, label: string) => void): (() => void) | undefined {
+  return unit && (() => open(unit.resourceId, unit.label ?? unit.resourceId));
+}
+
 function showsOffGraph(offGraph: HoverRelations | null | undefined): offGraph is HoverRelations {
   return !!offGraph && (offGraph.absent.length > 0 || offGraph.unread > 0);
 }
@@ -503,7 +520,7 @@ export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOve
   const hover = useCallback((nodeId: string, on: boolean) => setHovered((current) => nextHovered(current, nodeId, on)), []);
   // The parent whose box the boxes view draws: the first until another tab is picked.
   const [parent, setParent] = useState<string | undefined>(undefined);
-  const shownParent = data?.parents.values.find((p) => p.resourceId === parent) ?? data?.parents.values[0];
+  const shownParent = shownParentOf(data, parent);
   // The shown parent's units, so those with no relation to this one show in its box too.
   const parentUnits = useQuery({
     queryKey: queryKeys.parentUnits(shownParent?.resourceId ?? ""),
@@ -524,20 +541,24 @@ export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOve
 
   // The relations of the unit under the pointer, and the tiles they join, colored by kind.
   // The stratigraphy view reads the hovered unit's relations whole: those with units off the graph are listed beside it.
-  const hoveredUnit = mode === "boxes" && hovered ? flow?.nodes.find((n) => n.id === hovered)?.data.unitId : undefined;
+  const hoveredUnit = hoveredUnitOf(flow, hovered, mode === "boxes");
   const hoverRelations = useHoverRelations(hoveredUnit, mode === "boxes");
   // Only the hovered unit's own relations count: a unit left keeps its read list in the cache.
   const hoverList = hoveredUnit ? hoverRelations.data : undefined;
   const focus = useMemo(() => flow && focusOf(flow, hovered, mode === "boxes", hoverList), [flow, hovered, mode, hoverList]);
 
+  // The list's own controls, in the list mode; its "+" for a writer.
+  const writer = canEdit ? editor : undefined;
+  const listSlots = mode === "list"
+    ? { start: <RelationsListControls list={list} />, end: <RelationsListEnd list={list} editor={data && writer} /> }
+    : {};
   const toolbar = (
     <RelationsToolbar
       mode={mode}
       onModeChange={setMode}
       detailed={detailed}
       onDetailedChange={setDetailed}
-      start={mode === "list" ? <RelationsListControls list={list} /> : undefined}
-      end={mode === "list" ? <RelationsListEnd list={list} editor={canEdit && data ? editor : undefined} /> : undefined}
+      {...listSlots}
     />
   );
 
@@ -546,7 +567,7 @@ export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOve
       <div className="sia-relation-graph" style={entityChipStyle("recordingUnit")}>
         {toolbar}
         <div className="entity-list-panel embedded">
-          <RelationsList list={list} onOpen={open} editor={canEdit ? editor : undefined} />
+          <RelationsList list={list} onOpen={open} editor={writer} />
         </div>
         {editor.overlays}
       </div>
@@ -588,7 +609,7 @@ export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOve
               hidden={data.parents.total - data.parents.values.length}
               active={parent}
               onPick={setParent}
-              onOpen={shownParent ? () => actions.open(shownParent.resourceId, shownParent.label ?? shownParent.resourceId) : undefined}
+              onOpen={opener(shownParent, actions.open)}
               onAdd={canEdit ? (anchor) => add("parents", anchor) : undefined}
             />
           </Panel>
