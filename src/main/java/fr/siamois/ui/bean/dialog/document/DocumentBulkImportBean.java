@@ -5,6 +5,7 @@ import fr.siamois.domain.models.ark.Ark;
 import fr.siamois.domain.models.document.Document;
 import fr.siamois.domain.models.document.DocumentImportDraft;
 import fr.siamois.domain.models.document.DocumentImportItem;
+import fr.siamois.domain.models.document.form.DocumentForm;
 import fr.siamois.domain.models.exceptions.InvalidFileSizeException;
 import fr.siamois.domain.models.exceptions.InvalidFileTypeException;
 import fr.siamois.domain.models.settings.tableconfig.ConfigurableTable;
@@ -952,13 +953,57 @@ public class DocumentBulkImportBean implements Serializable {
         return dto.getOriginalPrefLabel() == null ? "" : dto.getOriginalPrefLabel();
     }
 
+    /**
+     * Natures offered for the focused row, resolved as the document fiche resolves its "Nature du support" field
+     * (rule RELATED_TO_TYPE of the socle commun): the natures the thesaurus relates to the row's type, within
+     * the configuration of the row's project; the field's whole list when there is no type yet or when the type
+     * is related to none of them.
+     */
     public List<ConceptAutocompleteDTO> autocompleteNature(String input) throws NoConfigForFieldException {
+        Long projectId = resolveTypeCatalogProjectId();
+        Concept type = selectedRow == null ? null : resolveConcept(selectedRow.getType());
+        if (type != null) {
+            List<ConceptAutocompleteDTO> related = fieldConfigurationService.fetchAutocompleteRelated(
+                    sessionSettingsBean.getUserInfo(), Document.NATURE_FIELD_CODE, type, null, projectId);
+            if (!related.isEmpty()) {
+                return StringUtils.hasText(input)
+                        ? fieldConfigurationService.fetchAutocompleteRelated(
+                                sessionSettingsBean.getUserInfo(), Document.NATURE_FIELD_CODE, type, input.trim(), projectId)
+                        : related;
+            }
+        }
         return fieldConfigurationService.fetchAutocomplete(
-                sessionSettingsBean.getUserInfo(), Document.NATURE_FIELD_CODE, input);
+                DocumentForm.supportNaturesField(), input, projectId, type == null ? null : type.getId());
     }
 
     public void onTypeChange() {
+        clearNatureOutsideList();
         refreshIdentifierAndPersistSelectedRow();
+    }
+
+    /**
+     * Type or project changed: drops the focused row's nature when it is no longer among those offered.
+     * Kept when the list cannot be read whole (no configuration, or truncated at the result limit).
+     */
+    private void clearNatureOutsideList() {
+        if (selectedRow == null || selectedRow.getNature() == null) {
+            return;
+        }
+        Long natureId = conceptId(selectedRow.getNature());
+        List<ConceptAutocompleteDTO> offered;
+        try {
+            offered = autocompleteNature(null);
+        } catch (NoConfigForFieldException e) {
+            return;
+        }
+        if (offered.size() >= fieldConfigurationService.resultLimit()) {
+            return;
+        }
+        boolean stillOffered = offered.stream()
+                .anyMatch(dto -> dto.concept() != null && Objects.equals(dto.concept().getId(), natureId));
+        if (!stillOffered) {
+            selectedRow.setNature(null);
+        }
     }
 
     public void onIdentifierInput() {
@@ -970,6 +1015,7 @@ public class DocumentBulkImportBean implements Serializable {
     }
 
     public void onProjectsChange() {
+        clearNatureOutsideList();
         refreshIdentifierAndPersistSelectedRow();
     }
 

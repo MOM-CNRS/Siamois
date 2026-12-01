@@ -318,6 +318,11 @@ public abstract class DocumentForm {
             .concept(concept(B_CONTAINERS))
             .build();
 
+    /** The "Nature du support" field ({@link Document#NATURE_FIELD_CODE}), for screens that fill it outside the form. */
+    public static CustomFieldSelectMultipleFromFieldCode supportNaturesField() {
+        return supportNaturesField;
+    }
+
     /**
      * The table's system fields, in their default order, with the properties intrinsic to each.
      * This is the field set everything reads; layouts (groups, order, widths) live in configuration.

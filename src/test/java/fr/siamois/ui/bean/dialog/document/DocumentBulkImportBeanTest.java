@@ -5,6 +5,7 @@ import fr.siamois.domain.models.actionunit.ActionUnit;
 import fr.siamois.domain.models.document.Document;
 import fr.siamois.domain.models.document.DocumentImportDraft;
 import fr.siamois.domain.models.document.DocumentImportItem;
+import fr.siamois.domain.models.document.form.DocumentForm;
 import fr.siamois.domain.models.recordingunit.RecordingUnit;
 import fr.siamois.domain.models.settings.InstitutionSettings;
 import fr.siamois.domain.models.spatialunit.SpatialUnit;
@@ -646,12 +647,94 @@ class DocumentBulkImportBeanTest {
     }
 
     @Test
-    void autocompleteNature_delegatesToFieldConfiguration() throws Exception {
+    void autocompleteNature_withoutType_readsTheFieldListOfTheProject() throws Exception {
         ConceptAutocompleteDTO nature = new ConceptAutocompleteDTO(conceptDto(1L), "Nature", "fr");
-        when(fieldConfigurationService.fetchAutocomplete(any(), eq(Document.NATURE_FIELD_CODE), eq("n")))
+        bean.setSelectedRow(rowWithProject(null));
+        when(fieldConfigurationService.fetchAutocomplete(eq(DocumentForm.supportNaturesField()), eq("n"), eq(5L), isNull()))
                 .thenReturn(List.of(nature));
 
         assertThat(bean.autocompleteNature("n")).containsExactly(nature);
+        verify(fieldConfigurationService, never()).fetchAutocompleteRelated(any(), anyString(), any(), any(), any());
+    }
+
+    @Test
+    void autocompleteNature_withType_offersTheNaturesRelatedToIt() throws Exception {
+        Concept typeConcept = stubTypeConcept();
+        ConceptAutocompleteDTO paper = new ConceptAutocompleteDTO(conceptDto(1L), "Papier", "fr");
+        ConceptAutocompleteDTO tracing = new ConceptAutocompleteDTO(conceptDto(2L), "Calque", "fr");
+        bean.setSelectedRow(rowWithProject(typeConcept));
+        when(fieldConfigurationService.fetchAutocompleteRelated(any(), eq(Document.NATURE_FIELD_CODE), eq(typeConcept), isNull(), eq(5L)))
+                .thenReturn(List.of(paper, tracing));
+        when(fieldConfigurationService.fetchAutocompleteRelated(any(), eq(Document.NATURE_FIELD_CODE), eq(typeConcept), eq("cal"), eq(5L)))
+                .thenReturn(List.of(tracing));
+
+        assertThat(bean.autocompleteNature(null)).containsExactly(paper, tracing);
+        assertThat(bean.autocompleteNature(" cal ")).containsExactly(tracing);
+    }
+
+    @Test
+    void autocompleteNature_typeRelatedToNoNature_fallsBackOnTheFieldListForThatType() throws Exception {
+        Concept typeConcept = stubTypeConcept();
+        ConceptAutocompleteDTO nature = new ConceptAutocompleteDTO(conceptDto(1L), "Nature", "fr");
+        bean.setSelectedRow(rowWithProject(typeConcept));
+        when(fieldConfigurationService.fetchAutocompleteRelated(any(), eq(Document.NATURE_FIELD_CODE), eq(typeConcept), isNull(), eq(5L)))
+                .thenReturn(List.of());
+        when(fieldConfigurationService.fetchAutocomplete(eq(DocumentForm.supportNaturesField()), eq("n"), eq(5L), eq(147L)))
+                .thenReturn(List.of(nature));
+
+        assertThat(bean.autocompleteNature("n")).containsExactly(nature);
+    }
+
+    @Test
+    void onTypeChange_dropsANatureTheNewTypeDoesNotOffer() throws Exception {
+        Concept typeConcept = stubTypeConcept();
+        DocumentBulkImportBean.BulkDocumentRow row = rowWithProject(typeConcept);
+        row.setIdentifierEdited(true);
+        row.setNature(new ConceptAutocompleteDTO(conceptDto(9L), "Ancienne", "fr"));
+        bean.setSelectedRow(row);
+        when(fieldConfigurationService.resultLimit()).thenReturn(200);
+        when(fieldConfigurationService.fetchAutocompleteRelated(any(), eq(Document.NATURE_FIELD_CODE), eq(typeConcept), isNull(), eq(5L)))
+                .thenReturn(List.of(new ConceptAutocompleteDTO(conceptDto(1L), "Papier", "fr")));
+
+        bean.onTypeChange();
+
+        assertThat(row.getNature()).isNull();
+    }
+
+    @Test
+    void onTypeChange_keepsANatureTheNewTypeStillOffers() throws Exception {
+        Concept typeConcept = stubTypeConcept();
+        DocumentBulkImportBean.BulkDocumentRow row = rowWithProject(typeConcept);
+        row.setIdentifierEdited(true);
+        ConceptAutocompleteDTO paper = new ConceptAutocompleteDTO(conceptDto(1L), "Papier", "fr");
+        row.setNature(paper);
+        bean.setSelectedRow(row);
+        when(fieldConfigurationService.resultLimit()).thenReturn(200);
+        when(fieldConfigurationService.fetchAutocompleteRelated(any(), eq(Document.NATURE_FIELD_CODE), eq(typeConcept), isNull(), eq(5L)))
+                .thenReturn(List.of(paper));
+
+        bean.onTypeChange();
+
+        assertThat(row.getNature()).isSameAs(paper);
+    }
+
+    private Concept stubTypeConcept() {
+        Concept typeConcept = new Concept();
+        typeConcept.setId(147L);
+        when(conceptService.findById(147L)).thenReturn(Optional.of(typeConcept));
+        return typeConcept;
+    }
+
+    private static DocumentBulkImportBean.BulkDocumentRow rowWithProject(Concept type) {
+        ActionUnitDTO project = new ActionUnitDTO();
+        project.setId(5L);
+        DocumentBulkImportBean.BulkDocumentRow row = new DocumentBulkImportBean.BulkDocumentRow();
+        row.setItemId(1L);
+        row.getProjects().add(project);
+        if (type != null) {
+            row.setType(new ConceptAutocompleteDTO(conceptDto(type.getId()), "Plan", "fr"));
+        }
+        return row;
     }
 
     @Test
