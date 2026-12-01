@@ -97,10 +97,7 @@ export function layoutBoxes(graph: RelationGraph, labels: LayoutLabels, options:
   const children = zoneItems(graph.children);
   const holdsChildren = children.length > 0 || editable;
   const childGrid = gridOf(children.length, MAX_COLUMNS);
-  const centerWidth = holdsChildren ? Math.max(CENTER_MIN_WIDTH, childGrid.w + 2 * CONTAINER_PADDING) : CENTER_MIN_WIDTH;
-  const centerHeight = holdsChildren
-    ? CENTER_HEADER + TITLE_HEIGHT + (children.length ? TITLE_GAP + childGrid.h : 0) + CONTAINER_PADDING
-    : BOX_TILE_HEIGHT;
+  const { width: centerWidth, height: centerHeight } = centerSize(holdsChildren, childGrid);
   const centerTop = -centerHeight / 2;
   nodes.push({
     id: centerId, kind: "center", unitId: graph.center.resourceId, container: holdsChildren,
@@ -121,7 +118,7 @@ export function layoutBoxes(graph: RelationGraph, labels: LayoutLabels, options:
   const band = (zone: ZoneKey, items: Item[], below: boolean, withTitle: boolean): Block | null => {
     if (items.length === 0 && !withTitle) return null;
     const grid = gridOf(items.length, MAX_COLUMNS);
-    const head = withTitle ? TITLE_HEIGHT + (items.length ? TITLE_GAP : 0) : 0;
+    const head = withTitle ? titleHead(items.length) : 0;
     const w = Math.max(grid.w, withTitle ? titleWidth(zone) : BOX_TILE_WIDTH);
     const h = head + (items.length ? grid.h : 0);
     return {
@@ -271,24 +268,45 @@ export function layoutBoxes(graph: RelationGraph, labels: LayoutLabels, options:
   nodes.push(...parentBox(graph, nodes, shownParent, insideRects));
 
   // The frames behind the zones.
-  const backgrounds: LayoutNode[] = [...frames.entries()].map(([zone, rects]) => {
+  nodes.unshift(...frameNodes(frames));
+
+  const links = relationLinks(graph, nodes, labels);
+  return { nodes, links };
+}
+
+// The center's size: a box around its children (its label, "Contient", then their grid) when it holds them, else a tile.
+function centerSize(holdsChildren: boolean, childGrid: { rows: number; w: number; h: number }): { width: number; height: number } {
+  if (!holdsChildren) return { width: CENTER_MIN_WIDTH, height: BOX_TILE_HEIGHT };
+  return {
+    width: Math.max(CENTER_MIN_WIDTH, childGrid.w + 2 * CONTAINER_PADDING),
+    height: CENTER_HEADER + titleHead(childGrid.rows) + childGrid.h + CONTAINER_PADDING,
+  };
+}
+
+// The height of a zone's title, and the gap under it when units follow.
+function titleHead(count: number): number {
+  return count > 0 ? TITLE_HEIGHT + TITLE_GAP : TITLE_HEIGHT;
+}
+
+// One tinted frame per zone, around all its blocks.
+function frameNodes(frames: Map<string, Rect[]>): LayoutNode[] {
+  return [...frames.entries()].map(([zone, rects]) => {
     const x = Math.min(...rects.map((r) => r.x)) - FRAME_PADDING;
     const y = Math.min(...rects.map((r) => r.y)) - FRAME_PADDING;
     const right = Math.max(...rects.map((r) => r.x + r.width)) + FRAME_PADDING;
     const bottom = Math.max(...rects.map((r) => r.y + r.height)) + FRAME_PADDING;
     return { id: `frame:strati:${zone}`, kind: "frame", tinted: true, label: "", x, y, width: right - x, height: bottom - y };
   });
-  nodes.unshift(...backgrounds);
-
-  const links = relationLinks(graph, nodes, labels);
-  return { nodes, links };
 }
 
 // The units of a zone reordered so those in the parent shown sit together and first (nearest the center, which is in it);
 // the "+N" tile stays last.
 function groupByParent(graph: RelationGraph, parentId: string | undefined): (items: Item[]) => Item[] {
   const inParent = new Set((graph.links ?? []).filter((l) => l.kind === "hierarchy" && l.from === parentId).map((l) => l.to));
-  const rank = (item: Item) => (isMore(item) ? 2 : inParent.has(item.resourceId) ? 0 : 1);
+  const rank = (item: Item) => {
+    if (isMore(item)) return 2;
+    return inParent.has(item.resourceId) ? 0 : 1;
+  };
   return (items) => items
     .map((item, index) => ({ item, index }))
     .sort((a, b) => rank(a.item) - rank(b.item) || a.index - b.index)
@@ -341,6 +359,28 @@ function parentBox(graph: RelationGraph, nodes: LayoutNode[], parent: GraphUnitR
   return out;
 }
 
+interface Sides {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+// The box once tile `r`, which it cuts through, is kept out: the side facing it pulls back in front of it, if that leaves
+// the box at least BOX_MIN_PADDING around what it holds (`extent`); otherwise the tile is taken in, and `extent` grows.
+function keepOut(box: Sides, extent: Sides, r: Sides): Sides {
+  if (r.bottom + BOX_CLEARANCE <= extent.top - BOX_MIN_PADDING) return { ...box, top: r.bottom + BOX_CLEARANCE };
+  if (r.top - BOX_CLEARANCE >= extent.bottom + BOX_MIN_PADDING) return { ...box, bottom: r.top - BOX_CLEARANCE };
+  if (r.right + BOX_CLEARANCE <= extent.left - BOX_MIN_PADDING) return { ...box, left: r.right + BOX_CLEARANCE };
+  if (r.left - BOX_CLEARANCE >= extent.right + BOX_MIN_PADDING) return { ...box, right: r.left - BOX_CLEARANCE };
+  extent.left = Math.min(extent.left, r.left); extent.top = Math.min(extent.top, r.top);
+  extent.right = Math.max(extent.right, r.right); extent.bottom = Math.max(extent.bottom, r.bottom);
+  return {
+    left: Math.min(box.left, r.left - BOX_PADDING), top: Math.min(box.top, r.top - BOX_PADDING),
+    right: Math.max(box.right, r.right + BOX_PADDING), bottom: Math.max(box.bottom, r.bottom + BOX_PADDING),
+  };
+}
+
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 
 // The box around `inside` that cuts through no other tile: a tile past the members' extent on one side pulls that side
@@ -350,7 +390,7 @@ function fitBox(inside: Rect[], others: Rect[]): Rect {
     left: Math.min(...inside.map((n) => n.x)), top: Math.min(...inside.map((n) => n.y)),
     right: Math.max(...inside.map((n) => n.x + n.width)), bottom: Math.max(...inside.map((n) => n.y + n.height)),
   };
-  let box = { left: extent.left - BOX_PADDING, top: extent.top - BOX_PADDING, right: extent.right + BOX_PADDING, bottom: extent.bottom + BOX_PADDING };
+  let box: Sides = { left: extent.left - BOX_PADDING, top: extent.top - BOX_PADDING, right: extent.right + BOX_PADDING, bottom: extent.bottom + BOX_PADDING };
   for (let pass = 0; pass < 6; pass++) {
     let changed = false;
     for (const t of others) {
@@ -359,19 +399,7 @@ function fitBox(inside: Rect[], others: Rect[]): Rect {
       const whole = r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom;
       if (!touches || whole) continue;
       changed = true;
-      // Pulling back must leave the box at least BOX_MIN_PADDING around what it holds; otherwise the tile is taken in.
-      if (r.bottom + BOX_CLEARANCE <= extent.top - BOX_MIN_PADDING) box.top = r.bottom + BOX_CLEARANCE;
-      else if (r.top - BOX_CLEARANCE >= extent.bottom + BOX_MIN_PADDING) box.bottom = r.top - BOX_CLEARANCE;
-      else if (r.right + BOX_CLEARANCE <= extent.left - BOX_MIN_PADDING) box.left = r.right + BOX_CLEARANCE;
-      else if (r.left - BOX_CLEARANCE >= extent.right + BOX_MIN_PADDING) box.right = r.left - BOX_CLEARANCE;
-      else {
-        extent.left = Math.min(extent.left, r.left); extent.top = Math.min(extent.top, r.top);
-        extent.right = Math.max(extent.right, r.right); extent.bottom = Math.max(extent.bottom, r.bottom);
-        box = {
-          left: Math.min(box.left, r.left - BOX_PADDING), top: Math.min(box.top, r.top - BOX_PADDING),
-          right: Math.max(box.right, r.right + BOX_PADDING), bottom: Math.max(box.bottom, r.bottom + BOX_PADDING),
-        };
-      }
+      box = keepOut(box, extent, r);
     }
     if (!changed) break;
   }

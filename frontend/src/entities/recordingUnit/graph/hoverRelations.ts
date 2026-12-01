@@ -40,7 +40,7 @@ export function typeLabel(row: RelationRow, kind: string): string | undefined {
 
 // The key of a drawn relation: a synchronous one has no direction, so its two readings are one.
 export function linkKey(link: { source: string; target: string; kind: string }): string {
-  const ends = link.kind === "synchronous" ? [link.source, link.target].sort() : [link.source, link.target];
+  const ends = link.kind === "synchronous" ? [link.source, link.target].sort((a, b) => a.localeCompare(b)) : [link.source, link.target];
   return `${ends[0]}>${ends[1]}:${link.kind}`;
 }
 

@@ -27,7 +27,8 @@ import {layoutGraph, type LayoutLabels, type LayoutLink, type LayoutNode, type L
 import {layoutBoxes} from "./boxLayout";
 import {getParentUnits} from "./api";
 import {kindLabel, zoneTitle} from "./labels";
-import {type HoverRelations, linkKey, splitHoverRelations, typeLabel, useHoverRelations} from "./hoverRelations";
+import {type HoverRelations, typeLabel, useHoverRelations} from "./hoverRelations";
+import {focusOf, nextHovered} from "./graphFocus";
 import {RelationsList, RelationsListControls, RelationsListEnd} from "./RelationsList";
 import {type RelationsMode, RelationsToolbar} from "./RelationsToolbar";
 import {isHierarchy, isStratigraphy, useRelationLinkEditor} from "./useRelationLinkEditor";
@@ -88,7 +89,21 @@ function handlesOf(zone: ZoneKey): { source: string; target: string; type: strin
   return { source: "src-right", target: "tgt-left", type: "default" };
 }
 
-function IconButton({ icon, title, onClick }: { icon: string; title: string; onClick: (anchor: HTMLElement) => void }) {
+// A node's classes: its kind, and where it stands.
+function nodeClass(data: GraphNodeData): string {
+  return [
+    "sia-graph-node",
+    `sia-graph-node-${data.kind}`,
+    data.container && "sia-graph-node-container",
+    data.inParent && "sia-graph-node-in-parent",
+    data.alignStart && "sia-graph-node-start",
+    data.sameParent && "sia-graph-node-same-parent",
+    data.outsideParent && "sia-graph-node-outside-parent",
+    data.focus && `sia-graph-node-focus-${data.focus}`,
+  ].filter(Boolean).join(" ");
+}
+
+function IconButton({ icon, title, onClick }: Readonly<{ icon: string; title: string; onClick: (anchor: HTMLElement) => void }>) {
   return (
     <button
       type="button"
@@ -102,7 +117,7 @@ function IconButton({ icon, title, onClick }: { icon: string; title: string; onC
   );
 }
 
-function GraphNode({ id, data }: NodeProps<Node<GraphNodeData>>) {
+function GraphNode({ id, data }: Readonly<NodeProps<Node<GraphNodeData>>>) {
   const [hovered, setHovered] = useState(false);
   const leaveTimer = useRef<ReturnType<typeof setTimeout>>();
   const { actions } = data;
@@ -119,7 +134,7 @@ function GraphNode({ id, data }: NodeProps<Node<GraphNodeData>>) {
   return (
     <div className="sia-graph-node-wrap" onMouseEnter={enter} onMouseLeave={leave} onFocus={enter} onBlur={leave}>
       <div
-        className={`sia-graph-node sia-graph-node-${data.kind}${data.container ? " sia-graph-node-container" : ""}${data.inParent ? " sia-graph-node-in-parent" : ""}${data.alignStart ? " sia-graph-node-start" : ""}${data.sameParent ? " sia-graph-node-same-parent" : ""}${data.outsideParent ? " sia-graph-node-outside-parent" : ""}${data.focus ? ` sia-graph-node-focus-${data.focus}` : ""}`}
+        className={nodeClass(data)}
         title={data.label}
         // A unit opens on click or Enter.
         role={open ? "link" : undefined}
@@ -163,7 +178,7 @@ function GraphNode({ id, data }: NodeProps<Node<GraphNodeData>>) {
 
 // The frame around a zone: pure background, nothing in it reacts. In the stratigraphy view, also the parent's box (its
 // name, on its bottom border, opens it).
-function FrameNode({ data }: NodeProps<Node<GraphNodeData>>) {
+function FrameNode({ data }: Readonly<NodeProps<Node<GraphNodeData>>>) {
   if (data.kind === "box") {
     const open = data.unitId ? () => data.actions.open(data.unitId!, data.label) : undefined;
     return (
@@ -188,11 +203,11 @@ function FrameNode({ data }: NodeProps<Node<GraphNodeData>>) {
   return <div className={`sia-graph-frame sia-graph-frame-${data.zone ?? "none"}${data.tinted ? " sia-graph-frame-tinted" : ""}${data.muted ? " sia-graph-frame-muted" : ""}`} />;
 }
 
-const nodeTypes = { graph: GraphNode, frame: FrameNode };
+export const nodeTypes = { graph: GraphNode, frame: FrameNode };
 
 
 // Stratigraphy view: the relations of the unit under the pointer with units the graph doesn't show.
-function OffGraphRelations({ label, relations }: { label: string; relations: HoverRelations }) {
+export function OffGraphRelations({ label, relations }: Readonly<{ label: string; relations: HoverRelations }>) {
   const shown = relations.absent.slice(0, OFF_GRAPH_MAX);
   const more = relations.absent.length - shown.length + relations.unread;
   return (
@@ -229,7 +244,7 @@ interface ParentPickerProps {
 }
 
 // Stratigraphy view: the parent whose box shows, one tab per parent of the center (the first by default), and "+" to add one.
-function ParentPicker({ border, onOpen, parents, hidden, active, onPick, onAdd }: ParentPickerProps) {
+export function ParentPicker({ border, onOpen, parents, hidden, active, onPick, onAdd }: Readonly<ParentPickerProps>) {
   const current = parents.some((p) => p.resourceId === active) ? active : parents[0]?.resourceId;
   return (
     <div className={`sia-graph-parent-picker${border ? " is-border" : ""}`} role="tablist" aria-label={t("recordingUnit.graph.parents")}>
@@ -271,7 +286,13 @@ function ParentPicker({ border, onOpen, parents, hidden, active, onPick, onAdd }
   );
 }
 
-const FRAME_KINDS: Array<LayoutNode["kind"]> = ["frame", "section", "box"];
+const FRAME_KINDS = new Set<LayoutNode["kind"]>(["frame", "section", "box"]);
+
+// Behind the tiles and the arrows: a section behind everything, a frame or a box behind the tiles.
+function zIndexOf(kind: LayoutNode["kind"]): number | undefined {
+  if (kind === "section") return -2;
+  return kind === "frame" || kind === "box" ? -1 : undefined;
+}
 
 // The hierarchy keeps the hierarchy section's color, the stratigraphy (synchronous included) its own.
 const KIND_COLORS: Record<LinkKind, string> = {
@@ -321,7 +342,7 @@ const ARC_MIN_BULGE = 45;
 // The relations of the unit under the pointer, drawn over the graph: an arc in the color of its kind, from the
 // parent to the child or the more recent unit to the older one, saying what the relation is — its type, or its
 // kind when it has none. Above the tiles and the other lines, so it reads whatever is behind it.
-function FocusLines({ links, nodes }: { links: LayoutLink[]; nodes: Node<GraphNodeData>[] }) {
+function FocusLines({ links, nodes }: Readonly<{ links: LayoutLink[]; nodes: Node<GraphNodeData>[] }>) {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const lines = links.flatMap((link) => {
     const from = byId.get(link.source);
@@ -375,7 +396,7 @@ function labelsFor(): LayoutLabels {
 function flowNodes(layoutNodes: LayoutNode[], actions: NodeActions): Node<GraphNodeData>[] {
   return layoutNodes.map<Node<GraphNodeData>>((n) => ({
     id: n.id,
-    type: FRAME_KINDS.includes(n.kind) ? "frame" : "graph",
+    type: FRAME_KINDS.has(n.kind) ? "frame" : "graph",
     position: { x: n.x, y: n.y },
     width: n.width,
     height: n.height,
@@ -387,10 +408,9 @@ function flowNodes(layoutNodes: LayoutNode[], actions: NodeActions): Node<GraphN
     },
     draggable: false,
     // React Flow switches pointer events off on a node that can't be dragged or selected, and ours hold buttons (a box, its title).
-    selectable: !FRAME_KINDS.includes(n.kind) || n.kind === "box",
+    selectable: !FRAME_KINDS.has(n.kind) || n.kind === "box",
     connectable: false,
-    // Behind the tiles and the arrows.
-    zIndex: n.kind === "section" ? -2 : n.kind === "frame" || n.kind === "box" ? -1 : undefined,
+    zIndex: zIndexOf(n.kind),
   }));
 }
 
@@ -450,7 +470,13 @@ interface Props {
 // on the left once it has any; the list has them all in one table, each saying what kind of relation it is. Both
 // read zone-grouped resources, so they don't know how a relation is stored; every unit can be
 // opened, edited or unlinked, and added to, from either.
-export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOverview, onChanged }: Props) {
+// The key the canvas is remounted with when the display changes, so the view fits the new layout.
+function viewKey(mode: RelationsMode, detailed: boolean): string {
+  if (mode === "boxes") return "boxes";
+  return detailed ? "detailed" : "simplified";
+}
+
+export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOverview, onChanged }: Readonly<Props>) {
   const recordingUnitId = entity.id;
   const canEdit = useCanEdit(entity);
   const list = useRelationList(recordingUnitId);
@@ -484,7 +510,7 @@ export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOve
     () => (unitId: string, label: string) => (onOpenOverview ?? onNavigate)?.("recordingUnit", unitId, { label, tab: "graph" }),
     [onNavigate, onOpenOverview],
   );
-  const hover = useCallback((nodeId: string, on: boolean) => setHovered((current) => (on ? nodeId : current === nodeId ? null : current)), []);
+  const hover = useCallback((nodeId: string, on: boolean) => setHovered((current) => nextHovered(current, nodeId, on)), []);
   // The parent whose box the boxes view draws: the first until another tab is picked.
   const [parent, setParent] = useState<string | undefined>(undefined);
   const shownParent = data?.parents.values.find((p) => p.resourceId === parent) ?? data?.parents.values[0];
@@ -510,51 +536,10 @@ export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOve
   // The stratigraphy view reads the hovered unit's relations whole: those with units off the graph are listed beside it.
   const hoveredUnit = mode === "boxes" && hovered ? flow?.nodes.find((n) => n.id === hovered)?.data.unitId : undefined;
   const hoverRelations = useHoverRelations(hoveredUnit, mode === "boxes");
-  const focus = useMemo(() => {
-    if (!flow || !hovered) return null;
-    let links = flow.links.filter((l) => l.source === hovered || l.target === hovered);
-    let offGraph: HoverRelations | null = null;
-    if (mode === "boxes") {
-      if (hoverRelations.data && hoveredUnit) {
-        // A unit shown twice (a child that is also synchronous) is reached at its place in the stratigraphy first.
-        const rank = (n: (typeof flow.nodes)[number]) => (n.data.kind === "center" ? 0 : n.data.sameParent ? 2 : n.data.zone === "children" ? 3 : 1);
-        const nodeOfUnit = new Map<string, string>();
-        for (const n of [...flow.nodes].sort((a, b) => rank(a) - rank(b))) {
-          if ((n.data.kind === "unit" || n.data.kind === "center") && n.data.unitId && !nodeOfUnit.has(n.data.unitId)) nodeOfUnit.set(n.data.unitId, n.id);
-        }
-        const boxes = new Set(flow.nodes.flatMap((n) => (n.data.kind === "box" && n.data.unitId ? [n.data.unitId] : [])));
-        const hoveredIsCenter = flow.nodes.find((n) => n.id === hovered)?.data.kind === "center";
-        offGraph = splitHoverRelations(hovered, hoverRelations.data, nodeOfUnit, boxes, kindLabel,
-          hoveredIsCenter ? new Set(flow.nodes.map((n) => n.id)) : undefined);
-        // Once read, the unit's relations are all there, each the right way round: the graph's (which run from the
-        // center whatever their way) only stand in while they load. The center's own relations are where its units
-        // sit: no arc, only those off the graph, beside it.
-        links = hoveredIsCenter ? [] : offGraph.links;
-      }
-    } else if (flow.nodes.find((n) => n.id === hovered)?.data.kind === "center") {
-      // The graph draws the center's relations already.
-      return null;
-    }
-    // A relation read twice (a synchronous one from each end) draws once.
-    const seen = new Set<string>();
-    links = links.filter((l) => !seen.has(linkKey(l)) && !!seen.add(linkKey(l)));
-    if (mode === "boxes") {
-      // The center holds its children: that it contains them needs no arc.
-      const zoneOf = new Map(flow.nodes.map((n) => [n.id, n.data]));
-      links = links.filter((l) => !(l.kind === "hierarchy" && zoneOf.get(l.source)?.kind === "center" && zoneOf.get(l.target)?.zone === "children"));
-    }
-    const joined = new Map<string, LinkKind>();
-    for (const l of links) {
-      const other = l.source === hovered ? l.target : l.source;
-      // A unit related in both ways keeps the hierarchy's color.
-      if (joined.get(other) !== "hierarchy") joined.set(other, l.kind);
-    }
-    const nodes = flow.nodes.map((n) => {
-      const mark: GraphNodeData["focus"] = n.id === hovered ? "self" : joined.get(n.id);
-      return mark ? { ...n, data: { ...n.data, focus: mark } } : n;
-    });
-    return { links, nodes, offGraph, label: flow.nodes.find((n) => n.id === hovered)?.data.label ?? "" };
-  }, [flow, hovered, mode, hoverRelations.data, hoveredUnit]);
+  const focus = useMemo(
+    () => (flow ? focusOf(flow, hovered, mode === "boxes", hoveredUnit ? hoverRelations.data : undefined) : null),
+    [flow, hovered, mode, hoverRelations.data, hoveredUnit],
+  );
 
   const toolbar = (
     <RelationsToolbar
@@ -588,7 +573,7 @@ export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOve
       <div className="sia-relation-graph-canvas">
       <ReactFlow
         // Remounted with the display mode, so the view fits the new layout.
-        key={mode === "boxes" ? "boxes" : detailed ? "detailed" : "simplified"}
+        key={viewKey(mode, detailed)}
         nodes={focus?.nodes ?? flow.nodes}
         edges={flow.edges}
         nodeTypes={nodeTypes}
