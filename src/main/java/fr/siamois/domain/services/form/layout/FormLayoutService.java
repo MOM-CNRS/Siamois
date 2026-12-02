@@ -207,6 +207,16 @@ public class FormLayoutService {
         fieldFormConfigRepository.save(target);
     }
 
+    /** Whether the mobile app shows a field under the type's configuration; empty when the form has no such field. */
+    @Transactional(readOnly = true)
+    public Optional<Boolean> fieldworkOf(Long projectId, ConfigurableTable table, String typeName, long fieldId) {
+        return effectiveLayout(projectId, table, typeName).groups().stream()
+                .flatMap(g -> g.items().stream())
+                .filter(item -> item.field().getId() == fieldId)
+                .map(FormLayout.Item::fieldwork)
+                .findFirst();
+    }
+
     /**
      * Sets whether the mobile app shows a field under the type's configuration. A field locked by the
      * institution is left untouched.
