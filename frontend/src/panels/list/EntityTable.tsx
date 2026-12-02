@@ -524,7 +524,7 @@ export function EntityTable({
         header={
           <span className="entity-list-panel-column-header" title={col.header}>
             {col.headerIcon ? (
-              <i className={col.headerIcon} role="img" aria-label={col.header} />
+              <i className={col.headerIcon} aria-label={col.header} />
             ) : (
               <>
                 {/* The field's own type icon before its name, as on the fiche. */}

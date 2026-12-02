@@ -264,11 +264,11 @@ function HiddenFieldsLink({
   panel,
   fields,
   states,
-}: {
+}: Readonly<{
   panel: FormLayoutPanel;
   fields: Record<string, FieldResource>;
   states: Map<string, FieldState>;
-}) {
+}>) {
   const actions = useFieldConfigActions();
   const notify = useNotify();
   const overlay = useRef<OverlayPanel>(null);

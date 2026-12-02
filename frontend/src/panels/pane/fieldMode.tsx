@@ -15,7 +15,7 @@ import {createContext, type ReactNode, useContext} from "react";
  */
 const FieldModeContext = createContext(false);
 
-export function FieldModeProvider({ value, children }: { value: boolean; children: ReactNode }) {
+export function FieldModeProvider({ value, children }: Readonly<{ value: boolean; children: ReactNode }>) {
   return <FieldModeContext.Provider value={value}>{children}</FieldModeContext.Provider>;
 }
 
