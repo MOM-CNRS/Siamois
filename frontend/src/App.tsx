@@ -12,6 +12,7 @@ import {EntityListPanel} from "./panels/EntityListPanel";
 import {EntityDetailPanel, type EntityPreview} from "./panels/EntityDetailPanel";
 import {HomePanel} from "./panels/HomePanel";
 import {WriteModeProvider} from "./panels/pane/writeMode";
+import {FieldModeProvider} from "./panels/pane/fieldMode";
 import {BridgeProvider} from "./panels/pane/bridge";
 import {EntityNavigationProvider} from "./panels/pane/entityNavigation";
 import {paneTransitionName} from "./panels/pane/panelTransition";
@@ -342,11 +343,13 @@ export function App({ options }: { options: MountOptions }) {
       {/* FlowBean.isWriteMode, for every panel below — see panels/pane/writeMode.tsx for why this is a
           context and why it needs no change subscription. */}
       <WriteModeProvider value={options.writeMode === true}>
-        <BridgeProvider value={options.bridge}>
-          <EntityNavigationProvider value={openOverview}>
-            <PaneStateProvider store={paneStateStore}>{content}</PaneStateProvider>
-          </EntityNavigationProvider>
-        </BridgeProvider>
+        <FieldModeProvider value={options.fieldMode === true}>
+          <BridgeProvider value={options.bridge}>
+            <EntityNavigationProvider value={openOverview}>
+              <PaneStateProvider store={paneStateStore}>{content}</PaneStateProvider>
+            </EntityNavigationProvider>
+          </BridgeProvider>
+        </FieldModeProvider>
       </WriteModeProvider>
       </NotifyProvider>
     </QueryClientProvider>

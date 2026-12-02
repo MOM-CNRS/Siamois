@@ -1,5 +1,6 @@
 import {useMemo} from "react";
 import {usePersistedPaneState} from "../panels/pane/persistedPaneState";
+import {useFieldMode} from "../panels/pane/fieldMode";
 import {Button} from "primereact/button";
 import {Panel} from "primereact/panel";
 import {evaluateForm, type FieldState} from "../rules";
@@ -69,6 +70,11 @@ export function FormLayoutView<TEntity extends { id?: string | number }>({
     return evaluateForm(columns, (id) => valueOfField(entity, fields, id), { typeConceptId });
   }, [panels, fields, entity, entityType, organizationId]);
 
+  // Field mode: a column flagged not-fieldwork is left out, unless it is mandatory (the record could not be
+  // completed otherwise). The rules above still see every column — a visible field may depend on a hidden one.
+  const fieldMode = useFieldMode();
+  const shownPanels = useMemo(() => (fieldMode ? withoutOfficeOnlyColumns(panels, states) : panels), [fieldMode, panels, states]);
+
   // Which sections are folded: remembered, so a fiche moving between panes (focus) keeps them, and kept for
   // the user, per type of fiche.
   // Keyed by the section's name, not its position: a form that gains, loses or reorders sections since
@@ -79,7 +85,7 @@ export function FormLayoutView<TEntity extends { id?: string | number }>({
 
   return (
     <>
-      {panels.map((panel, panelIndex) => (
+      {shownPanels.map((panel, panelIndex) => (
         <Panel
           key={panelIndex}
           header={panelLabel(panel.name)}
@@ -207,4 +213,20 @@ export function withColumnUnits(field: FieldResource, units: FormLayoutCol["unit
     ...field,
     constraints: { ...field.constraints, unit: units.default, units: units.symbols.length > 1 ? units.symbols : null },
   };
+}
+
+/**
+ * The panels as the field mode shows them: columns flagged `fieldwork: false` removed (unless mandatory,
+ * as the rules state it), and a section whose columns all went removed with them.
+ */
+export function withoutOfficeOnlyColumns(panels: FormLayoutPanel[], states: Map<string, FieldState>): FormLayoutPanel[] {
+  const keep = (col: FormLayoutCol) =>
+    col.fieldwork !== false || col.fieldId == null || (states.get(String(col.fieldId))?.required ?? col.isRequired);
+  return panels.flatMap((panel) => {
+    const hadColumns = panel.rows.some((row) => row.columns.length > 0);
+    const rows = panel.rows
+      .map((row) => ({ ...row, columns: row.columns.filter(keep) }))
+      .filter((row) => row.columns.length > 0);
+    return hadColumns && rows.length === 0 ? [] : [{ ...panel, rows }];
+  });
 }

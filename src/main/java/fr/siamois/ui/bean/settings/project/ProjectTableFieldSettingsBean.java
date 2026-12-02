@@ -915,6 +915,12 @@ public class ProjectTableFieldSettingsBean implements Serializable {
         deleteAdditionalField(field.getName());
     }
 
+    /** Sets whether the mobile (on-site) app shows the field, from the layout table's switch. */
+    public void toggleFieldFieldwork(TypeFieldFormConfig field) {
+        formLayoutService.saveFieldwork(project.getId(), selectedTable, selectedTypeName, field.getId(), field.isFieldwork());
+        reloadLayoutRows();
+    }
+
     public void toggleFieldMandatory(TypeFieldFormConfig field) {
         formLayoutService.ensureOwnLayout(project.getId(), selectedTable, selectedTypeName);
         tableFieldConfigService.setFieldMandatory(project.getId(), selectedTable, selectedTypeName, field.getName(), field.isMandatory());

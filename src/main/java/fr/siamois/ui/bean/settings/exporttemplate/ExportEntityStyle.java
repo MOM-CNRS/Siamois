@@ -21,7 +21,7 @@ public record ExportEntityStyle(String icon, String cssClass) implements Seriali
     private static final ExportEntityStyle CONTEXT_PROJECT = new ExportEntityStyle("bi-arrow-down-square", CTX);
     private static final ExportEntityStyle CONTEXT_PLACE = new ExportEntityStyle("bi-geo-alt", CTX);
     private static final ExportEntityStyle GROUND_UNIT = new ExportEntityStyle("bi-pencil-square", GROUND);
-    private static final ExportEntityStyle GROUND_SPECIMEN = new ExportEntityStyle("bi-bucket", GROUND);
+    private static final ExportEntityStyle GROUND_SPECIMEN = new ExportEntityStyle("bi-diamond", GROUND);
     private static final ExportEntityStyle GROUND_PHASE = new ExportEntityStyle("bi-layers", GROUND);
     private static final ExportEntityStyle THIRD_CONTAINER = new ExportEntityStyle("bi-box-seam", THIRD);
     private static final ExportEntityStyle THIRD_DOCUMENT = new ExportEntityStyle("bi-file-earmark-text", THIRD);

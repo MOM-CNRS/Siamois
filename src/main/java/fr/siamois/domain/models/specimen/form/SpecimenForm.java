@@ -275,7 +275,7 @@ public abstract class SpecimenForm {
             .valueBinding("type")
             .id(-409L)
             .styleClass("mr-2 specimen-type-chip")
-            .iconClass("bi bi-bucket")
+            .iconClass("bi bi-diamond")
             .fieldCode(Specimen.TYPE_FIELD)
             .concept(specimenTypeConcept)
             .build();

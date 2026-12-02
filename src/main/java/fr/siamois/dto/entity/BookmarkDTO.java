@@ -38,7 +38,7 @@ public class BookmarkDTO {
             "/spatial-unit", "bi bi-geo-alt",
             "/action-unit", "bi bi-arrow-down-square",
             "/recording-unit", "bi bi-pencil-square",
-            "/specimen", "bi bi-bucket"
+            "/specimen", "bi bi-diamond"
     );
 
     /**

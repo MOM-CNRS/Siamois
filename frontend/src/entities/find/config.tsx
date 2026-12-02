@@ -26,7 +26,7 @@ export const findEntityConfig: EntityTypeConfig<FindSummary, FindDetail> = {
   labels: { singular: t("entity.find.singular"), plural: t("entity.find.plural"), all: t("entity.find.all") },
   collectionPath: "finds",
   // Matches SpecimenTableDefinitionFactory/SpecimenPanel's own icon.
-  icon: "bi bi-bucket",
+  icon: "bi bi-diamond",
   panelClass: "specimen-panel",
   cardClassName: "sia-specimen",
   countChipClassName: "specimen-count-chip",
@@ -104,7 +104,7 @@ export const findEntityConfig: EntityTypeConfig<FindSummary, FindDetail> = {
     widgets: countCardWidgets({
       entityType: "find",
       count: "finds",
-      icon: "bi bi-bucket",
+      icon: "bi bi-diamond",
       label: t("entity.find.plural"),
       description: t("home.find.description"),
       className: "sia-welcome-card sia-specimen",

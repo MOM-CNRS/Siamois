@@ -161,6 +161,7 @@ public class ProjectCopyTemplateApplier implements ProjectTemplateApplier {
         copy.setRules(original.getRules());
         copy.setUnits(original.getUnits());
         copy.setDefaultValue(original.getDefaultValue());
+        copy.setFieldwork(original.isFieldwork());
         return copy;
     }
 }

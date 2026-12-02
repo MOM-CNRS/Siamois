@@ -89,6 +89,9 @@ export interface MountOptions {
   // Defaults to false when the attribute is missing: showing a read-only UI to someone who may edit
   // is a nuisance, offering edit controls to someone in read mode is a lie the API then rejects.
   writeMode?: boolean;
+  // FlowBean.isFieldMode — the topbar's field/office switch: in field mode a form shows only its
+  // "fieldwork" fields (see panels/pane/fieldMode.tsx). Defaults to false (office: everything shown).
+  fieldMode?: boolean;
   basePath: string;
   // The page language (LangBean), from data-locale; absent on a page that predates the attribute,
   // the bundle then reads <html lang> (see i18n/index.ts).
@@ -159,6 +162,8 @@ export function parseMountOptions(dataset: MountDataset, resolveAction: ActionRe
     // p:ajax updates "flow", which replaces the mount div, so React is mounted again with the new
     // value (reactPanelBootstrap's data-mounted guard is what makes that a remount, not a duplicate).
     writeMode: dataset.writeMode === "true",
+    // FlowBean.isFieldMode: same remount-on-toggle mechanism as writeMode above.
+    fieldMode: dataset.fieldMode === "true",
     // AbstractPanel.goBackUrl (the `back=` param): this page was loaded in focus mode.
     goBackUrl: text("goBackUrl"),
     basePath: dataset.basePath ?? "",

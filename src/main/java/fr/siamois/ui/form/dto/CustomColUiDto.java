@@ -27,6 +27,8 @@ public class CustomColUiDto implements Serializable {
     private FieldUnits units;
     // What a new entity starts with for this field; null for nothing. Applied by the server at creation.
     private FieldDefault defaultValue;
+    // Whether the mobile (on-site) app shows the field; it stores it either way. True unless configured off.
+    private boolean fieldwork = true;
 
     /**
      * The PrimeFaces styleClass {@code customFormPanelContent.xhtml} binds via {@code col.className}
@@ -88,6 +90,11 @@ public class CustomColUiDto implements Serializable {
 
         public Builder defaultValue(FieldDefault defaultValue) {
             col.setDefaultValue(defaultValue);
+            return this;
+        }
+
+        public Builder fieldwork(boolean fieldwork) {
+            col.setFieldwork(fieldwork);
             return this;
         }
 

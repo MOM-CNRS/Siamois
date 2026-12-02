@@ -26,6 +26,9 @@ export interface FormLayoutCol {
   className?: string | null;
   isRequired: boolean;
   isReadOnly: boolean;
+  // Whether the field is shown on site (the mobile app, and the field mode of the topbar switch).
+  // Only sent when false: a missing flag means shown.
+  fieldwork?: boolean;
   fieldId?: number | string | null;
   // Conditional rules (enabledWhen / requiredWhen / options / constraints) — see rules/types.ts.
   rules?: FieldRules | null;

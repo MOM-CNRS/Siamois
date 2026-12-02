@@ -39,6 +39,9 @@ public class TypeFieldFormConfig implements Serializable {
     private boolean active;
     private boolean mandatory;
     private boolean institutionLocked;
+    /** Whether the mobile (on-site) app shows the field; the app stores it either way. */
+    @Builder.Default
+    private boolean fieldwork = true;
     private boolean configurable;
     private String sourceLabel;
     private String valueBinding;

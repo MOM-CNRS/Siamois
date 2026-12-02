@@ -34,9 +34,17 @@ public record FormLayout(List<Group> groups) {
     /**
      * @param units        for a measurement, the units this configuration offers; null keeps the field's own
      * @param defaultValue what a new entity starts with for this field; null for nothing
+     * @param fieldwork    whether the mobile (on-site) app shows the field; the app stores it either way
      */
     public record Item(CustomField field, FieldWidth width, boolean active, boolean mandatory,
-                       boolean institutionLocked, FieldRules rules, FieldUnits units, FieldDefault defaultValue) {
+                       boolean institutionLocked, FieldRules rules, FieldUnits units, FieldDefault defaultValue,
+                       boolean fieldwork) {
+
+        /** An item shown on site, as every field was before the flag existed. */
+        public Item(CustomField field, FieldWidth width, boolean active, boolean mandatory,
+                    boolean institutionLocked, FieldRules rules, FieldUnits units, FieldDefault defaultValue) {
+            this(field, width, active, mandatory, institutionLocked, rules, units, defaultValue, true);
+        }
 
         /** An item with no units and no default of its own. */
         public Item(CustomField field, FieldWidth width, boolean active, boolean mandatory,

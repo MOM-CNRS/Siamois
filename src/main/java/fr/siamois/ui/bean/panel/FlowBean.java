@@ -166,7 +166,8 @@ public class FlowBean implements Serializable {
      * Listener called when the FieldOffice mode variable is flipped.
      */
     public void changeFieldOfficeMode() {
-        // Listener called when the FieldOffice mode variable is flipped.
+        // The forms show only their fieldwork fields in field mode: re-render the flow, as the read/write switch does.
+        PrimeFaces.current().ajax().update("flow");
     }
 
     /**
