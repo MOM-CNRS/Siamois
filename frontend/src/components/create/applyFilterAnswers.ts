@@ -21,13 +21,15 @@ export async function applyFilterAnswers(
   } catch {
     if (entries.length === 1) return [entries[0][0]];
   }
+  // One after the other, on purpose: the form's rules read what the earlier writes left.
   const refused: string[] = [];
-  for (const [fieldId, answer] of entries) {
+  await entries.reduce(async (previous, [fieldId, answer]) => {
+    await previous;
     try {
       await patch(id, { [fieldId]: answer });
     } catch {
       refused.push(fieldId);
     }
-  }
+  }, Promise.resolve());
   return refused;
 }

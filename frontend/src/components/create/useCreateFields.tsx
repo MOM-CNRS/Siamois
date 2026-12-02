@@ -2,15 +2,14 @@ import {type ReactNode, useCallback, useMemo, useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {queryKeys} from "../../api/queryKeys";
 import {getEffectiveForm} from "../../entities/shared/typeCatalog";
-import type {CreatableKind} from "../../entities/shared/types";
+import type {CreatableKind, FilterValue} from "../../entities/shared/types";
 import {getFieldRenderer} from "../../fields/registry";
 import {type AnswerInputBody, type FieldResource, toAnswerInput} from "../../fields/types";
 import {formatDateAnswer} from "../../fields/dateAnswer";
 import {CreateFormField} from "./CreateFormShell";
 import {filterAnswers} from "../../panels/list/filterAnswers";
 import {withoutRuleViolations} from "../../panels/list/filterAnswerRules";
-import {parseLayout} from "../../fields/layout";
-import type {FilterValue} from "../../entities/shared/types";
+import {type FormLayoutCol, parseLayout} from "../../fields/layout";
 
 const STORAGE_PREFIX = "siamois.create.last.";
 
@@ -112,7 +111,7 @@ export function useCreateFields({
     const offeredIds = new Set(offered.map(({ field }) => field.id));
     const pinned = filterAnswers(filters, Object.values(form.data?.fields ?? {}));
     const candidates = Object.fromEntries(Object.entries(pinned).filter(([id]) => !offeredIds.has(id)));
-    let columns: ReturnType<typeof parseLayout>[number]["rows"][number]["columns"] = [];
+    let columns: FormLayoutCol[] = [];
     try {
       columns = parseLayout(form.data?.layoutJson ?? "").flatMap((p) => p.rows.flatMap((r) => r.columns));
     } catch {

@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {apiFetch} from "../../api/client";
-import {createPlace, getPlace, listPlaces, patchPlaceAnswers} from "./api";
+import {createPlace, getPlace, isPlaceFieldPatchable, listPlaces, patchPlaceAnswers} from "./api";
 
 vi.mock("../../api/client", () => ({
   apiFetch: vi.fn(),
@@ -125,5 +125,13 @@ describe("patchPlaceAnswers", () => {
     const result = await patchPlaceAnswers(5, { "-202": { value: "Nouveau nom" } });
 
     expect(result).toEqual(updated);
+  });
+});
+
+describe("isPlaceFieldPatchable", () => {
+  it("is true for the fields a place's PATCH writes and false for the ones it refuses (the address)", () => {
+    expect(isPlaceFieldPatchable("-202")).toBe(true);
+    expect(isPlaceFieldPatchable("-208")).toBe(true);
+    expect(isPlaceFieldPatchable("-999")).toBe(false);
   });
 });

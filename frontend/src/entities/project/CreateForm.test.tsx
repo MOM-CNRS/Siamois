@@ -6,7 +6,8 @@ import type {FieldResource} from "../../fields/types";
 import type {FieldRendererProps} from "../../fields/registry";
 import {ProjectCreateForm} from "./CreateForm";
 import {getProjectTypes} from "./projectTypes";
-import {createProject, getNextProjectIdentifier, listProjectTemplates} from "./api";
+import {createProject, getNextProjectIdentifier, listProjectTemplates, patchProject} from "./api";
+import type {CreatePrefill} from "../shared/types";
 import {notifySpy} from "../../test/notifySpy";
 
 
@@ -62,12 +63,12 @@ const typeField: FieldResource = {
 let container: HTMLDivElement;
 let root: Root;
 
-function render(onCreated = vi.fn(), onCancel = vi.fn(), organizationId: number | undefined = 7) {
+function render(onCreated = vi.fn(), onCancel = vi.fn(), organizationId: number | undefined = 7, prefill?: CreatePrefill) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   act(() => {
     root.render(
       <QueryClientProvider client={queryClient}>
-        <ProjectCreateForm organizationId={organizationId} onCreated={onCreated} onCancel={onCancel} />
+        <ProjectCreateForm organizationId={organizationId} prefill={prefill} onCreated={onCreated} onCancel={onCancel} />
       </QueryClientProvider>,
     );
   });
@@ -286,5 +287,52 @@ describe("ProjectCreateForm", () => {
     await act(async () => cancelButton.click());
 
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ProjectCreateForm created from a filtered list", () => {
+  const openingRate: FieldResource = { id: "-120", resourceType: "fields", label: "Taux d'ouverture", answerType: "TEXT", isSystemField: true };
+  const prefill: CreatePrefill = {
+    typeId: "9",
+    typeLabel: "Sondage",
+    typeFromFilter: true,
+    filters: { "-120": { op: "contains", v: "50", operator: "is" }, "-101": { op: "in", v: ["9"] } },
+    filterFields: [openingRate, typeField],
+  };
+
+  async function submitFilled() {
+    const inputs = Array.from(container.querySelectorAll("input")) as HTMLInputElement[];
+    await act(async () => setInputValue(inputs[0], "Fouille"));
+    await act(async () => setInputValue(inputs[1], "F1"));
+    await act(async () => {
+      submitButton().dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    });
+    await flush();
+  }
+
+  it("picks the filter's type, says so, and writes the other values the filters pin once the project exists", async () => {
+    mockedCreateProject.mockResolvedValue({ resourceType: "projects", id: "60", name: "Fouille" } as never);
+    vi.mocked(patchProject).mockResolvedValue({} as never);
+    const { onCreated } = render(vi.fn(), vi.fn(), 7, prefill);
+    await flush();
+
+    expect(container.textContent).toContain("Type pré-rempli depuis le filtre");
+    await submitFilled();
+
+    expect(mockedCreateProject).toHaveBeenCalledWith(expect.objectContaining({ typeId: "9" }));
+    // The type is the form's own: only the other fields go through the answers.
+    expect(patchProject).toHaveBeenCalledWith("60", { answers: { "-120": { value: "50" } } });
+    expect(onCreated).toHaveBeenCalledWith("60");
+  });
+
+  it("creates the project anyway and names the value the server refuses", async () => {
+    mockedCreateProject.mockResolvedValue({ resourceType: "projects", id: "61", name: "Fouille" } as never);
+    vi.mocked(patchProject).mockRejectedValue(new Error("400"));
+    const { onCreated } = render(vi.fn(), vi.fn(), 7, prefill);
+    await flush();
+    await submitFilled();
+
+    expect(onCreated).toHaveBeenCalledWith("61");
+    expect(notifySpy.warn).toHaveBeenCalledWith(expect.stringContaining("Taux d'ouverture"));
   });
 });

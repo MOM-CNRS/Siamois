@@ -39,6 +39,12 @@ describe("filterAnswers", () => {
   });
 });
 
+describe("filters that carry no value", () => {
+  it("pin nothing: a presence test says nothing the new entity could take", () => {
+    expect(filterAnswers({ "1": { op: "empty" }, "3": { op: "notEmpty" } }, fields)).toEqual({});
+  });
+});
+
 describe("validation status", () => {
   it("is never set from a filter: a new entity is always « en cours »", () => {
     const status = field("-901", "SELECT_ONE_CONCEPT");
