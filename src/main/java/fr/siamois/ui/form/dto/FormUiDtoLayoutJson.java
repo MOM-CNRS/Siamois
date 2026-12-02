@@ -99,6 +99,10 @@ public final class FormUiDtoLayoutJson {
             units.put("symbols", col.getUnits().symbols());
             colMap.put("units", units);
         }
+        if (!col.isFieldwork()) {
+            // Written only when off: a client reads a missing flag as "shown", like every column before it existed.
+            colMap.put("fieldwork", false);
+        }
         if (col.getDefaultValue() != null && !col.getDefaultValue().isEmpty()) {
             colMap.put("defaultValue", Map.of("concepts", col.getDefaultValue().concepts().stream()
                     .map(c -> Map.of("conceptId", c.conceptId())).toList()));

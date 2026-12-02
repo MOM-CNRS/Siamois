@@ -40,7 +40,7 @@ public enum FieldType {
     SELECT_ONE_DOCUMENT("Document", "bi bi-file-earmark", false),
     SELECT_ONE_RECORDING_UNIT("Unité d'enregistrement", "bi bi-pencil-square", false),
     SELECT_MULTIPLE_RECORDING_UNIT("Unités d'enregistrement", "bi bi-pencil-square", false),
-    SELECT_MULTIPLE_SPECIMEN("Mobilier", "bi bi-box", false),
+    SELECT_MULTIPLE_SPECIMEN("Mobilier", "bi bi-diamond", false),
     SELECT_MULTIPLE_CONTAINER("Contenants", "bi bi-archive", false),
     SELECT_MULTIPLE_PHASE("Phases", "bi bi-layers", false),
     SELECT_MULTIPLE_STRATIGRAPHY("Relations stratigraphiques", "bi bi-diagram-2", false),

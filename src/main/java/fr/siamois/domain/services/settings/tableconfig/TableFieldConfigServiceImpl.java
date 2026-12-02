@@ -586,6 +586,7 @@ public class TableFieldConfigServiceImpl implements TableFieldConfigService {
         to.setRules(from.getRules());
         to.setUnits(from.getUnits());
         to.setDefaultValue(from.getDefaultValue());
+        to.setFieldwork(from.isFieldwork());
         fieldFormConfigRepository.save(to);
     }
 
@@ -834,7 +835,8 @@ public class TableFieldConfigServiceImpl implements TableFieldConfigService {
                 .filter(field -> !placed.contains(field.field().getId()) && !isSystemField(field.field()))
                 .sorted(Comparator.comparingInt(field -> field.stored() == null ? 0 : field.stored().getPosition()))
                 .map(field -> new FormLayout.Item(field.field(), FieldWidth.QUARTER, field.active(), field.mandatory(),
-                        field.institutionLocked(), FieldRules.NONE))
+                        field.institutionLocked(), FieldRules.NONE, null, null,
+                        field.stored() == null || field.stored().isFieldwork()))
                 .toList();
         if (!additional.isEmpty()) {
             groups.add(new FormLayout.Group(null, FormLayout.ADDITIONAL_GROUP_LABEL, additional));
@@ -955,6 +957,9 @@ public class TableFieldConfigServiceImpl implements TableFieldConfigService {
         config.setActive(field.active());
         config.setMandatory(field.mandatory());
         config.setInstitutionLocked(field.institutionLocked());
+        if (field.stored() != null) {
+            config.setFieldwork(field.stored().isFieldwork());
+        }
         return config;
     }
 

@@ -26,6 +26,10 @@ export interface VisibilityChooserProps {
   searchable?: boolean;
   searchPlaceholder?: string;
   className?: string;
+  // False when the order of the shown items is not the user's to change: no drag handle at work.
+  reorderable?: boolean;
+  // Every switch off: the lists are there to be read (the user may not change them).
+  disabled?: boolean;
 }
 
 /** `items` with the one at `from` moved to `to` (both indices into the original array). */
@@ -47,6 +51,8 @@ export function VisibilityChooser({
   searchable,
   searchPlaceholder = t("chooser.search"),
   className,
+  reorderable = true,
+  disabled = false,
 }: VisibilityChooserProps) {
   const [query, setQuery] = useState("");
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -60,7 +66,7 @@ export function VisibilityChooser({
   const hidden = items.filter((item) => !visible.includes(item.id));
   // Reordering a filtered list would be ambiguous (moving past items you can't see), so dragging
   // is only offered on the full list.
-  const canReorder = !needle;
+  const canReorder = reorderable && !needle;
 
   function hide(id: string) {
     onChange(visible.filter((v) => v !== id));
@@ -173,7 +179,7 @@ export function VisibilityChooser({
                   <i className="bi bi-grip-vertical" aria-hidden="true" />
                 </span>
                 {renderLabel(item)}
-                <InputSwitch checked aria-label={t("chooser.hide", { label: item.label })} onChange={() => hide(item.id)} />
+                <InputSwitch checked disabled={disabled} aria-label={t("chooser.hide", { label: item.label })} onChange={() => hide(item.id)} />
               </li>
             ))}
           </ul>
@@ -190,7 +196,7 @@ export function VisibilityChooser({
               <li key={item.id} className="visibility-chooser-item" data-id={item.id}>
                 <span className="visibility-chooser-handle is-disabled" aria-hidden="true" />
                 {renderLabel(item)}
-                <InputSwitch checked={false} aria-label={t("chooser.show", { label: item.label })} onChange={() => show(item.id)} />
+                <InputSwitch checked={false} disabled={disabled} aria-label={t("chooser.show", { label: item.label })} onChange={() => show(item.id)} />
               </li>
             ))}
           </ul>

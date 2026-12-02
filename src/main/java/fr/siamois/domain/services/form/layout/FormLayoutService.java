@@ -9,6 +9,7 @@ import fr.siamois.domain.models.form.rules.FieldRules;
 import fr.siamois.domain.models.form.rules.FieldRulesJson;
 import fr.siamois.domain.models.settings.tableconfig.ConfigurableTable;
 import fr.siamois.domain.models.settings.tableconfig.LayoutRow;
+import fr.siamois.domain.models.settings.tableconfig.TypeFieldFormConfig;
 import fr.siamois.domain.models.settings.tableconfig.TypeSummary;
 import fr.siamois.domain.services.form.rules.FieldRulesValidator;
 import fr.siamois.domain.services.settings.tableconfig.TableFieldConfigService;
@@ -76,7 +77,8 @@ public class FormLayoutService {
                     ffc.isInstitutionLocked(),
                     parseRules(ffc),
                     FieldUnits.fromJson(ffc.getUnits()),
-                    FieldDefault.fromJson(ffc.getDefaultValue())));
+                    FieldDefault.fromJson(ffc.getDefaultValue()),
+                    ffc.isFieldwork()));
         }
         List<FormLayout.Group> out = groups.stream()
                 .map(g -> new FormLayout.Group(g.getId(), g.getLabel(), itemsByGroup.get(g.getId()), g.isAllowMeasures()))
@@ -104,8 +106,10 @@ public class FormLayoutService {
         for (FormLayout.Group group : effectiveLayout(projectId, table, typeName).groups()) {
             rows.add(LayoutRow.header(group.id(), group.label(), group.allowMeasures()));
             for (FormLayout.Item item : group.items()) {
-                rows.add(LayoutRow.of(tableFieldConfigService.describe(item.field(), item.active(), item.mandatory(),
-                        item.institutionLocked(), item.units()), item.width(), item.rules() != null && !item.rules().isEmpty()));
+                TypeFieldFormConfig described = tableFieldConfigService.describe(item.field(), item.active(),
+                        item.mandatory(), item.institutionLocked(), item.units());
+                described.setFieldwork(item.fieldwork());
+                rows.add(LayoutRow.of(described, item.width(), item.rules() != null && !item.rules().isEmpty()));
             }
         }
         return rows;
@@ -200,6 +204,34 @@ public class FormLayoutService {
             return;
         }
         target.setDefaultValue(defaultValue == null ? null : defaultValue.toJson());
+        fieldFormConfigRepository.save(target);
+    }
+
+    /** Whether the mobile app shows a field under the type's configuration; empty when the form has no such field. */
+    @Transactional(readOnly = true)
+    public Optional<Boolean> fieldworkOf(Long projectId, ConfigurableTable table, String typeName, long fieldId) {
+        return effectiveLayout(projectId, table, typeName).groups().stream()
+                .flatMap(g -> g.items().stream())
+                .filter(item -> item.field().getId() == fieldId)
+                .map(FormLayout.Item::fieldwork)
+                .findFirst();
+    }
+
+    /**
+     * Sets whether the mobile app shows a field under the type's configuration. A field locked by the
+     * institution is left untouched.
+     */
+    @Transactional
+    public void saveFieldwork(Long projectId, ConfigurableTable table, String typeName, long fieldId, boolean fieldwork) {
+        FormConfig config = ensureOwnLayoutInternal(projectId, table, typeName);
+        FieldFormConfig target = fieldFormConfigRepository.findAllByFormConfigId(config.getId()).stream()
+                .filter(r -> r.getField().getId() == fieldId).findFirst()
+                .orElseThrow(() -> noSuchField(fieldId, typeName));
+        if (target.isInstitutionLocked()) {
+            log.debug("Field {} is locked by the institution, its fieldwork flag cannot be changed", fieldId);
+            return;
+        }
+        target.setFieldwork(fieldwork);
         fieldFormConfigRepository.save(target);
     }
 
@@ -355,6 +387,7 @@ public class FormLayoutService {
                 row.setRules(rulesJson(item.rules()));
                 row.setUnits(item.units() == null ? null : item.units().toJson());
                 row.setDefaultValue(item.defaultValue() == null ? null : item.defaultValue().toJson());
+                row.setFieldwork(item.fieldwork());
                 fieldFormConfigRepository.save(row);
             }
         }

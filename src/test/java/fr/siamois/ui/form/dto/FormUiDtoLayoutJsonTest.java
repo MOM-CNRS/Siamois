@@ -64,6 +64,20 @@ class FormUiDtoLayoutJsonTest {
     }
 
     @Test
+    void serialize_flagsAColumnTheMobileAppDoesNotShowAsNotFieldwork() throws Exception {
+        JsonNode column = firstColumn(new CustomColUiDto.Builder().width(ColumnWidth.STANDARD).field(field(42))
+                .fieldwork(false).build());
+
+        assertThat(column.get("fieldwork").asBoolean()).isFalse();
+    }
+
+    @Test
+    void serialize_leavesOutTheFieldworkFlagWhenTheFieldIsShownOnSite() throws Exception {
+        assertThat(firstColumn(new CustomColUiDto.Builder().width(ColumnWidth.STANDARD).field(field(42)).build())
+                .has("fieldwork")).isFalse();
+    }
+
+    @Test
     void serialize_leavesOutUnitsWhenThereAreNone() throws Exception {
         assertThat(firstColumn(new CustomColUiDto.Builder().width(ColumnWidth.STANDARD).field(field(42)).build()).has("units")).isFalse();
     }

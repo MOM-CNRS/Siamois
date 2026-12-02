@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!--
+    Whether the mobile (on-site) app shows a field, per form configuration (so per type). The app stores every
+    field either way; this only decides what it displays. True for every existing row: nothing disappears.
+    -->
+
+    <changeSet id="2026-12-02-1-field-form-config-fieldwork" author="Gregory Bliault">
+        <addColumn schemaName="public" tableName="field_form_config">
+            <column name="is_fieldwork" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <addColumn schemaName="public" tableName="field_form_config_aud">
+            <column name="is_fieldwork" type="BOOLEAN"/>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

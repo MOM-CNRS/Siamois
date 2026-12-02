@@ -52,6 +52,13 @@ public class FieldFormConfig {
     @Column(name = "is_mandatory", columnDefinition = "BOOLEAN DEFAULT FALSE")
     protected boolean isMandatory = false;
 
+    /**
+     * Whether the field is shown by the mobile (on-site) app under this configuration. A field that is
+     * not a fieldwork field is still stored and synced by the app, only hidden. True unless set otherwise.
+     */
+    @Column(name = "is_fieldwork", nullable = false, columnDefinition = "BOOLEAN DEFAULT TRUE")
+    protected boolean isFieldwork = true;
+
     @Column(name = "is_institution_locked", columnDefinition = "BOOLEAN DEFAULT FALSE")
     protected boolean isInstitutionLocked = false;
 
@@ -105,6 +112,7 @@ public class FieldFormConfig {
         this.isActive = fieldFormConfig.isActive();
         this.isMandatory = fieldFormConfig.isMandatory();
         this.isInstitutionLocked = fieldFormConfig.isInstitutionLocked();
+        this.isFieldwork = fieldFormConfig.isFieldwork();
         this.position = fieldFormConfig.getPosition();
         this.group = fieldFormConfig.getGroup();
         this.width = fieldFormConfig.getWidth();

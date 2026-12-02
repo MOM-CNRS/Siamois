@@ -698,6 +698,11 @@
                                                 <p:ajax event="change" listener="#{projectTableFieldSettingsBean.toggleFieldMandatory(r.field)}" update=":projectTablesFormCC:projectTablesForm:fieldsTabs:layoutTable"/>
                                             </p:toggleSwitch>
                                         </p:column>
+                                        <p:column headerText="#{langBean.msg('projectTables.champs.columnFieldwork')}" style="width:120px" rendered="#{not r.group}">
+                                            <p:toggleSwitch rendered="#{r.fieldRow}" value="#{r.field.fieldwork}" disabled="#{r.field.institutionLocked}">
+                                                <p:ajax event="change" listener="#{projectTableFieldSettingsBean.toggleFieldFieldwork(r.field)}" update=":projectTablesFormCC:projectTablesForm:fieldsTabs:layoutTable"/>
+                                            </p:toggleSwitch>
+                                        </p:column>
                                         <p:column headerText="#{langBean.msg('projectTables.layout.columnWidth')}" style="width:120px" rendered="#{not r.group}">
                                             <p:selectOneMenu rendered="#{r.fieldRow}" value="#{r.width}" style="width:100px">
                                                 <f:selectItems value="#{projectTableFieldSettingsBean.fieldWidths}" var="w" itemLabel="#{projectTableFieldSettingsBean.widthLabel(w)}" itemValue="#{w}"/>

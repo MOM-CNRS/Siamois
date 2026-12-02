@@ -134,7 +134,7 @@ export const recordingUnitEntityConfig: EntityTypeConfig<
       },
       {
         key: "new-find",
-        icon: "bi bi-bucket",
+        icon: "bi bi-diamond",
         tooltip: t("row.newFind"),
         run: (row, ctx) =>
           ctx.openCreate("find", {

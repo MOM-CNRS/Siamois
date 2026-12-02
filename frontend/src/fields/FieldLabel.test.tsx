@@ -69,6 +69,25 @@ describe("FieldLabel menu", () => {
     expect(configure).toHaveBeenCalledWith(label);
   });
 
+  it("offers to hide the field in field mode only when the context provides the action", async () => {
+    const hideOnFieldwork = vi.fn();
+    const label = field();
+    act(() =>
+      root.render(
+        <FieldConfigProvider value={{ configure: vi.fn(), hideOnFieldwork }}>
+          <FieldLabel field={label} required={false} />
+        </FieldConfigProvider>,
+      ),
+    );
+    await openMenu();
+
+    expect(menuLabels()).toHaveLength(2);
+    await act(async () => {
+      (document.body.querySelectorAll(".p-menuitem-link")[1] as HTMLElement).click();
+    });
+    expect(hideOnFieldwork).toHaveBeenCalledWith(label);
+  });
+
   it("offers only the configuration on a field with no thesaurus entry", async () => {
     act(() =>
       root.render(

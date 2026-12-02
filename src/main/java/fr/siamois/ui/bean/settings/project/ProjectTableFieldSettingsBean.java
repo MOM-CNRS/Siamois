@@ -915,6 +915,12 @@ public class ProjectTableFieldSettingsBean implements Serializable {
         deleteAdditionalField(field.getName());
     }
 
+    /** Sets whether the mobile (on-site) app shows the field, from the layout table's switch. */
+    public void toggleFieldFieldwork(TypeFieldFormConfig field) {
+        formLayoutService.saveFieldwork(project.getId(), selectedTable, selectedTypeName, field.getId(), field.isFieldwork());
+        reloadLayoutRows();
+    }
+
     public void toggleFieldMandatory(TypeFieldFormConfig field) {
         formLayoutService.ensureOwnLayout(project.getId(), selectedTable, selectedTypeName);
         tableFieldConfigService.setFieldMandatory(project.getId(), selectedTable, selectedTypeName, field.getName(), field.isMandatory());
@@ -1009,6 +1015,8 @@ public class ProjectTableFieldSettingsBean implements Serializable {
         draftMeasureNatureLabel = null;
         draftDescription = "";
         draftIsSystem = false;
+        draftFieldwork = true;
+        draftOriginalFieldwork = true;
         loadDraftOptions(FieldOptions.NONE);
         resetDraftParams();
         if (relationDrawer != null) {
@@ -1041,6 +1049,7 @@ public class ProjectTableFieldSettingsBean implements Serializable {
             browseValues("", 0);
         }
         loadDraftDefault();
+        loadDraftFieldwork();
         drawerOpen = true;
         announceOpenField(field);
     }
@@ -1721,6 +1730,7 @@ public class ProjectTableFieldSettingsBean implements Serializable {
             loadConfigs();
             return;
         }
+        saveDraftFieldwork();
         loadConfigs();
         if (created) {
             placeAfterAdd(draftName);
@@ -2061,6 +2071,31 @@ public class ProjectTableFieldSettingsBean implements Serializable {
         }
         draftDefaultConceptIds.forEach(id -> options.putIfAbsent(id, new DefaultOption(id, "#" + id)));
         return new ArrayList<>(options.values());
+    }
+
+    /** Whether the mobile (on-site) app shows the open field; a new field starts shown. */
+    private boolean draftFieldwork = true;
+
+    /** The flag stored when the drawer was opened, to tell "left untouched" from "changed". */
+    private boolean draftOriginalFieldwork = true;
+
+    private void loadDraftFieldwork() {
+        draftFieldwork = true;
+        if (draftOriginalName != null && project != null) {
+            draftFieldwork = tableFieldConfigService
+                    .findField(project.getId(), selectedTable, selectedTypeName, draftOriginalName)
+                    .flatMap(field -> formLayoutService.fieldworkOf(project.getId(), selectedTable, selectedTypeName, field.getId()))
+                    .orElse(true);
+        }
+        draftOriginalFieldwork = draftFieldwork;
+    }
+
+    private void saveDraftFieldwork() {
+        if (draftOriginalName == null || draftFieldwork == draftOriginalFieldwork) return;
+        tableFieldConfigService.findField(project.getId(), selectedTable, selectedTypeName, draftOriginalName)
+                .ifPresent(field -> formLayoutService.saveFieldwork(project.getId(), selectedTable, selectedTypeName,
+                        field.getId(), draftFieldwork));
+        draftOriginalFieldwork = draftFieldwork;
     }
 
     private void loadDraftDefault() {

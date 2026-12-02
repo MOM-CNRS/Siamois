@@ -14,7 +14,7 @@ public class SpecimenPanel extends AbstractEntityPanel<SpecimenDTO> {
     private final transient SpecimenService specimenService;
 
     public SpecimenPanel(ApplicationContext context) {
-        super("common.entity.specimen", "bi bi-bucket", "siamois-panel specimen-panel single-panel", "/resources/img/svg/bucket.svg", "specimen", "find", context);
+        super("common.entity.specimen", "bi bi-diamond", "siamois-panel specimen-panel single-panel", "/resources/img/svg/diamond.svg", "specimen", "find", context);
         this.specimenService = context.getBean(SpecimenService.class);
     }
 

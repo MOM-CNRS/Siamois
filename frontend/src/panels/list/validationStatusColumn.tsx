@@ -23,6 +23,8 @@ export function validationStatusColumn(config: EntityTypeConfig<unknown, unknown
   return {
     key: VALIDATION_STATUS_COLUMN_KEY,
     header: t("list.statusHeader"),
+    // Only the icon in the table's header: the cells below already are icons.
+    headerIcon: "bi bi-dash-circle-dotted",
     sortable: true,
     className: "entity-list-panel-status-cell",
     filterOptions: STATUS_OPTIONS,

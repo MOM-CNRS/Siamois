@@ -10,6 +10,6 @@ import org.springframework.stereotype.Component;
 public class SpecimenListPanel extends AbstractListPanel {
 
     public SpecimenListPanel(ApplicationContext context) {
-        super("panel.title.allspecimenunit", "bi bi-bucket", "siamois-panel specimen-panel list-panel", "/resources/img/svg/bucket.svg", "specimen", "find", context);
+        super("panel.title.allspecimenunit", "bi bi-diamond", "siamois-panel specimen-panel list-panel", "/resources/img/svg/diamond.svg", "specimen", "find", context);
     }
 }

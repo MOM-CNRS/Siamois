@@ -201,6 +201,7 @@ public final class CustomFormComposer {
         copy.setRules(col.getRules());
         copy.setUnits(col.getUnits());
         copy.setDefaultValue(col.getDefaultValue());
+        copy.setFieldwork(col.isFieldwork());
         return copy;
     }
 
@@ -253,6 +254,7 @@ public final class CustomFormComposer {
         copy.setRules(col.getRules());
         copy.setUnits(col.getUnits());
         copy.setDefaultValue(col.getDefaultValue());
+        copy.setFieldwork(col.isFieldwork());
         return copy;
     }
 

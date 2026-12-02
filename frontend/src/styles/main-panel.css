@@ -4815,3 +4815,10 @@ div#search-bar .sia-topbar-search-field .sia-search {
 .sia-harris-edge.is-dim {
   opacity: 0.15;
 }
+
+/* "N hidden fields" at the end of a section in field mode. */
+.sia-hidden-fields {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.25rem;
+}

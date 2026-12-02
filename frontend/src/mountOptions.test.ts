@@ -57,6 +57,7 @@ describe("parseMountOptions", () => {
       overviewEntityId: "40",
       overviewOrganizationId: undefined,
       writeMode: true,
+      fieldMode: false,
       goBackUrl: undefined,
       basePath: "/siamois",
       locale: "en",
@@ -64,6 +65,11 @@ describe("parseMountOptions", () => {
       main: { resourceUri: "/action-unit/12", title: "Fouille", bookmarked: true },
       overview: { resourceUri: "/recording-unit/40", title: "UE 40", bookmarked: false },
     });
+  });
+
+  it("reads the field mode from data-field-mode, office mode by default", () => {
+    expect(parseMountOptions({ ...dataset, fieldMode: "true" }, noActions).fieldMode).toBe(true);
+    expect(parseMountOptions({ ...dataset, fieldMode: undefined }, noActions).fieldMode).toBe(false);
   });
 
   it("has no overview chrome without an overview resource, and read mode by default", () => {

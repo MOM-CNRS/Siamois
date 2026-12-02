@@ -225,6 +225,14 @@
                     </h:panelGroup>
 
 
+                    <div class="ptc-drawer-field">
+                        <div class="ptc-checkbox-row">
+                            <p:selectBooleanCheckbox id="draftFieldwork" value="#{projectTableFieldSettingsBean.draftFieldwork}"/>
+                            <p:outputLabel for="draftFieldwork" value="#{langBean.msg('projectTables.drawer.fieldwork')}"/>
+                        </div>
+                        <div class="ptc-field-hint">#{langBean.msg('projectTables.drawer.fieldworkHint')}</div>
+                    </div>
+
                     <h:panelGroup layout="block">
                     <div class="ptc-drawer-field">
                         <label class="ptc-drawer-label" for="fieldEditForm:draftDescription">#{projectTableFieldSettingsBean.draftMeasurement ? langBean.msg('projectTables.drawer.measure.comment') : langBean.msg('projectTables.drawer.description')} #{langBean.msg('projectTables.drawer.descriptionOptional')}</label>

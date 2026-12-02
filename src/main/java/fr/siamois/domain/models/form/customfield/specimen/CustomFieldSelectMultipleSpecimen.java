@@ -21,7 +21,7 @@ public class CustomFieldSelectMultipleSpecimen extends CustomField {
 
     @Override
     public String getIcon() {
-        return "bi bi-bucket";
+        return "bi bi-diamond";
     }
 
 }

@@ -45,6 +45,7 @@ public final class FormLayoutComposer {
                         .rules(item.rules())
                         .units(item.units())
                         .defaultValue(item.defaultValue())
+                        .fieldwork(item.fieldwork())
                         .build());
             }
         }
