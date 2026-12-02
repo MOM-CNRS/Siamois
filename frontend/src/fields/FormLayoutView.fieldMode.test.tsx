@@ -98,6 +98,20 @@ describe("FormLayoutView in field mode", () => {
     expect(setFieldwork).toHaveBeenCalledWith(fields["2"], true);
   });
 
+  it("puts the switch back when the field cannot be shown", async () => {
+    const setFieldwork = vi.fn().mockRejectedValue(new Error("boom"));
+    render(true, setFieldwork);
+
+    await act(async () => link()!.click());
+    const hidden = document.body.querySelector('[data-section="hidden"]')!;
+    await act(async () => {
+      (hidden.querySelector('li[data-id="2"] input[type="checkbox"], li[data-id="2"] [role="switch"]') as HTMLElement).click();
+    });
+
+    expect(setFieldwork).toHaveBeenCalledWith(fields["2"], true);
+    expect(link()?.textContent).toContain("2");
+  });
+
   it("leaves the switches off for whoever may not configure the project", async () => {
     render(true);
 

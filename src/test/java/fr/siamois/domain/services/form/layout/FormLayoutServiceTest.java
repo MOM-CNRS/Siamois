@@ -438,6 +438,56 @@ class FormLayoutServiceTest {
                 .isInstanceOf(java.util.NoSuchElementException.class);
     }
 
+    @Test
+    void fieldworkOfAFieldIsReadBackFromTheLayout() {
+        FormConfig config = config(1L);
+        FormConfigGroup group = group(10L, config, "G", 0);
+        FieldFormConfig shown = row(config, field(1L, "fa"), group, FieldWidth.QUARTER, true, false, null);
+        FieldFormConfig hidden = row(config, field(2L, "fb"), group, FieldWidth.QUARTER, true, false, null);
+        hidden.setFieldwork(false);
+        when(tableFieldConfigService.findFormConfig(5L, TABLE, "Type")).thenReturn(Optional.of(config));
+        when(groupRepository.findAllByFormConfigIdOrderByPosition(1L)).thenReturn(List.of(group));
+        when(fieldFormConfigRepository.findAllByFormConfigId(1L)).thenReturn(List.of(shown, hidden));
+
+        assertThat(service.fieldworkOf(5L, TABLE, "Type", 1L)).contains(true);
+        assertThat(service.fieldworkOf(5L, TABLE, "Type", 2L)).contains(false);
+        assertThat(service.fieldworkOf(5L, TABLE, "Type", 404L)).isEmpty();
+    }
+
+    @Test
+    void theFieldworkFlagOfAFieldIsStoredOnItsRow() {
+        FormConfig config = laidOutConfig();
+        FieldFormConfig fa = row(config, field(1L, "fa"), group(10L, config, "A", 0), FieldWidth.QUARTER, true, false, null);
+        when(fieldFormConfigRepository.findAllByFormConfigId(1L)).thenReturn(List.of(fa));
+
+        service.saveFieldwork(5L, TABLE, "Type", 1L, false);
+
+        assertThat(fa.isFieldwork()).isFalse();
+        verify(fieldFormConfigRepository).save(fa);
+    }
+
+    @Test
+    void aFieldLockedByTheInstitutionKeepsItsFieldworkFlag() {
+        FormConfig config = laidOutConfig();
+        FieldFormConfig fa = row(config, field(1L, "fa"), group(10L, config, "A", 0), FieldWidth.QUARTER, true, false, null);
+        fa.setInstitutionLocked(true);
+        when(fieldFormConfigRepository.findAllByFormConfigId(1L)).thenReturn(List.of(fa));
+
+        service.saveFieldwork(5L, TABLE, "Type", 1L, false);
+
+        assertThat(fa.isFieldwork()).isTrue();
+        verify(fieldFormConfigRepository, never()).save(fa);
+    }
+
+    @Test
+    void aFieldworkFlagForAnUnknownFieldIsRefused() {
+        laidOutConfig();
+        when(fieldFormConfigRepository.findAllByFormConfigId(1L)).thenReturn(List.of());
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.saveFieldwork(5L, TABLE, "Type", 9L, false))
+                .isInstanceOf(java.util.NoSuchElementException.class);
+    }
+
     private static FormConfig config(long id) {
         FormConfig config = new FormConfig();
         config.setId(id);
