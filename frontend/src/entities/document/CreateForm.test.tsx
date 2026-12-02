@@ -11,7 +11,7 @@ import type {CreatePrefill} from "../shared/types";
 
 
 vi.mock("../shared/typeCatalog", () => ({ getEffectiveForm: vi.fn(), fetchTypesCatalog: vi.fn() }));
-vi.mock("./api", () => ({ createDocument: vi.fn(), uploadDocumentFile: vi.fn() }));
+vi.mock("./api", () => ({ createDocument: vi.fn(), patchDocumentAnswers: vi.fn(), uploadDocumentFile: vi.fn() }));
 // The project picker (useCreateProject) searches on focus when the list has no project of its own.
 vi.mock("../shared/creatableProjects", () => ({ searchCreatableProjects: vi.fn().mockResolvedValue({ data: [] }) }));
 

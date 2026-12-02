@@ -5,22 +5,25 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import type {FieldResource} from "../../fields/types";
 import type {FieldRendererProps} from "../../fields/registry";
 import {FindCreateForm} from "./CreateForm";
-import {getEffectiveForm} from "../shared/typeCatalog";
-import {createFind} from "./api";
+import {fetchTypesCatalog, getEffectiveForm} from "../shared/typeCatalog";
+import {createFind, patchFindAnswers} from "./api";
+import type {CreatePrefill} from "../shared/types";
 import {fetchList} from "../shared/listApi";
 
 
-vi.mock("../shared/typeCatalog", () => ({ getEffectiveForm: vi.fn() }));
-vi.mock("./api", () => ({ createFind: vi.fn() }));
+vi.mock("../shared/typeCatalog", () => ({ getEffectiveForm: vi.fn(), fetchTypesCatalog: vi.fn() }));
+const notify = vi.hoisted(() => ({ warn: vi.fn(), info: vi.fn(), error: vi.fn(), success: vi.fn() }));
+vi.mock("../../notify/NotifyProvider", () => ({ useNotify: () => notify, useToastOnChange: () => {} }));
+vi.mock("./api", () => ({ createFind: vi.fn(), patchFindAnswers: vi.fn() }));
 vi.mock("../shared/listApi", () => ({ fetchList: vi.fn() }));
 // The project picker (useCreateProject) searches on focus when the list has no project of its own.
 vi.mock("../shared/creatableProjects", () => ({ searchCreatableProjects: vi.fn().mockResolvedValue({ data: [] }) }));
 
 // Same reduction as the other CreateForm test files: the concept picker is exercised elsewhere.
 vi.mock("../../fields/renderers", () => ({
-  SelectOneConceptRenderer: ({ onChange }: FieldRendererProps) => (
+  SelectOneConceptRenderer: ({ onChange, value }: FieldRendererProps) => (
     <button type="button" data-testid="pick-type" onClick={() => onChange({ resourceId: "12", resourceType: "concepts", label: "Lot" })}>
-      Choisir une catégorie
+      {value ? `Type : ${(value as { label?: string }).label}` : "Choisir une catégorie"}
     </button>
   ),
 }));
@@ -85,6 +88,10 @@ function submitButton(): HTMLButtonElement {
 
 beforeEach(() => {
   localStorage.clear();
+  vi.mocked(fetchTypesCatalog).mockResolvedValue({ data: [{ id: "12", concept: { resolvedLabel: "Lot" } }] } as never);
+  vi.mocked(patchFindAnswers).mockReset();
+  vi.mocked(patchFindAnswers).mockResolvedValue({} as never);
+  Object.values(notify).forEach((fn) => fn.mockReset());
   mockedGetFindEffectiveForm.mockReset();
   mockedGetFindEffectiveForm.mockResolvedValue({ layoutJson: "[]", fields: { "-201": typeField } });
   mockedCreateFind.mockReset();
@@ -196,5 +203,52 @@ describe("FindCreateForm", () => {
     await act(async () => cancelButton.click());
 
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  describe("created from a filtered list", () => {
+    const materialField: FieldResource = { id: "-310", resourceType: "fields", label: "Matériau", answerType: "SELECT_ONE", isSystemField: false };
+    const prefill: CreatePrefill = {
+      typeId: "12",
+      typeFromFilter: true,
+      filters: { "-310": { op: "in", v: ["4"] } },
+      recordingUnit: { id: "31", label: "INST-PROJ-UE31" },
+    };
+
+    async function createWith(prefillValue: CreatePrefill) {
+      mockedCreateFind.mockResolvedValue({ resourceType: "finds", id: "90" } as never);
+      mockedGetFindEffectiveForm.mockResolvedValue({ layoutJson: "[]", fields: { "-201": typeField, "-310": materialField } });
+      const onCreated = vi.fn();
+      act(() => {
+        root.render(
+          <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            <FindCreateForm organizationId={7} scope={{ entityType: "project", id: 5 }} prefill={prefillValue} onCreated={onCreated} onCancel={vi.fn()} />
+          </QueryClientProvider>,
+        );
+      });
+      await flush();
+      await flush();
+      await act(async () => {
+        submitButton().dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      });
+      await flush();
+      return onCreated;
+    }
+
+    it("picks the filter's type, says so, and writes the values the filters pin once the mobilier exists", async () => {
+      const onCreated = await createWith(prefill);
+
+      expect(container.textContent).toContain("Type pré-rempli depuis le filtre");
+      expect(mockedCreateFind).toHaveBeenCalledWith({ recordingUnitId: "31", typeId: "12" });
+      expect(vi.mocked(patchFindAnswers)).toHaveBeenCalledWith("90", { "-310": { value: "4" } });
+      expect(onCreated).toHaveBeenCalledWith("90");
+    });
+
+    it("names the value the server refuses, and the creation holds", async () => {
+      vi.mocked(patchFindAnswers).mockRejectedValue(new Error("400"));
+      const onCreated = await createWith(prefill);
+
+      expect(onCreated).toHaveBeenCalledWith("90");
+      expect(notify.warn).toHaveBeenCalledWith(expect.stringContaining("Matériau"));
+    });
   });
 });

@@ -3,7 +3,7 @@ import {CreateFormField} from "../../components/create/CreateFormShell";
 import {CreateLinkField} from "../../components/create/CreateLinkField";
 import {TypeOnlyCreateForm} from "../../components/create/TypeOnlyCreateForm";
 import type {CreateFormContext} from "../shared/types";
-import {createDocument, uploadDocumentFile} from "./api";
+import {createDocument, patchDocumentAnswers, uploadDocumentFile} from "./api";
 import {t} from "../../i18n";
 
 // A document is created in a project with its type, and optionally its file (sent once the
@@ -18,6 +18,7 @@ export function DocumentCreateForm(ctx: CreateFormContext) {
       entityType="document"
       title={t("create.newDocument")}
       typesSegment="document-types"
+      patchAnswers={patchDocumentAnswers}
       create={async (body) => {
         const created = await createDocument({
           ...body,

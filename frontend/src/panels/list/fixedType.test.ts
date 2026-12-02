@@ -15,3 +15,10 @@ describe("fixedTypeOf", () => {
     expect(fixedTypeOf(undefined, undefined)).toBeUndefined();
   });
 });
+
+describe("fixedTypeOf on the filters a user set", () => {
+  it("reads the same single-type filter, whatever its origin", () => {
+    const userFilters = { type: { op: "in" as const, v: ["9"], labels: { "9": "Tesson" } }, name: { op: "contains" as const, v: "a" } };
+    expect(fixedTypeOf(userFilters, undefined)).toBe("9");
+  });
+});

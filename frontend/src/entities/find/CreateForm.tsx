@@ -9,13 +9,14 @@ import {NoTypeHint} from "../../components/create/NoTypeHint";
 import type {FieldResource} from "../../fields/types";
 import type {CreateFormContext} from "../shared/types";
 import {fetchList} from "../shared/listApi";
-import {createFind} from "./api";
+import {createFind, patchFindAnswers} from "./api";
 import {getEffectiveForm} from "../shared/typeCatalog";
 import {queryKeys} from "../../api/queryKeys";
 import {referenceTargetOf} from "../../fields/optionSources";
 import {useCreateProject} from "../../components/create/useCreateProject";
 import {readLastSubmitted, writeLastSubmitted} from "../../components/create/lastSubmitted";
 import {useCreateFields} from "../../components/create/useCreateFields";
+import {useFilterCreation} from "../../components/create/useFilterCreation";
 import {useSuggestedIdentifier} from "../../components/create/useSuggestedIdentifier";
 import {messageForError} from "../../api/errors";
 import {t} from "../../i18n";
@@ -77,8 +78,10 @@ export function FindCreateForm({ organizationId, scope, prefill, onCreated, onCa
 
   const { options: declaredTypes, loaded: typesLoaded } = useDeclaredTypesState("find-types", projectId);
 
-  // The type of the last creation is picked again once the project's types are known (still changeable).
+  // The type the list is filtered on, else the one of the last creation, is picked once the project's types are
+  // known (still changeable).
   const [lastType] = useState(() => readLastSubmitted<string>("find.type"));
+  const prefilledType = prefill?.typeId ?? lastType;
   const appliedLastType = useRef(false);
   useEffect(() => {
     appliedLastType.current = false;
@@ -90,11 +93,11 @@ export function FindCreateForm({ organizationId, scope, prefill, onCreated, onCa
   );
 
   useEffect(() => {
-    if (lastType == null || appliedLastType.current || !typeField || !typesLoaded) return;
+    if (prefilledType == null || appliedLastType.current || !typeField || !typesLoaded) return;
     appliedLastType.current = true;
-    const option = declaredTypes.find((o) => o.id === lastType);
+    const option = declaredTypes.find((o) => o.id === prefilledType);
     if (option) setType({ resourceId: option.id, resourceType: referenceTargetOf(typeField).resourceType, label: option.label });
-  }, [lastType, typeField, typesLoaded, declaredTypes]);
+  }, [prefilledType, typeField, typesLoaded, declaredTypes]);
 
   async function searchRecordingUnits(e: AutoCompleteCompleteEvent) {
     if (projectId == null) return;
@@ -116,7 +119,9 @@ export function FindCreateForm({ organizationId, scope, prefill, onCreated, onCa
     projectId,
     typeId: type?.resourceId,
     organizationId,
+    filters: prefill?.filters,
   });
+  const finishFilterCreation = useFilterCreation(prefill);
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -125,6 +130,16 @@ export function FindCreateForm({ organizationId, scope, prefill, onCreated, onCa
         typeId: type!.resourceId,
         ...identifier.chosen,
         ...(Object.keys(extra.answers).length > 0 ? { answers: extra.answers } : {}),
+      }).then(async (created) => {
+        await finishFilterCreation({
+          id: created.id,
+          patch: patchFindAnswers,
+          answers: extra.filterAnswers,
+          ruleRefused: extra.ruleRefused,
+          labelOf: extra.labelOf,
+          typeId: type!.resourceId,
+        });
+        return created;
       }),
     onSuccess: (created) => {
       extra.remember();
@@ -183,6 +198,7 @@ export function FindCreateForm({ organizationId, scope, prefill, onCreated, onCa
         {projectId != null && typesLoaded && declaredTypes.length === 0 ? (
           <NoTypeHint kind="find" projectId={projectId} />
         ) : typeField ? (
+          <>
           <SelectOneConceptRenderer
             field={typeField}
             value={type}
@@ -192,6 +208,10 @@ export function FindCreateForm({ organizationId, scope, prefill, onCreated, onCa
             declaredOptions={declaredTypes}
             onChange={(v) => setType(v as ConceptPick | null)}
           />
+          {prefill?.typeFromFilter && type != null && type.resourceId === prefill.typeId && (
+            <span className="sia-create-form-hint">{t("create.typeFromFilter")}</span>
+          )}
+          </>
         ) : (
           <span className="sia-create-form-hint">{projectId == null ? t("create.chooseProjectFirst") : t("common.loading")}</span>
         )}

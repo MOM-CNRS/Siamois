@@ -221,6 +221,23 @@ hr.sidebar-divider {
     margin-top: auto;
 }
 
+/* The part of the sidebar under the logo: it takes the remaining height and scrolls when it does not fit
+   (a zoomed page, a short window). min-height: 0 lets a flex child shrink below its content. */
+.sidebar-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+/* The settings sidebar has no logo to keep: all of it scrolls. */
+#sidebarSettings {
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
 .sidebar-footer-bottom-section {
     justify-items: center;
 }

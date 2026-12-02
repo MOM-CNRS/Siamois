@@ -343,19 +343,26 @@ describe("EntityListPanel creating from a typed tab", () => {
   it("creates entities of the one type the tab is filtered on", async () => {
     await openCreate({ fixedFilters: { type: { op: "in", v: ["42"] } }, createPrefill: { project: { id: 5, label: "P" } } as never });
 
-    expect(last(prefills)).toEqual({ project: { id: 5, label: "P" }, typeId: "42" });
+    expect(last(prefills)).toMatchObject({
+      project: { id: 5, label: "P" },
+      typeId: "42",
+      typeFromFilter: true,
+      filters: { type: { op: "in", v: ["42"] } },
+    });
   });
 
   it("recognizes the type field by its binding in the catalog", async () => {
     await openCreate({ fixedFilters: { "-7": { op: "in", v: ["8"] } } });
 
-    expect(last(prefills)).toEqual({ typeId: "8" });
+    expect(last(prefills)).toMatchObject({ typeId: "8", typeFromFilter: true, filters: { "-7": { op: "in", v: ["8"] } } });
   });
 
   it("chooses no type when the tab is filtered on several", async () => {
     await openCreate({ fixedFilters: { type: { op: "in", v: ["42", "43"] } } });
 
-    expect(last(prefills)).toBeUndefined();
+    // No type is chosen, but the filters still go along: the other fields they pin are applied.
+    expect(last(prefills)).toMatchObject({ filters: { type: { op: "in", v: ["42", "43"] } } });
+    expect(last(prefills)?.typeId).toBeUndefined();
   });
 
   it("keeps the caller's prefill untouched without a fixed type", async () => {

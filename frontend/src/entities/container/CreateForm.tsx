@@ -1,6 +1,6 @@
 import {TypeOnlyCreateForm} from "../../components/create/TypeOnlyCreateForm";
 import type {CreateFormContext} from "../shared/types";
-import {createContainer} from "./api";
+import {createContainer, patchContainerAnswers} from "./api";
 import {t} from "../../i18n";
 
 // ContainerNewUnitForm only requires a type; spatial unit, dimensions and weight are edited
@@ -13,6 +13,7 @@ export function ContainerCreateForm(ctx: CreateFormContext) {
       title={t("create.newContainer")}
       typesSegment="container-types"
       create={createContainer}
+      patchAnswers={patchContainerAnswers}
     />
   );
 }

@@ -5,6 +5,7 @@ import {renderAnswerCell, renderAnswerValue} from "./display";
 import {FileCell, type StoredFile} from "./FileCell";
 import {InlineBooleanCell} from "./InlineBooleanCell";
 import {useCanEdit} from "../panels/pane/writeMode";
+import {emptyPromptFor} from "./emptyPrompt";
 import {describeIncoherence} from "./incoherence";
 import {hasFieldRenderer} from "./registry";
 import {isRelationField, stratigraphyPositionOf} from "./stratigraphy";
@@ -121,7 +122,7 @@ export function FieldEditCell<TRow extends { id?: string | number }>({
         {incoherences.length > 0 && (
           <i className="bi bi-exclamation-triangle-fill field-value-cell-warning" aria-label={t("list.incoherent")} />
         )}
-        {content || <span className="field-value-cell-empty">—</span>}
+        {content || <EmptyValue field={field} />}
       </span>
       <CellEditOverlay
         target={editTarget}
@@ -133,4 +134,10 @@ export function FieldEditCell<TRow extends { id?: string | number }>({
       />
     </>
   );
+}
+
+// An empty editable field invites to fill it in; one with no invitation keeps the dash.
+function EmptyValue({ field }: Readonly<{ field: FieldResource }>) {
+  const prompt = emptyPromptFor(field);
+  return prompt ? <span className="field-value-cell-empty field-value-cell-prompt">{prompt}</span> : <span className="field-value-cell-empty">—</span>;
 }

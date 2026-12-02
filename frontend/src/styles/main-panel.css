@@ -1015,6 +1015,16 @@ body .entity-detail-panel .p-tabview .p-tabview-panels .p-tabview-panel:has(> .s
   color: var(--text-light, #6b7280);
 }
 
+/* An empty editable field: an invitation (« Écrire ici », « Lier une UE »), not a value. */
+.sia-fiche-tab .field-value-cell-prompt {
+  font-style: italic;
+  opacity: 0.75;
+}
+.sia-fiche-tab .field-value-cell-editable:hover .field-value-cell-prompt,
+.sia-fiche-tab .field-value-cell-editable:focus-visible .field-value-cell-prompt {
+  opacity: 1;
+}
+
 /* Narrow fiche (a phone, or a squeezed overview): one field per row, the label on the left over a third of the
    width and the value beside it, each on a single line cropped with an ellipsis. Keyed to the fiche's own width,
    like the column grid above, below the 400px at which that grid starts putting fields side by side. */

@@ -132,7 +132,7 @@ export function FileCell({ documentId, file, editable, onChanged }: FileCellProp
           {file.size != null && <span className="file-cell-size"> ({formatFileSize(file.size)})</span>}
         </span>
       ) : (
-        <span className="field-value-cell-empty">{editable ? "—" : t("file.none")}</span>
+        <span className={`field-value-cell-empty${editable ? " field-value-cell-prompt" : ""}`}>{editable ? t("field.empty.file") : t("file.none")}</span>
       )}
 
       <span className="file-cell-actions">

@@ -2,11 +2,14 @@ import {type ReactNode, useCallback, useMemo, useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {queryKeys} from "../../api/queryKeys";
 import {getEffectiveForm} from "../../entities/shared/typeCatalog";
-import type {CreatableKind} from "../../entities/shared/types";
+import type {CreatableKind, FilterValue} from "../../entities/shared/types";
 import {getFieldRenderer} from "../../fields/registry";
 import {type AnswerInputBody, type FieldResource, toAnswerInput} from "../../fields/types";
 import {formatDateAnswer} from "../../fields/dateAnswer";
 import {CreateFormField} from "./CreateFormShell";
+import {filterAnswers} from "../../panels/list/filterAnswers";
+import {withoutRuleViolations} from "../../panels/list/filterAnswerRules";
+import {type FormLayoutCol, parseLayout} from "../../fields/layout";
 
 const STORAGE_PREFIX = "siamois.create.last.";
 
@@ -58,6 +61,7 @@ export function useCreateFields({
   projectId,
   typeId,
   organizationId,
+  filters,
 }: {
   kind: CreatableKind;
   segment: string;
@@ -66,7 +70,9 @@ export function useCreateFields({
   projectId: string | null | undefined;
   typeId: string | null | undefined;
   organizationId?: number;
-}): { fields: ReactNode; answers: Record<string, AnswerInputBody>; remember: () => void } {
+  // The filters of the list the creation starts from: what they pin to one value is answered, form field or not.
+  filters?: Record<string, FilterValue>;
+}): { fields: ReactNode; answers: Record<string, AnswerInputBody>; filterAnswers: Record<string, AnswerInputBody>; ruleRefused: string[]; labelOf: (fieldId: string) => string; remember: () => void } {
   const [values, setValues] = useState<Record<string, unknown>>(() => readRemembered(kind));
 
   const form = useQuery({
@@ -99,6 +105,21 @@ export function useCreateFields({
     return body;
   }, [offered, valueOf]);
 
+  // The form's own fields win over a filter on the same field: the user saw them and may have changed them. What
+  // the form's rules would refuse (a field they disable, a broken ordering) is dropped here, not left to the server.
+  const fromFilters = useMemo(() => {
+    const offeredIds = new Set(offered.map(({ field }) => field.id));
+    const pinned = filterAnswers(filters, Object.values(form.data?.fields ?? {}));
+    const candidates = Object.fromEntries(Object.entries(pinned).filter(([id]) => !offeredIds.has(id)));
+    let columns: FormLayoutCol[] = [];
+    try {
+      columns = parseLayout(form.data?.layoutJson ?? "").flatMap((p) => p.rows.flatMap((r) => r.columns));
+    } catch {
+      // A layout that does not parse has no rules to apply: the server's own check remains.
+    }
+    return withoutRuleViolations(candidates, answers, columns, typeId);
+  }, [filters, form.data, offered, answers, typeId]);
+
   const remember = useCallback(() => {
     const next = { ...readRemembered(kind) };
     for (const { binding } of offered) {
@@ -126,5 +147,8 @@ export function useCreateFields({
     );
   });
 
-  return { fields, answers, remember };
+  const labelOf = (fieldId: string) =>
+    Object.values(form.data?.fields ?? {}).find((f) => f.id === fieldId)?.label ?? fieldId;
+
+  return { fields, answers, filterAnswers: fromFilters.kept, ruleRefused: fromFilters.refused, labelOf, remember };
 }

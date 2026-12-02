@@ -13,6 +13,7 @@ import {useCreateProject} from "./useCreateProject";
 import {useSuggestedIdentifier} from "./useSuggestedIdentifier";
 import {readLastSubmitted, writeLastSubmitted} from "./lastSubmitted";
 import {useCreateFields} from "./useCreateFields";
+import {useFilterCreation} from "./useFilterCreation";
 import type {AnswerInputBody} from "../../fields/types";
 import {messageForError} from "../../api/errors";
 import {t} from "../../i18n";
@@ -37,6 +38,8 @@ export interface TypeOnlyCreateFormProps extends CreateFormContext {
   extraFieldBindings?: readonly string[];
   // Those of the extra fields that are dates starting at now rather than at the last submission.
   nowFieldBindings?: readonly string[];
+  // How the entity takes answers once created: what the list's filters pin down is patched in right after the creation.
+  patchAnswers?: (id: string | number, answers: Record<string, AnswerInputBody>) => Promise<unknown>;
   // Read-only lines under the type: what the creation is linked to (a prefilled parent…).
   children?: ReactNode;
   // The recording unit the new one is created under: the suggested identifier renders its tokens.
@@ -58,6 +61,7 @@ export function TypeOnlyCreateForm({
   extraFieldBindings,
   nowFieldBindings,
   parentRecordingUnitId,
+  patchAnswers,
   organizationId,
   scope,
   prefill,
@@ -71,6 +75,7 @@ export function TypeOnlyCreateForm({
     setType(null);
   }, [projectId]);
   const [error, setError] = useState<string | null>(null);
+  const finishFilterCreation = useFilterCreation(prefill);
   const [lastType] = useState(() => readLastSubmitted<string>(`${entityType}.type`) ?? undefined);
   const identifier = useSuggestedIdentifier(entityType, projectId, type?.resourceId, parentRecordingUnitId);
 
@@ -108,6 +113,7 @@ export function TypeOnlyCreateForm({
     projectId,
     typeId: type?.resourceId,
     organizationId,
+    filters: prefill?.filters,
   });
 
   const mutation = useMutation({
@@ -117,6 +123,18 @@ export function TypeOnlyCreateForm({
         typeId: type!.resourceId,
         ...identifier.chosen,
         ...(Object.keys(extra.answers).length > 0 ? { answers: extra.answers } : {}),
+      }).then(async (created) => {
+        // What the filters pin is written after the creation, never with it: a value the form's rules refuse
+        // must not stop the entity from being created. The refused ones are named, the rest is kept.
+        await finishFilterCreation({
+          id: created.id,
+          patch: patchAnswers,
+          answers: extra.filterAnswers,
+          ruleRefused: extra.ruleRefused,
+          labelOf: extra.labelOf,
+          typeId: type!.resourceId,
+        });
+        return created;
       }),
     onSuccess: (created) => {
       extra.remember();
@@ -146,6 +164,7 @@ export function TypeOnlyCreateForm({
         {projectId != null && typesLoaded && declaredTypes.length === 0 ? (
           <NoTypeHint kind={entityType} projectId={projectId} />
         ) : typeField ? (
+          <>
           <SelectOneConceptRenderer
             field={typeField}
             value={type}
@@ -155,6 +174,10 @@ export function TypeOnlyCreateForm({
             declaredOptions={declaredTypes}
             onChange={(v) => setType(v as ConceptPick | null)}
           />
+          {prefill?.typeFromFilter && type != null && type.resourceId === prefill.typeId && (
+            <span className="sia-create-form-hint">{t("create.typeFromFilter")}</span>
+          )}
+          </>
         ) : (
           <span className="sia-create-form-hint">{projectId == null ? t("create.chooseProjectFirst") : t("common.loading")}</span>
         )}
