@@ -1,6 +1,6 @@
 import {TypeOnlyCreateForm} from "../../components/create/TypeOnlyCreateForm";
 import type {CreateFormContext} from "../shared/types";
-import {createStudy} from "./api";
+import {createStudy, patchStudyAnswers} from "./api";
 import {t} from "../../i18n";
 
 // A study is created in a project with nothing but its type: the server numbers it, and everything
@@ -13,6 +13,7 @@ export function StudyCreateForm(ctx: CreateFormContext) {
       title={t("create.newStudy")}
       typesSegment="study-types"
       create={createStudy}
+      patchAnswers={patchStudyAnswers}
     />
   );
 }

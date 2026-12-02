@@ -224,6 +224,12 @@ export interface CreatePrefill {
   // The type (the id of a type declared in the project) the new entity gets: a list tab filtered on one type
   // creates entities of that type.
   typeId?: string;
+  // The type comes from the list's filters (not from the context): the form says so, and warns when the user picks
+  // another one, since the new entity then falls outside the filter.
+  typeFromFilter?: boolean;
+  // The filters of the list the creation starts from: the fields they pin to one value start with it (filterAnswers),
+  // shown in the form or not.
+  filters?: Record<string, FilterValue>;
 }
 
 // The DocumentCreateRequest list a document is linked to its entity through.

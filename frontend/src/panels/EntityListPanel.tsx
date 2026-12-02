@@ -158,8 +158,13 @@ export function EntityListPanel(props: EntityListPanelProps) {
   );
 }
 
-function prefillWithIdIfSet(fixedTypeId: string | undefined, createPrefill: CreatePrefill | undefined) {
-  return fixedTypeId ? {...createPrefill, typeId: fixedTypeId} : createPrefill;
+function prefillFromFilters(
+  filteredTypeId: string | undefined,
+  filters: Record<string, FilterValue>,
+  createPrefill: CreatePrefill | undefined,
+): CreatePrefill | undefined {
+  const withFilters = Object.keys(filters).length > 0 ? {...createPrefill, filters} : createPrefill;
+  return filteredTypeId ? {...withFilters, typeId: filteredTypeId, typeFromFilter: true} : withFilters;
 }
 
 /**
@@ -223,9 +228,11 @@ function EntityListPanelBody({
   // The geometry column the map places the rows by: one of the catalog's geometry columns, the entity's own by default.
   const geometryOptions = useMemo(() => mapGeometryOptions(catalog?.fields), [catalog]);
   const mapGeometry = resolveMapGeometry(prefs.mapGeometry, geometryOptions);
-  // A tab filtered on exactly one type creates entities of that type.
+  // A tab filtered on exactly one type creates entities of that type; so does a list the user filtered on one
+  // type (the fixed filters of a tab win over the user's on the same key).
   const fixedTypeId = fixedTypeOf(fixedFilters, catalog);
-  const createPrefillWithType = prefillWithIdIfSet(fixedTypeId, createPrefill);
+  const filteredTypeId = fixedTypeId ?? fixedTypeOf(state.filters, catalog);
+  const createPrefillWithType = prefillFromFilters(filteredTypeId, {...state.filters, ...fixedFilters}, createPrefill);
 
   useFiltersListener(state.filters, onFiltersChange);
   useSeedSearch(seed, table);

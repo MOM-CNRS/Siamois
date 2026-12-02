@@ -1,7 +1,7 @@
 import {CreateLinkField} from "../../components/create/CreateLinkField";
 import {TypeOnlyCreateForm} from "../../components/create/TypeOnlyCreateForm";
 import type {CreateFormContext} from "../shared/types";
-import {createRecordingUnit} from "./api";
+import {createRecordingUnit, patchRecordingUnitAnswers} from "./api";
 import {t} from "../../i18n";
 
 // The optional fields offered with the type: place, author, opening date — pre-filled with the last submission.
@@ -23,6 +23,7 @@ export function RecordingUnitCreateForm(ctx: CreateFormContext) {
       title={t("create.newRecordingUnit")}
       typesSegment="recording-unit-types"
       parentRecordingUnitId={prefill?.parent?.id}
+      patchAnswers={patchRecordingUnitAnswers}
       extraFieldBindings={EXTRA_FIELDS}
       nowFieldBindings={NOW_FIELDS}
       create={(body) =>

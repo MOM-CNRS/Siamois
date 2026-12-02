@@ -13,10 +13,12 @@ import {useCreateProject} from "./useCreateProject";
 import {useSuggestedIdentifier} from "./useSuggestedIdentifier";
 import {readLastSubmitted, writeLastSubmitted} from "./lastSubmitted";
 import {useCreateFields} from "./useCreateFields";
+import {applyFilterAnswers} from "./applyFilterAnswers";
+import {statusFilterHidesNewEntity} from "../../panels/list/filterAnswers";
 import type {AnswerInputBody} from "../../fields/types";
 import {messageForError} from "../../api/errors";
 import {t} from "../../i18n";
-import {useToastOnChange} from "../../notify/NotifyProvider";
+import {useNotify, useToastOnChange} from "../../notify/NotifyProvider";
 
 interface ConceptPick {
   resourceId: string;
@@ -37,6 +39,8 @@ export interface TypeOnlyCreateFormProps extends CreateFormContext {
   extraFieldBindings?: readonly string[];
   // Those of the extra fields that are dates starting at now rather than at the last submission.
   nowFieldBindings?: readonly string[];
+  // How the entity takes answers once created: what the list's filters pin down is patched in right after the creation.
+  patchAnswers?: (id: string | number, answers: Record<string, AnswerInputBody>) => Promise<unknown>;
   // Read-only lines under the type: what the creation is linked to (a prefilled parent…).
   children?: ReactNode;
   // The recording unit the new one is created under: the suggested identifier renders its tokens.
@@ -58,6 +62,7 @@ export function TypeOnlyCreateForm({
   extraFieldBindings,
   nowFieldBindings,
   parentRecordingUnitId,
+  patchAnswers,
   organizationId,
   scope,
   prefill,
@@ -71,6 +76,7 @@ export function TypeOnlyCreateForm({
     setType(null);
   }, [projectId]);
   const [error, setError] = useState<string | null>(null);
+  const notify = useNotify();
   const [lastType] = useState(() => readLastSubmitted<string>(`${entityType}.type`) ?? undefined);
   const identifier = useSuggestedIdentifier(entityType, projectId, type?.resourceId, parentRecordingUnitId);
 
@@ -108,6 +114,7 @@ export function TypeOnlyCreateForm({
     projectId,
     typeId: type?.resourceId,
     organizationId,
+    filters: prefill?.filters,
   });
 
   const mutation = useMutation({
@@ -117,11 +124,22 @@ export function TypeOnlyCreateForm({
         typeId: type!.resourceId,
         ...identifier.chosen,
         ...(Object.keys(extra.answers).length > 0 ? { answers: extra.answers } : {}),
+      }).then(async (created) => {
+        // What the filters pin is written after the creation, never with it: a value the form's rules refuse
+        // must not stop the entity from being created. The refused ones are named, the rest is kept.
+        if (patchAnswers) {
+          const refused = [...extra.ruleRefused, ...(await applyFilterAnswers(patchAnswers, created.id, extra.filterAnswers))];
+          if (refused.length > 0) notify.warn(t("create.filterAnswersIgnored", { fields: refused.map(extra.labelOf).join(", ") }));
+        }
+        return created;
       }),
     onSuccess: (created) => {
       extra.remember();
       rememberProject();
       writeLastSubmitted(`${entityType}.type`, type!.resourceId);
+      // Created with another type than the one the list is filtered on: it will not show in that list.
+      const otherType = prefill?.typeFromFilter && prefill.typeId !== type!.resourceId;
+      if (otherType || statusFilterHidesNewEntity(prefill?.filters)) notify.info(t("create.outsideFilter"));
       onCreated(created.id);
     },
     onError: (err: unknown) => setError(messageForError(err, t("create.failed"))),
@@ -146,6 +164,7 @@ export function TypeOnlyCreateForm({
         {projectId != null && typesLoaded && declaredTypes.length === 0 ? (
           <NoTypeHint kind={entityType} projectId={projectId} />
         ) : typeField ? (
+          <>
           <SelectOneConceptRenderer
             field={typeField}
             value={type}
@@ -155,6 +174,10 @@ export function TypeOnlyCreateForm({
             declaredOptions={declaredTypes}
             onChange={(v) => setType(v as ConceptPick | null)}
           />
+          {prefill?.typeFromFilter && type != null && type.resourceId === prefill.typeId && (
+            <span className="sia-create-form-hint">{t("create.typeFromFilter")}</span>
+          )}
+          </>
         ) : (
           <span className="sia-create-form-hint">{projectId == null ? t("create.chooseProjectFirst") : t("common.loading")}</span>
         )}

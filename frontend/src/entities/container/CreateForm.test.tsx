@@ -10,7 +10,7 @@ import {createContainer} from "./api";
 
 
 vi.mock("../shared/typeCatalog", () => ({ getEffectiveForm: vi.fn() }));
-vi.mock("./api", () => ({ createContainer: vi.fn() }));
+vi.mock("./api", () => ({ createContainer: vi.fn(), patchContainerAnswers: vi.fn() }));
 // The project picker (useCreateProject) searches on focus when the list has no project of its own.
 vi.mock("../shared/creatableProjects", () => ({ searchCreatableProjects: vi.fn().mockResolvedValue({ data: [] }) }));
 

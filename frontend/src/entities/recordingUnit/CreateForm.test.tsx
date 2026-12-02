@@ -11,7 +11,7 @@ import {apiFetch} from "../../api/client";
 
 
 vi.mock("../shared/typeCatalog", () => ({ getEffectiveForm: vi.fn(), fetchTypesCatalog: vi.fn() }));
-vi.mock("./api", () => ({ createRecordingUnit: vi.fn() }));
+vi.mock("./api", () => ({ createRecordingUnit: vi.fn(), patchRecordingUnitAnswers: vi.fn() }));
 // The identifier suggestion (components/create/useSuggestedIdentifier) is the only apiFetch left unmocked.
 vi.mock("../../api/client", () => ({ apiFetch: vi.fn() }));
 vi.mock("../shared/creatableProjects", () => ({ searchCreatableProjects: vi.fn() }));
