@@ -760,89 +760,17 @@
                     gap: 0.45rem;
                     flex: 0 0 auto;
                 }
-                .sia-bulk-apply-bar {
+                .sia-bulk-edit-copy {
                     display: flex;
-                    align-items: stretch;
-                    gap: 0.75rem;
-                    margin: 0 0 0.95rem;
-                    padding: 0.7rem 0.8rem;
-                    border-radius: 12px;
-                    background: linear-gradient(135deg, #f7faf8 0%, #eef5f0 100%);
-                    border: 1px solid #d7e5db;
-                    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
-                }
-                .sia-bulk-apply-bar-icon {
-                    display: inline-flex;
-                    align-items: center;
-                    justify-content: center;
-                    width: 2.15rem;
-                    height: 2.15rem;
-                    margin-top: 0.05rem;
-                    border-radius: 0.55rem;
-                    background: #fff;
-                    border: 1px solid #d5e4da;
-                    color: var(--main-color, #2d6a4f);
-                    flex: 0 0 auto;
-                }
-                .sia-bulk-apply-bar-icon .pi {
-                    font-size: 0.95rem;
-                }
-                .sia-bulk-apply-bar-body {
-                    display: flex;
-                    flex: 1 1 auto;
+                    flex: 1 0 100%;
                     flex-wrap: wrap;
                     align-items: center;
-                    justify-content: space-between;
-                    gap: 0.65rem 0.85rem;
-                    min-width: 0;
+                    gap: 0.5rem;
+                    padding-top: 0.5rem;
+                    border-top: 1px solid #dee2e6;
+                    font-size: 0.8rem;
                 }
-                .sia-bulk-apply-bar-copy {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 0.18rem;
-                    min-width: 0;
-                    flex: 1 1 12rem;
-                }
-                .sia-bulk-apply-bar-title-row {
-                    display: flex;
-                    flex-wrap: wrap;
-                    align-items: center;
-                    gap: 0.4rem;
-                }
-                .sia-bulk-apply-bar-title {
-                    margin: 0;
-                    font-size: 0.84rem;
-                    font-weight: 700;
-                    color: #243028;
-                    line-height: 1.25;
-                }
-                .sia-bulk-apply-bar-count {
-                    display: inline-flex;
-                    align-items: center;
-                    padding: 0.08rem 0.45rem;
-                    border-radius: 999px;
-                    background: #fff;
-                    border: 1px solid #d7e4db;
-                    color: var(--main-color, #2d6a4f);
-                    font-size: 0.68rem;
-                    font-weight: 700;
-                    white-space: nowrap;
-                }
-                .sia-bulk-apply-bar-hint {
-                    margin: 0;
-                    font-size: 0.74rem;
-                    font-weight: 500;
-                    color: #66706a;
-                    line-height: 1.4;
-                }
-                .sia-bulk-apply-bar-actions {
-                    display: inline-flex;
-                    align-items: center;
-                    flex: 0 0 auto;
-                }
-                .sia-bulk-apply-bar-actions .ui-button {
-                    font-size: 0.8rem !important;
-                    font-weight: 650 !important;
+                .sia-bulk-edit-copy .ui-button {
                     white-space: nowrap;
                 }
                 .sia-bulk-mark-cell {
@@ -935,8 +863,9 @@
                 }
                 .sia-bulk-summary-table .ui-datatable-data > tr.ui-state-highlight,
                 .sia-bulk-summary-table .ui-datatable-data > tr.ui-selected {
-                    background: #e8f5ec !important;
-                    box-shadow: inset 3px 0 0 var(--main-color, #2d6a4f);
+                    background: #fff !important;
+                    outline: 2px solid var(--main-color, #2d6a4f);
+                    outline-offset: -2px;
                 }
                 .sia-bulk-summary-table .ui-datatable-data > tr:hover {
                     background: #f3faf6;
@@ -1511,9 +1440,11 @@
                     flex-wrap: wrap;
                     align-items: center;
                     gap: 0.5rem;
-                    padding: 0.5rem 0.65rem;
-                    background: var(--siamois-green-light-100, #eaf5ec);
-                    border-bottom: 1px solid #d7e5db;
+                    margin: 0.5rem 0.65rem;
+                    padding: 0.55rem 0.65rem;
+                    background: #f8f9fa;
+                    border: 1px solid #dee2e6;
+                    border-radius: 6px;
                 }
                 .sia-bulk-edit-count {
                     font-size: 0.8rem;
@@ -1554,7 +1485,7 @@
                     align-items: center;
                     gap: 0.3rem;
                     padding: 0.1rem 0.35rem 0.1rem 0.55rem;
-                    border: 1px solid #cfe3d4;
+                    border: 1px solid #ced4da;
                     border-radius: 999px;
                     background: #fff;
                     font-size: 0.78rem;
@@ -2026,6 +1957,20 @@
                                             </span>
                                         </ui:repeat>
                                     </h:panelGroup>
+                                    <h:panelGroup rendered="#{documentBulkImportBean.applyTargetCount gt 0}" layout="block"
+                                                  styleClass="sia-bulk-edit-copy">
+                                        <span>#{langBean.msg('documents.bulk.copyOpen.label')}</span>
+                                        <p:commandButton value="#{langBean.msg('documents.bulk.copyOpen.button')}"
+                                                         action="#{documentBulkImportBean.applyConceptsToMarked}"
+                                                         icon="pi pi-copy"
+                                                         process="@this"
+                                                         update="bulkDocumentImport:listFilters bulkDocumentImport:listCount bulkDocumentImport:rowsTable bulkDocumentImport:bulkEditBar bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
+                                                         styleClass="ui-button-sm">
+                                            <p:confirm header="#{langBean.msg('documents.bulk.copyOpen.header')}"
+                                                       message="#{langBean.msg('documents.bulk.copyOpen.message', documentBulkImportBean.applyTargetCount)}"
+                                                       icon="pi pi-exclamation-triangle"/>
+                                        </p:commandButton>
+                                    </h:panelGroup>
                                 </h:panelGroup>
                             </h:panelGroup>
                             <p:dataTable id="rowsTable"
@@ -2194,33 +2139,6 @@
 
                                 <h:panelGroup rendered="#{documentBulkImportBean.selectedRow != null}"
                                               layout="block" styleClass="sia-bulk-detail ui-fluid">
-
-                                    <h:panelGroup rendered="#{documentBulkImportBean.applyTargetCount gt 0}"
-                                                  layout="block" styleClass="sia-bulk-apply-bar">
-                                        <span class="sia-bulk-apply-bar-icon" aria-hidden="true">
-                                            <i class="pi pi-clone"/>
-                                        </span>
-                                        <div class="sia-bulk-apply-bar-body">
-                                            <div class="sia-bulk-apply-bar-copy">
-                                                <div class="sia-bulk-apply-bar-title-row">
-                                                    <p class="sia-bulk-apply-bar-title">
-                                                        #{langBean.msg('documents.bulk.applyBarTitle')}
-                                                    </p>
-                                                </div>
-                                                <p class="sia-bulk-apply-bar-hint">
-                                                    #{langBean.msg('documents.bulk.applyBarHint')}
-                                                </p>
-                                            </div>
-                                            <div class="sia-bulk-apply-bar-actions">
-                                                <p:commandButton value="#{langBean.msg('documents.bulk.applyConcepts')}"
-                                                                 action="#{documentBulkImportBean.applyConceptsToMarked}"
-                                                                 icon="pi pi-copy"
-                                                                 process="@this"
-                                                                 update="bulkDocumentImport:listFilters bulkDocumentImport:listCount bulkDocumentImport:rowsTable bulkDocumentImport:bulkEditBar bulkDocumentImport:detailTitle bulkDocumentImport:detailPanel bulkDocumentImport:bulkReadyCount bulkDocumentImport:bulkFooterActions"
-                                                                 styleClass="ui-button-sm"/>
-                                            </div>
-                                        </div>
-                                    </h:panelGroup>
 
                                     <!-- Folded or not is kept by the browser: it holds from one file to the next. -->
                                     <div class="sia-bulk-section sia-bulk-preview">
