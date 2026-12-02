@@ -39,6 +39,8 @@ function pinnedValue(filter: FilterValue, field: FieldResource): unknown {
 export function filterAnswers(
   filters: Record<string, FilterValue> | undefined,
   formFields: readonly FieldResource[],
+  // Fields the creation form asks for itself (name, place pickers…): what the user types there is not overwritten.
+  skip?: (field: FieldResource) => boolean,
 ): Record<string, AnswerInputBody> {
   const answers: Record<string, AnswerInputBody> = {};
   if (!filters) return answers;
@@ -46,7 +48,7 @@ export function filterAnswers(
     // The type is the creation's own business, the validation status is always « en cours ».
     if (field.id === VALIDATION_STATUS_COLUMN_KEY || field.valueBinding === "type" || field.valueBinding === "validationStatus") continue;
     const filter = filters[field.id];
-    if (!filter) continue;
+    if (!filter || skip?.(field)) continue;
     const value = pinnedValue(filter, field);
     if (value == null || value === "") continue;
     answers[field.id] = field.answerType.startsWith("SELECT_MULTIPLE") ? { values: [value] } : { value };

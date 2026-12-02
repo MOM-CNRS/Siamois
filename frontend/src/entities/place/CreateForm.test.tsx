@@ -8,7 +8,7 @@ import type {CreatePrefill} from "../shared/types";
 import {createPlace} from "./api";
 
 
-vi.mock("./api", () => ({ createPlace: vi.fn() }));
+vi.mock("./api", () => ({ createPlace: vi.fn(), patchPlaceAnswers: vi.fn(), isPlaceFieldPatchable: vi.fn().mockReturnValue(true) }));
 
 // Stand-in for the concept picker: records the field it was given, and picks a type on click.
 const pickerField = vi.fn();

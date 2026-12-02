@@ -1,4 +1,4 @@
-import {useMemo, useState} from "react";
+import {useEffect, useMemo, useRef, useState} from "react";
 import {useMutation, useQuery} from "@tanstack/react-query";
 import {Dropdown} from "primereact/dropdown";
 import {InputText} from "primereact/inputtext";
@@ -8,7 +8,10 @@ import {SelectManyRefRenderer, SelectOneConceptRenderer, SelectOneSpatialUnitRen
 import type {FieldResource} from "../../fields/types";
 import {placeContextOf as placeContextFrom} from "../../rules";
 import type {CreateFormContext} from "../shared/types";
-import {createProject, getNextProjectIdentifier, listProjectTemplates} from "./api";
+import {createProject, getNextProjectIdentifier, listProjectTemplates, patchProject} from "./api";
+import {referenceTargetOf} from "../../fields/optionSources";
+import {useFilterCreation} from "../../components/create/useFilterCreation";
+import {filterAnswers} from "../../panels/list/filterAnswers";
 import {getProjectTypes} from "./projectTypes";
 import {queryKeys} from "../../api/queryKeys";
 import {messageForError} from "../../api/errors";
@@ -34,6 +37,11 @@ interface ConceptPick {
   label?: string | null;
 }
 
+// The fields the form asks for itself (or whose value does not go through `answers`): not read from the list's filters.
+const FORM_BINDINGS = new Set(["name", "identifier", "fullIdentifier", "type", "mainLocation"]);
+const skipFilterField = (field: FieldResource) =>
+  FORM_BINDINGS.has(field.valueBinding ?? "") || field.answerType === "SELECT_MULTIPLE_SPATIAL_UNIT_TREE";
+
 export function ProjectCreateForm({ organizationId, prefill, onCreated, onCancel }: CreateFormContext) {
   const [name, setName] = useState("");
   const [identifier, setIdentifier] = useState("");
@@ -43,6 +51,10 @@ export function ProjectCreateForm({ organizationId, prefill, onCreated, onCancel
   const [mainLocation, setMainLocation] = useState<ConceptPick | null>(null);
   const [spatialContext, setSpatialContext] = useState<ConceptPick[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const finishFilterCreation = useFilterCreation(prefill);
+  // The other fields the filters pin down are written once the project exists, form field or not.
+  const pinned = useMemo(() => filterAnswers(prefill?.filters, prefill?.filterFields ?? [], skipFilterField), [prefill]);
+  const labelOf = (id: string) => prefill?.filterFields?.find((f) => f.id === id)?.label ?? id;
 
   const templatesQuery = useQuery({
     queryKey: queryKeys.projectTemplates(organizationId),
@@ -80,6 +92,14 @@ export function ProjectCreateForm({ organizationId, prefill, onCreated, onCancel
     [typesQuery.data],
   );
 
+  // The type the list is filtered on is picked as soon as the type field is known (still changeable).
+  const appliedFilterType = useRef(false);
+  useEffect(() => {
+    if (appliedFilterType.current || prefill?.typeId == null || !typeField) return;
+    appliedFilterType.current = true;
+    setType({ resourceId: prefill.typeId, resourceType: referenceTargetOf(typeField).resourceType, label: prefill.typeLabel ?? null });
+  }, [prefill, typeField]);
+
   // The two place fields, located like the type one (by binding / answerType, never by id).
   const mainLocationField = useMemo<FieldResource | undefined>(
     () => Object.values(typesQuery.data?.fields ?? {}).find((f) => f.valueBinding === "mainLocation"),
@@ -108,6 +128,15 @@ export function ProjectCreateForm({ organizationId, prefill, onCreated, onCancel
         typeId: type!.resourceId,
         mainLocationId: mainLocation?.resourceId,
         spatialContextSpatialUnitIds: spatialContextIds(prefill?.spatialContext?.id, spatialContext),
+      }).then(async (created) => {
+        await finishFilterCreation({
+          id: created.id,
+          patch: (id, answers) => patchProject(id, { answers }),
+          answers: pinned,
+          labelOf,
+          typeId: type!.resourceId,
+        });
+        return created;
       }),
     onSuccess: (created) => onCreated(created.id),
     onError: (err: unknown) => {
@@ -173,6 +202,9 @@ export function ProjectCreateForm({ organizationId, prefill, onCreated, onCancel
           />
         ) : (
           <span>{t("common.loading")}</span>
+        )}
+        {prefill?.typeFromFilter && type != null && type.resourceId === prefill.typeId && (
+          <span className="sia-create-form-hint">{t("create.typeFromFilter")}</span>
         )}
       </CreateFormField>
 

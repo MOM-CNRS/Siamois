@@ -13,12 +13,11 @@ import {useCreateProject} from "./useCreateProject";
 import {useSuggestedIdentifier} from "./useSuggestedIdentifier";
 import {readLastSubmitted, writeLastSubmitted} from "./lastSubmitted";
 import {useCreateFields} from "./useCreateFields";
-import {applyFilterAnswers} from "./applyFilterAnswers";
-import {statusFilterHidesNewEntity} from "../../panels/list/filterAnswers";
+import {useFilterCreation} from "./useFilterCreation";
 import type {AnswerInputBody} from "../../fields/types";
 import {messageForError} from "../../api/errors";
 import {t} from "../../i18n";
-import {useNotify, useToastOnChange} from "../../notify/NotifyProvider";
+import {useToastOnChange} from "../../notify/NotifyProvider";
 
 interface ConceptPick {
   resourceId: string;
@@ -76,7 +75,7 @@ export function TypeOnlyCreateForm({
     setType(null);
   }, [projectId]);
   const [error, setError] = useState<string | null>(null);
-  const notify = useNotify();
+  const finishFilterCreation = useFilterCreation(prefill);
   const [lastType] = useState(() => readLastSubmitted<string>(`${entityType}.type`) ?? undefined);
   const identifier = useSuggestedIdentifier(entityType, projectId, type?.resourceId, parentRecordingUnitId);
 
@@ -127,19 +126,20 @@ export function TypeOnlyCreateForm({
       }).then(async (created) => {
         // What the filters pin is written after the creation, never with it: a value the form's rules refuse
         // must not stop the entity from being created. The refused ones are named, the rest is kept.
-        if (patchAnswers) {
-          const refused = [...extra.ruleRefused, ...(await applyFilterAnswers(patchAnswers, created.id, extra.filterAnswers))];
-          if (refused.length > 0) notify.warn(t("create.filterAnswersIgnored", { fields: refused.map(extra.labelOf).join(", ") }));
-        }
+        await finishFilterCreation({
+          id: created.id,
+          patch: patchAnswers,
+          answers: extra.filterAnswers,
+          ruleRefused: extra.ruleRefused,
+          labelOf: extra.labelOf,
+          typeId: type!.resourceId,
+        });
         return created;
       }),
     onSuccess: (created) => {
       extra.remember();
       rememberProject();
       writeLastSubmitted(`${entityType}.type`, type!.resourceId);
-      // Created with another type than the one the list is filtered on: it will not show in that list.
-      const otherType = prefill?.typeFromFilter && prefill.typeId !== type!.resourceId;
-      if (otherType || statusFilterHidesNewEntity(prefill?.filters)) notify.info(t("create.outsideFilter"));
       onCreated(created.id);
     },
     onError: (err: unknown) => setError(messageForError(err, t("create.failed"))),

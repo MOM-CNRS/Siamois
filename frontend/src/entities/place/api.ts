@@ -95,6 +95,16 @@ export function placePatchBody(answers: Record<string, AnswerInputBody>): Record
   return body;
 }
 
+/** Whether a place's PATCH can write this field (the address, for one, has no editor and is refused). */
+export function isPlaceFieldPatchable(fieldId: string): boolean {
+  try {
+    placePatchBody({ [fieldId]: { value: null } });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // SpatialUnit's own field ids (SpatialUnit.NAME_FIELD/.SPATIAL_UNIT_TYPE_FIELD/.PLACE_NUMBER_FIELD
 // in Java) — negative, stable, hand-assigned system-field ids, mirrored here the same way
 // entities/find/findTypes.ts and others key off a fixed field id rather than re-deriving it from

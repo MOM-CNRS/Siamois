@@ -227,6 +227,11 @@ export interface CreatePrefill {
   // The type comes from the list's filters (not from the context): the form says so, and warns when the user picks
   // another one, since the new entity then falls outside the filter.
   typeFromFilter?: boolean;
+  // What the filter called that type when it was picked (a form that cannot look the type up in a catalog).
+  typeLabel?: string;
+  // The list's own field catalog, for the forms with no typed form of their own (place, project): what the filters
+  // can be read against.
+  filterFields?: readonly FieldResource[];
   // The filters of the list the creation starts from: the fields they pin to one value start with it (filterAnswers),
   // shown in the form or not.
   filters?: Record<string, FilterValue>;

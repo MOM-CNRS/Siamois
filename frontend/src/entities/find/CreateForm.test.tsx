@@ -11,7 +11,7 @@ import {fetchList} from "../shared/listApi";
 
 
 vi.mock("../shared/typeCatalog", () => ({ getEffectiveForm: vi.fn() }));
-vi.mock("./api", () => ({ createFind: vi.fn() }));
+vi.mock("./api", () => ({ createFind: vi.fn(), patchFindAnswers: vi.fn() }));
 vi.mock("../shared/listApi", () => ({ fetchList: vi.fn() }));
 // The project picker (useCreateProject) searches on focus when the list has no project of its own.
 vi.mock("../shared/creatableProjects", () => ({ searchCreatableProjects: vi.fn().mockResolvedValue({ data: [] }) }));

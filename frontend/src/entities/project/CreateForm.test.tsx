@@ -11,7 +11,7 @@ import {notifySpy} from "../../test/notifySpy";
 
 
 vi.mock("./projectTypes", () => ({ getProjectTypes: vi.fn() }));
-vi.mock("./api", () => ({ createProject: vi.fn(), getNextProjectIdentifier: vi.fn(), listProjectTemplates: vi.fn() }));
+vi.mock("./api", () => ({ createProject: vi.fn(), getNextProjectIdentifier: vi.fn(), listProjectTemplates: vi.fn(), patchProject: vi.fn() }));
 
 // The concept autocomplete (AutoComplete + its async option source) is exercised by
 // fields/renderers.test.tsx already — mocked here to a plain, directly-clickable stand-in so this

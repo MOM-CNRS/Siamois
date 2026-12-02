@@ -39,7 +39,7 @@ import {EntityTableSettings, type EntityTableSettingsProps} from "./list/EntityT
 import {type ListViewMode, viewOptions} from "./list/listViews";
 import {ViewActions} from "./list/ViewActions";
 import {ViewTitle} from "./list/ViewTitle";
-import {fixedTypeOf} from "./list/fixedType";
+import {fixedTypeChoiceOf} from "./list/fixedType";
 import {toViewState} from "./list/listState";
 import {useNotify, useToastOnChange} from "../notify/NotifyProvider";
 import {t} from "../i18n";
@@ -159,12 +159,13 @@ export function EntityListPanel(props: EntityListPanelProps) {
 }
 
 function prefillFromFilters(
-  filteredTypeId: string | undefined,
+  type: { id: string; label?: string } | undefined,
   filters: Record<string, FilterValue>,
+  filterFields: readonly FieldResource[] | undefined,
   createPrefill: CreatePrefill | undefined,
 ): CreatePrefill | undefined {
-  const withFilters = Object.keys(filters).length > 0 ? {...createPrefill, filters} : createPrefill;
-  return filteredTypeId ? {...withFilters, typeId: filteredTypeId, typeFromFilter: true} : withFilters;
+  const withFilters = Object.keys(filters).length > 0 ? {...createPrefill, filters, filterFields} : createPrefill;
+  return type ? {...withFilters, typeId: type.id, typeLabel: type.label, typeFromFilter: true} : withFilters;
 }
 
 /**
@@ -230,9 +231,13 @@ function EntityListPanelBody({
   const mapGeometry = resolveMapGeometry(prefs.mapGeometry, geometryOptions);
   // A tab filtered on exactly one type creates entities of that type; so does a list the user filtered on one
   // type (the fixed filters of a tab win over the user's on the same key).
-  const fixedTypeId = fixedTypeOf(fixedFilters, catalog);
-  const filteredTypeId = fixedTypeId ?? fixedTypeOf(state.filters, catalog);
-  const createPrefillWithType = prefillFromFilters(filteredTypeId, {...state.filters, ...fixedFilters}, createPrefill);
+  const filteredType = fixedTypeChoiceOf(fixedFilters, catalog) ?? fixedTypeChoiceOf(state.filters, catalog);
+  const createPrefillWithType = useMemo(
+    () => prefillFromFilters(filteredType, { ...state.filters, ...fixedFilters }, catalog ? Object.values(catalog.fields) : undefined, createPrefill),
+    // `filteredType` is rebuilt each render: its parts are what changes it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filteredType?.id, filteredType?.label, state.filters, fixedFilters, catalog, createPrefill],
+  );
 
   useFiltersListener(state.filters, onFiltersChange);
   useSeedSearch(seed, table);
