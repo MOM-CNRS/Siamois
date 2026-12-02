@@ -32,6 +32,27 @@ class BulkFileFormatMatcherTest {
         assertThat(BulkFileFormatMatcher.match("pdf", List.of(PDF, format(6L, "PDF")))).isEmpty();
     }
 
+    @Test
+    void match_alsoReadsTheAlternativeLabels() {
+        ConceptAutocompleteDTO withAlias = ConceptAutocompleteDTO.builder()
+                .conceptLabelToDisplay(format(7L, "Photographie").getConceptLabelToDisplay())
+                .originalPrefLabel("Photographie")
+                .altLabels(List.of("JPEG / JPG"))
+                .build();
+
+        // The extension is only named by an alternative label of the value, not by its preferred one.
+        assertThat(BulkFileFormatMatcher.match("jpg", List.of(PDF, withAlias))).contains(withAlias);
+    }
+
+    @Test
+    void match_copesWithValuesThatHaveNoLabelAtAll() {
+        ConceptAutocompleteDTO nameless = ConceptAutocompleteDTO.builder().build();
+
+        assertThat(BulkFileFormatMatcher.match("pdf", List.of(nameless, PDF))).contains(PDF);
+        assertThat(BulkFileFormatMatcher.match("pdf", null)).isEmpty();
+        assertThat(BulkFileFormatMatcher.match("pdf", List.of())).isEmpty();
+    }
+
     private static ConceptAutocompleteDTO format(long id, String label) {
         ConceptDTO concept = new ConceptDTO();
         concept.setId(id);

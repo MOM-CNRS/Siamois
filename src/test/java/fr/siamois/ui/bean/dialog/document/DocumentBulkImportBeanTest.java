@@ -695,7 +695,7 @@ class DocumentBulkImportBeanTest {
         bean.setSelectedRow(rowWithProject(typeConcept));
         when(fieldConfigurationService.fetchAutocompleteRelated(any(), eq(Document.NATURE_FIELD_CODE), eq(typeConcept), isNull(), eq(5L)))
                 .thenReturn(List.of());
-        when(fieldConfigurationService.fetchAutocomplete(eq(DocumentForm.supportNaturesField()), eq("n"), eq(5L), eq(147L)))
+        when(fieldConfigurationService.fetchAutocomplete(DocumentForm.supportNaturesField(), "n", 5L, 147L))
                 .thenReturn(List.of(nature));
 
         assertThat(bean.autocompleteNature("n")).containsExactly(nature);

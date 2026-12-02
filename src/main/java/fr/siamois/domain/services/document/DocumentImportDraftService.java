@@ -26,6 +26,7 @@ import org.springframework.util.StringUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Arrays;
 import java.util.Optional;
 import java.util.Map;
 import java.util.Locale;
@@ -191,7 +192,25 @@ public class DocumentImportDraftService {
         return extension == null ? null : PREVIEW_TYPES.get(extension);
     }
 
+    /** A file read for the preview. The record compares its bytes by content, not by reference. */
     public record Preview(String contentType, byte[] content) {
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Preview that
+                    && Objects.equals(contentType, that.contentType)
+                    && Arrays.equals(content, that.content);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hashCode(contentType) + Arrays.hashCode(content);
+        }
+
+        @Override
+        public String toString() {
+            return "Preview[contentType=" + contentType + ", size=" + (content == null ? 0 : content.length) + "]";
+        }
     }
 
     /** A file of the caller's draft to preview; empty when it is not in that draft or has no preview. */
@@ -201,14 +220,14 @@ public class DocumentImportDraftService {
         if (draft.isEmpty()) {
             return Optional.empty();
         }
-        Optional<DocumentImportItem> item = itemRepository.findByIdAndDraftId(itemId, draft.get().getId());
+        DocumentImportItem item = itemRepository.findByIdAndDraftId(itemId, draft.get().getId()).orElse(null);
         // The type comes from the allowed list, never from what the upload claimed to be.
-        String type = item.map(found -> previewType(found.getOriginalFileName())).orElse(null);
+        String type = item == null ? null : previewType(item.getOriginalFileName());
         if (type == null) {
             return Optional.empty();
         }
         return Optional.of(new Preview(type,
-                draftStorage.readAllBytes(institutionId, draft.get().getId(), item.get().getStoredFileName())));
+                draftStorage.readAllBytes(institutionId, draft.get().getId(), item.getStoredFileName())));
     }
 
     private void applyDefaultTargets(DocumentImportItem item, ItemDefaults defaults) {

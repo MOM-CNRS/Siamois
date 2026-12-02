@@ -5,6 +5,7 @@ import fr.siamois.infrastructure.database.repositories.vocabulary.dto.ConceptAut
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -45,9 +46,9 @@ final class BulkFileFormatMatcher {
                 Stream.of(format.getOriginalPrefLabel(), format.getConceptLabelToDisplay() == null
                         ? null : format.getConceptLabelToDisplay().getLabel()),
                 format.getAltLabels() == null ? Stream.empty() : format.getAltLabels().stream());
-        labels.filter(label -> label != null)
+        labels.filter(Objects::nonNull)
                 .flatMap(label -> Arrays.stream(label.split("[/(),]")))
-                .map(part -> BulkRowListState.normalize(part))
+                .map(BulkRowListState::normalize)
                 .filter(part -> !part.isEmpty())
                 .forEach(names::add);
         return names;

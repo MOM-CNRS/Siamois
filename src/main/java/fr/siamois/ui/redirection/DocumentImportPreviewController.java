@@ -46,7 +46,7 @@ public class DocumentImportPreviewController {
                     .orElseGet(() -> ResponseEntity.notFound().build());
         } catch (IOException e) {
             log.warn("Unable to read the draft file of item {}", itemId, e);
-            return ResponseEntity.notFound().build();
+            return ResponseEntity.internalServerError().build();
         }
     }
 }

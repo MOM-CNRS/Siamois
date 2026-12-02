@@ -184,9 +184,8 @@
                         }
                     },
                     showPreview: function () {
-                        var self = this;
                         var section = $('.sia-bulk-preview');
-                        var folded = self.previewFolded();
+                        var folded = window.SiaBulkDocDialog.previewFolded();
                         section.toggleClass('sia-bulk-preview-folded', folded);
                         section.find('.sia-bulk-preview-toggle').attr('aria-expanded', String(!folded));
                         var frame = section.find('.sia-bulk-preview-frame');
@@ -206,8 +205,8 @@
                                 $('<iframe/>').attr({src: url, title: name}).appendTo(frame);
                             }
                         };
-                        if (self.previewPdf && self.previewPdf.source === source) {
-                            embed(self.previewPdf.url);
+                        if (window.SiaBulkDocDialog.previewPdf && window.SiaBulkDocDialog.previewPdf.source === source) {
+                            embed(window.SiaBulkDocDialog.previewPdf.url);
                             return;
                         }
                         window.fetch(source, {credentials: 'same-origin'})
@@ -218,49 +217,50 @@
                                 return response.arrayBuffer();
                             })
                             .then(function (bytes) {
-                                if (self.previewPdf) {
-                                    URL.revokeObjectURL(self.previewPdf.url);
+                                if (window.SiaBulkDocDialog.previewPdf) {
+                                    URL.revokeObjectURL(window.SiaBulkDocDialog.previewPdf.url);
                                 }
                                 var blob = new Blob([bytes], {type: 'application/pdf'});
-                                self.previewPdf = {source: source, url: URL.createObjectURL(blob)};
-                                embed(self.previewPdf.url);
+                                window.SiaBulkDocDialog.previewPdf = {source: source, url: URL.createObjectURL(blob)};
+                                embed(window.SiaBulkDocDialog.previewPdf.url);
                             })
                             .catch(function () {
                                 frame.addClass('sia-bulk-preview-failed');
                             });
                     },
                     bindPreview: function () {
-                        var self = this;
                         $(document)
                             .off('.siaBulkPreview')
                             .on('click.siaBulkPreview', '.sia-bulk-preview-toggle', function () {
                                 try {
-                                    window.localStorage.setItem('sia-bulk-preview-folded', String(!self.previewFolded()));
+                                    window.localStorage.setItem('sia-bulk-preview-folded', String(!window.SiaBulkDocDialog.previewFolded()));
                                 } catch (e) {
                                     // Storage refused: the section simply stays open.
                                 }
-                                self.showPreview();
+                                window.SiaBulkDocDialog.showPreview();
                             });
                     },
+                    /* The share is held on <html>: it survives the AJAX updates that re-render the panels. */
+                    setListShare: function (percent) {
+                        var clamped = Math.min(75, Math.max(25, percent));
+                        document.documentElement.style.setProperty('--sia-bulk-list-width', clamped + '%');
+                    },
+                    listShareAt: function (splitter, clientX) {
+                        var box = splitter.parentElement.getBoundingClientRect();
+                        return (clientX - box.left) / box.width * 100;
+                    },
                     bindSplitter: function () {
-                        // The share is held on <html>: it survives the AJAX updates that re-render the panels.
-                        var setShare = function (percent) {
-                            var clamped = Math.min(75, Math.max(25, percent));
-                            document.documentElement.style.setProperty('--sia-bulk-list-width', clamped + '%');
-                        };
-                        var shareAt = function (splitter, clientX) {
-                            var box = splitter.parentElement.getBoundingClientRect();
-                            return (clientX - box.left) / box.width * 100;
-                        };
+                        var steps = {ArrowLeft: -2, ArrowRight: 2};
                         $(document)
                             .off('.siaBulkSplit')
                             .on('pointerdown.siaBulkSplit', '.sia-bulk-splitter', function (down) {
-                                var splitter = this;
+                                var splitter = down.currentTarget;
                                 down.preventDefault();
                                 document.body.classList.add('sia-bulk-resizing');
                                 $(document)
                                     .on('pointermove.siaBulkSplit.drag', function (move) {
-                                        setShare(shareAt(splitter, move.originalEvent.clientX));
+                                        window.SiaBulkDocDialog.setListShare(
+                                            window.SiaBulkDocDialog.listShareAt(splitter, move.originalEvent.clientX));
                                     })
                                     .on('pointerup.siaBulkSplit.drag pointercancel.siaBulkSplit.drag', function () {
                                         document.body.classList.remove('sia-bulk-resizing');
@@ -268,11 +268,12 @@
                                     });
                             })
                             .on('keydown.siaBulkSplit', '.sia-bulk-splitter', function (e) {
-                                var step = e.key === 'ArrowLeft' ? -2 : (e.key === 'ArrowRight' ? 2 : 0);
+                                var step = steps[e.key] || 0;
                                 if (step) {
                                     e.preventDefault();
-                                    var box = this.getBoundingClientRect();
-                                    setShare(shareAt(this, box.left) + step);
+                                    var left = e.currentTarget.getBoundingClientRect().left;
+                                    window.SiaBulkDocDialog.setListShare(
+                                        window.SiaBulkDocDialog.listShareAt(e.currentTarget, left) + step);
                                 }
                             });
                     },
@@ -336,11 +337,16 @@
                     z-index: 10050 !important;
                 }
                 .sia-bulk-doc-dialog .ui-dialog-titlebar {
+                    /* Title (with the compact dropzone) takes the row, the close cross stays top right after it. */
                     flex: 0 0 auto;
                     border-bottom: 1px solid #e6ebe8;
+                    display: flex;
+                    align-items: flex-start;
+                    gap: 0.75rem;
                 }
                 .sia-bulk-doc-dialog .ui-dialog-content {
-                    padding: 0.85rem 1.1rem 0.65rem;
+                    /* ---- Work area: two joined panels filling the page, each scrolling on its own ---- */
+                    padding: 0 !important;
                     flex: 1 1 auto;
                     display: flex;
                     flex-direction: column;
@@ -349,10 +355,12 @@
                     max-height: none !important;
                     min-height: 0;
                     background: #f6f8f7;
+                    overflow: hidden !important;
                 }
                 .sia-bulk-doc-dialog .sia-bulk-layout {
                     flex: 1 1 auto;
                     min-height: 0;
+                    gap: 0;
                 }
                 .sia-bulk-doc-dialog #bulkDocumentImport\:bulkBody {
                     flex: 1 1 auto;
@@ -361,10 +369,18 @@
                     min-height: 0;
                 }
                 .sia-bulk-doc-dialog .sia-bulk-split {
-                    flex: 1 1 auto;
+                    flex: 1 1 0;
+                    display: flex;
+                    gap: 0;
+                    min-height: 0;
                 }
                 .sia-bulk-doc-dialog .sia-bulk-split > .sia-bulk-panel {
                     max-height: none;
+                    min-width: 0;
+                    min-height: 0;
+                    border: none;
+                    border-radius: 0;
+                    box-shadow: none;
                 }
                 .sia-bulk-project-choice {
                     display: flex;
@@ -376,7 +392,9 @@
                 }
                 .sia-bulk-doc-dialog .ui-dialog-footer {
                     flex: 0 0 auto;
-                    padding: 0;
+                    padding: 0 !important;
+                    margin: 0 !important;
+                    border: none !important;
                 }
                 .sia-bulk-doc-dialog .ui-fileupload-content .ui-fileupload-files,
                 .sia-bulk-doc-dialog .ui-fileupload-files {
@@ -618,12 +636,7 @@
                 .sia-bulk-doc-dialog:has(.sia-bulk-has-files) .sia-bulk-dropzone-main {
                     display: none !important;
                 }
-                /* Title (with the compact dropzone) takes the row, the close cross stays top right after it. */
-                .sia-bulk-doc-dialog .ui-dialog-titlebar {
-                    display: flex;
-                    align-items: flex-start;
-                    gap: 0.75rem;
-                }
+
                 .sia-bulk-doc-dialog .ui-dialog-titlebar .ui-dialog-title {
                     flex: 1 1 auto;
                     min-width: 0;
@@ -919,6 +932,7 @@
                     border-color: #eef3f0 !important;
                     padding: 0.65rem 0.65rem !important;
                     vertical-align: middle !important;
+                    cursor: pointer;
                 }
                 .sia-bulk-summary-table .ui-datatable-data > tr.ui-state-highlight,
                 .sia-bulk-summary-table .ui-datatable-data > tr.ui-selected {
@@ -1166,11 +1180,7 @@
                     background: rgba(246, 248, 247, 0.72) !important;
                     backdrop-filter: blur(1.5px);
                 }
-                .sia-bulk-doc-dialog .ui-dialog-footer {
-                    margin: 0 !important;
-                    padding: 0 !important;
-                    border: none !important;
-                }
+
                 .sia-bulk-footer {
                     margin: 0;
                     background: var(--siamois-green-light-100, #eaf5ec);
@@ -1187,14 +1197,7 @@
                     color: #5d6a63;
                     margin-left: 0.25rem;
                 }
-                /* ---- Work area: two joined panels filling the page, each scrolling on its own ---- */
-                .sia-bulk-doc-dialog .ui-dialog-content {
-                    padding: 0 !important;
-                    overflow: hidden !important;
-                }
-                .sia-bulk-doc-dialog .sia-bulk-layout {
-                    gap: 0;
-                }
+
                 .sia-bulk-doc-dialog .sia-bulk-project-choice {
                     padding: 0.5rem 0.9rem;
                     border-bottom: 1px solid #dde5e0;
@@ -1203,22 +1206,10 @@
                 .sia-bulk-doc-dialog .sia-bulk-dropzone-main {
                     margin: 1rem !important;
                 }
-                .sia-bulk-doc-dialog .sia-bulk-split {
-                    display: flex;
-                    flex: 1 1 0;
-                    gap: 0;
-                    min-height: 0;
-                }
-                .sia-bulk-doc-dialog .sia-bulk-split > .sia-bulk-panel {
-                    min-width: 0;
-                    min-height: 0;
-                    max-height: none;
-                    border: none;
-                    border-radius: 0;
-                    box-shadow: none;
-                }
+
                 .sia-bulk-doc-dialog .sia-bulk-split > .sia-bulk-panel-list {
                     flex: 0 0 var(--sia-bulk-list-width, 52%);
+                    overflow: visible;
                 }
                 .sia-bulk-doc-dialog .sia-bulk-split > .sia-bulk-panel-detail {
                     flex: 1 1 0;
@@ -1227,6 +1218,8 @@
                     position: relative;
                     flex: 0 0 5px;
                     cursor: col-resize;
+                    padding: 0;
+                    border: none;
                     touch-action: none;
                     background: #dde5e0;
                 }
@@ -1253,6 +1246,7 @@
                 }
                 .sia-bulk-summary-table .ui-datatable-scrollable-header {
                     flex: 0 0 auto;
+                    border-bottom: 1px solid #e5eee8 !important;
                 }
                 .sia-bulk-summary-table .ui-datatable-scrollable-body {
                     flex: 1 1 0;
@@ -1486,9 +1480,7 @@
                     align-items: center;
                     gap: 0.4rem;
                 }
-                .sia-bulk-doc-dialog .sia-bulk-split > .sia-bulk-panel-list {
-                    overflow: visible;
-                }
+
                 .sia-bulk-identifier {
                     display: flex;
                 }
@@ -1511,9 +1503,7 @@
                     border: none !important;
                     border-radius: 0 !important;
                 }
-                .sia-bulk-summary-table .ui-datatable-scrollable-header {
-                    border-bottom: 1px solid #e5eee8 !important;
-                }
+
                 .sia-bulk-summary-table .ui-datatable-thead > tr > th {
                     border-radius: 0 !important;
                 }
@@ -1585,9 +1575,7 @@
                 .sia-bulk-summary-table .ui-datatable-data .sia-bulk-file-icon > i {
                     pointer-events: none;
                 }
-                .sia-bulk-summary-table .ui-datatable-data > tr > td {
-                    cursor: pointer;
-                }
+
                 .sia-bulk-preview-toggle {
                     display: flex;
                     align-items: center;
@@ -2188,8 +2176,9 @@
                         </div>
 
                         <!-- Drag (or arrow keys) to share the width between the list and the detail. -->
-                        <div class="sia-bulk-splitter" role="separator" aria-orientation="vertical" tabindex="0"
-                             aria-label="#{langBean.msg('documents.bulk.resizePanels')}"/>
+                        <button type="button" class="sia-bulk-splitter"
+                                title="#{langBean.msg('documents.bulk.resizePanels')}"
+                                aria-label="#{langBean.msg('documents.bulk.resizePanels')}"></button>
 
                         <div class="sia-bulk-panel sia-bulk-panel-detail">
                             <h:panelGroup id="detailTitle" layout="block"

@@ -59,6 +59,7 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -119,7 +120,7 @@ public class DocumentBulkImportBean implements Serializable {
     /** Filters and sort of the file list. */
     private BulkRowListState listState = new BulkRowListState();
     /** The field picked in the bulk editor above the table. */
-    private String bulkField = "type";
+    private String bulkField = FIELD_TYPE;
     /** What the bulk editor's widgets bind to: a row of no file, holding the value to give to the checked ones. */
     private BulkDocumentRow bulkValue = new BulkDocumentRow();
     /** Value posted by the header checkbox, applied by {@link #onHeaderCheck()}. */
@@ -139,7 +140,7 @@ public class DocumentBulkImportBean implements Serializable {
         defaultProject = null;
         projectFromContext = false;
         listState = new BulkRowListState();
-        bulkField = "type";
+        bulkField = FIELD_TYPE;
         bulkValue = new BulkDocumentRow();
         defaultRecordingUnit = null;
         defaultFind = null;
@@ -420,8 +421,17 @@ public class DocumentBulkImportBean implements Serializable {
 
     // ---- Bulk editor: one field, one value, every checked row ----
 
-    private static final List<String> BULK_FIELDS = List.of(
-            "type", "title", "nature", "format", "description", "recordingUnits", "finds", "places");
+    private static final String FIELD_TYPE = "type";
+    private static final String FIELD_TITLE = "title";
+    private static final String FIELD_NATURE = "nature";
+    private static final String FIELD_FORMAT = "format";
+    private static final String FIELD_DESCRIPTION = "description";
+    private static final String FIELD_RECORDING_UNITS = "recordingUnits";
+    private static final String FIELD_FINDS = "finds";
+    private static final String FIELD_PLACES = "places";
+
+    private static final List<String> BULK_FIELDS = List.of(FIELD_TYPE, FIELD_TITLE, FIELD_NATURE, FIELD_FORMAT,
+            FIELD_DESCRIPTION, FIELD_RECORDING_UNITS, FIELD_FINDS, FIELD_PLACES);
 
     /** The rows the bulk editor writes to: those checked and on screen, the open one included. */
     private List<BulkDocumentRow> bulkEditTargets() {
@@ -444,7 +454,7 @@ public class DocumentBulkImportBean implements Serializable {
     }
 
     private static String bulkFieldLabelKey(String field) {
-        return "title".equals(field) ? "documents.bulk.titleField" : "documents.bulk." + field;
+        return FIELD_TITLE.equals(field) ? "documents.bulk.titleField" : "documents.bulk." + field;
     }
 
     /** Another field was picked: the value typed for the previous one is dropped. */
@@ -510,7 +520,7 @@ public class DocumentBulkImportBean implements Serializable {
                 applied++;
             }
         }
-        if ("type".equals(bulkField)) {
+        if (FIELD_TYPE.equals(bulkField)) {
             refreshIdentifiers();
         }
         draftDirty = true;
@@ -528,14 +538,14 @@ public class DocumentBulkImportBean implements Serializable {
 
     private boolean isBulkValueEmpty() {
         return switch (bulkField) {
-            case "type" -> bulkValue.getType() == null;
-            case "title" -> !StringUtils.hasText(bulkValue.getTitle());
-            case "nature" -> bulkValue.getNature() == null;
-            case "format" -> bulkValue.getFormat() == null;
-            case "description" -> !StringUtils.hasText(bulkValue.getDescription());
-            case "recordingUnits" -> bulkValue.getRecordingUnits().isEmpty();
-            case "finds" -> bulkValue.getFinds().isEmpty();
-            case "places" -> bulkValue.getPlaces().isEmpty();
+            case FIELD_TYPE -> bulkValue.getType() == null;
+            case FIELD_TITLE -> !StringUtils.hasText(bulkValue.getTitle());
+            case FIELD_NATURE -> bulkValue.getNature() == null;
+            case FIELD_FORMAT -> bulkValue.getFormat() == null;
+            case FIELD_DESCRIPTION -> !StringUtils.hasText(bulkValue.getDescription());
+            case FIELD_RECORDING_UNITS -> bulkValue.getRecordingUnits().isEmpty();
+            case FIELD_FINDS -> bulkValue.getFinds().isEmpty();
+            case FIELD_PLACES -> bulkValue.getPlaces().isEmpty();
             default -> true;
         };
     }
@@ -543,29 +553,29 @@ public class DocumentBulkImportBean implements Serializable {
     /** False when the row's type does not offer the nature or format: the row is then left as it was. */
     private boolean applyBulkValueTo(BulkDocumentRow target) {
         switch (bulkField) {
-            case "type" -> {
+            case FIELD_TYPE -> {
                 target.setType(bulkValue.getType());
                 clearNatureOutsideList(target);
                 reassignFormat(target);
             }
-            case "title" -> target.setTitle(bulkValue.getTitle().trim());
-            case "nature" -> {
+            case FIELD_TITLE -> target.setTitle(bulkValue.getTitle().trim());
+            case FIELD_NATURE -> {
                 if (!isOffered(target, bulkValue.getNature(), this::naturesFor)) {
                     return false;
                 }
                 target.setNature(bulkValue.getNature());
             }
-            case "format" -> {
+            case FIELD_FORMAT -> {
                 if (!isOffered(target, bulkValue.getFormat(), this::formatsFor)) {
                     return false;
                 }
                 target.setFormat(bulkValue.getFormat());
             }
-            case "description" -> target.setDescription(bulkValue.getDescription().trim());
-            case "recordingUnits" -> target.setRecordingUnits(
+            case FIELD_DESCRIPTION -> target.setDescription(bulkValue.getDescription().trim());
+            case FIELD_RECORDING_UNITS -> target.setRecordingUnits(
                     union(target.getRecordingUnits(), bulkValue.getRecordingUnits(), RecordingUnitSummaryDTO::getId));
-            case "finds" -> target.setFinds(union(target.getFinds(), bulkValue.getFinds(), SpecimenSummaryDTO::getId));
-            case "places" -> target.setPlaces(union(target.getPlaces(), bulkValue.getPlaces(), SpatialUnitDTO::getId));
+            case FIELD_FINDS -> target.setFinds(union(target.getFinds(), bulkValue.getFinds(), SpecimenSummaryDTO::getId));
+            case FIELD_PLACES -> target.setPlaces(union(target.getPlaces(), bulkValue.getPlaces(), SpatialUnitDTO::getId));
             default -> {
                 return false;
             }
@@ -574,10 +584,10 @@ public class DocumentBulkImportBean implements Serializable {
     }
 
     /** The values of {@code current}, then those of {@code added} it does not have yet. */
-    private static <T> List<T> union(List<T> current, List<T> added, Function<T, Long> id) {
+    private static <T> List<T> union(List<T> current, List<T> added, ToLongFunction<T> id) {
         List<T> result = copyList(current);
         for (T value : added) {
-            if (result.stream().noneMatch(existing -> Objects.equals(id.apply(existing), id.apply(value)))) {
+            if (result.stream().noneMatch(existing -> id.applyAsLong(existing) == id.applyAsLong(value))) {
                 result.add(value);
             }
         }
@@ -594,7 +604,7 @@ public class DocumentBulkImportBean implements Serializable {
     }
 
     public boolean isBulkFieldAttachment() {
-        return "recordingUnits".equals(bulkField) || "finds".equals(bulkField) || "places".equals(bulkField);
+        return FIELD_RECORDING_UNITS.equals(bulkField) || FIELD_FINDS.equals(bulkField) || FIELD_PLACES.equals(bulkField);
     }
 
     /** Everything of the picked kind attached to the checked rows, each entity once. */
@@ -624,14 +634,17 @@ public class DocumentBulkImportBean implements Serializable {
 
     /** Detaches the entity from every checked row that has it. */
     public void removeBulkAttachment(Long id) {
+        if (id == null) {
+            return;
+        }
         syncSelectedRowIntoList();
         List<BulkDocumentRow> targets = bulkEditTargets();
         for (BulkDocumentRow row : targets) {
             sanitizeTargetLists(row);
             switch (bulkField) {
-                case "recordingUnits" -> row.setRecordingUnits(without(row.getRecordingUnits(), id, RecordingUnitSummaryDTO::getId));
-                case "finds" -> row.setFinds(without(row.getFinds(), id, SpecimenSummaryDTO::getId));
-                case "places" -> row.setPlaces(without(row.getPlaces(), id, SpatialUnitDTO::getId));
+                case FIELD_RECORDING_UNITS -> row.setRecordingUnits(without(row.getRecordingUnits(), id, RecordingUnitSummaryDTO::getId));
+                case FIELD_FINDS -> row.setFinds(without(row.getFinds(), id, SpecimenSummaryDTO::getId));
+                case FIELD_PLACES -> row.setPlaces(without(row.getPlaces(), id, SpatialUnitDTO::getId));
                 default -> {
                     return;
                 }
@@ -640,9 +653,9 @@ public class DocumentBulkImportBean implements Serializable {
         draftDirty = true;
     }
 
-    private static <T> List<T> without(List<T> values, Long id, Function<T, Long> idOf) {
+    private static <T> List<T> without(List<T> values, long id, ToLongFunction<T> idOf) {
         return values.stream()
-                .filter(value -> !Objects.equals(idOf.apply(value), id))
+                .filter(value -> idOf.applyAsLong(value) != id)
                 .collect(Collectors.toCollection(ArrayList::new));
     }
 
@@ -650,9 +663,9 @@ public class DocumentBulkImportBean implements Serializable {
     private Map<Long, String> attachmentsOf(BulkDocumentRow row) {
         Map<Long, String> found = new LinkedHashMap<>();
         switch (bulkField) {
-            case "recordingUnits" -> row.getRecordingUnits().forEach(ru -> found.put(ru.getId(), recordingUnitLabel(ru)));
-            case "finds" -> row.getFinds().forEach(find -> found.put(find.getId(), findLabel(find)));
-            case "places" -> row.getPlaces().forEach(place -> found.put(place.getId(), placeLabel(place)));
+            case FIELD_RECORDING_UNITS -> row.getRecordingUnits().forEach(ru -> found.put(ru.getId(), recordingUnitLabel(ru)));
+            case FIELD_FINDS -> row.getFinds().forEach(find -> found.put(find.getId(), findLabel(find)));
+            case FIELD_PLACES -> row.getPlaces().forEach(place -> found.put(place.getId(), placeLabel(place)));
             default -> {
                 // Not an attachment field.
             }
@@ -711,7 +724,7 @@ public class DocumentBulkImportBean implements Serializable {
     private Comparator<BulkDocumentRow> rowOrder(String column) {
         return switch (column) {
             case "name" -> textOrder(BulkDocumentRow::getFileName);
-            case "type" -> textOrder(this::rowTypeLabel);
+            case BulkRowListState.TYPE -> textOrder(this::rowTypeLabel);
             case "targets" -> textOrder(this::firstTargetLabel);
             case "state" -> Comparator.comparingInt(row -> STATE_ORDER.indexOf(rowState(row)));
             default -> throw new IllegalArgumentException("Unknown sort column: " + column);
@@ -1144,13 +1157,6 @@ public class DocumentBulkImportBean implements Serializable {
         }
     }
 
-    private String projectLabel(ActionUnitDTO project) {
-        if (project == null) {
-            return "";
-        }
-        return project.getName() != null ? project.getName() : "#" + project.getId();
-    }
-
     private String recordingUnitLabel(RecordingUnitSummaryDTO ru) {
         if (ru == null) {
             return "";
@@ -1403,26 +1409,29 @@ public class DocumentBulkImportBean implements Serializable {
     private List<ConceptAutocompleteDTO> formatsFor(BulkDocumentRow row, String input) throws NoConfigForFieldException {
         Long projectId = resolveTypeCatalogProjectId(row);
         Concept type = row == null ? null : resolveConcept(row.getType());
-        List<ConceptAutocompleteDTO> related = relatedToType(type, Document.FORMAT_FIELD_CODE, input, projectId);
-        return related != null ? related : fieldConfigurationService.fetchAutocomplete(
+        Optional<List<ConceptAutocompleteDTO>> related = relatedToType(type, Document.FORMAT_FIELD_CODE, input, projectId);
+        if (related.isPresent()) {
+            return related.get();
+        }
+        return fieldConfigurationService.fetchAutocomplete(
                 sessionSettingsBean.getUserInfo(), Document.FORMAT_FIELD_CODE, input, projectId);
     }
 
-    /** The values the thesaurus relates to the type, or {@code null} when it relates none and the whole list stands. */
-    private List<ConceptAutocompleteDTO> relatedToType(Concept type, String fieldCode, String input, Long projectId)
+    /** The values the thesaurus relates to the type; empty when it relates none and the whole list stands. */
+    private Optional<List<ConceptAutocompleteDTO>> relatedToType(Concept type, String fieldCode, String input, Long projectId)
             throws NoConfigForFieldException {
         if (type == null) {
-            return null;
+            return Optional.empty();
         }
         List<ConceptAutocompleteDTO> related = fieldConfigurationService.fetchAutocompleteRelated(
                 sessionSettingsBean.getUserInfo(), fieldCode, type, null, projectId);
         if (related.isEmpty()) {
-            return null;
+            return Optional.empty();
         }
-        return StringUtils.hasText(input)
+        return Optional.of(StringUtils.hasText(input)
                 ? fieldConfigurationService.fetchAutocompleteRelated(
                         sessionSettingsBean.getUserInfo(), fieldCode, type, input.trim(), projectId)
-                : related;
+                : related);
     }
 
     /**
@@ -1444,9 +1453,9 @@ public class DocumentBulkImportBean implements Serializable {
     private List<ConceptAutocompleteDTO> naturesFor(BulkDocumentRow row, String input) throws NoConfigForFieldException {
         Long projectId = resolveTypeCatalogProjectId(row);
         Concept type = row == null ? null : resolveConcept(row.getType());
-        List<ConceptAutocompleteDTO> related = relatedToType(type, Document.NATURE_FIELD_CODE, input, projectId);
-        if (related != null) {
-            return related;
+        Optional<List<ConceptAutocompleteDTO>> related = relatedToType(type, Document.NATURE_FIELD_CODE, input, projectId);
+        if (related.isPresent()) {
+            return related.get();
         }
         return fieldConfigurationService.fetchAutocomplete(
                 DocumentForm.supportNaturesField(), input, projectId, type == null ? null : type.getId());

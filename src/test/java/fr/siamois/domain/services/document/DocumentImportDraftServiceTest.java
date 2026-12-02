@@ -605,4 +605,36 @@ class DocumentImportDraftServiceTest {
         assertThat(service.readPreview(7L, 10L, 99L)).isEmpty();
         verifyNoInteractions(draftStorage);
     }
+
+    @Test
+    void readPreview_isEmptyWhenTheCallerHasNoDraft() throws Exception {
+        when(draftRepository.findByPersonIdAndInstitutionId(7L, 10L)).thenReturn(Optional.empty());
+
+        assertThat(service.readPreview(7L, 10L, 55L)).isEmpty();
+        verifyNoInteractions(itemRepository, draftStorage);
+    }
+
+    @Test
+    void readPreview_isEmptyForAFileTheBrowserCannotShow() throws Exception {
+        when(draftRepository.findByPersonIdAndInstitutionId(7L, 10L)).thenReturn(Optional.of(draft));
+        DocumentImportItem item = blankItem(55L);
+        item.setOriginalFileName("notes.txt");
+        when(itemRepository.findByIdAndDraftId(55L, 3L)).thenReturn(Optional.of(item));
+
+        assertThat(service.readPreview(7L, 10L, 55L)).isEmpty();
+        verifyNoInteractions(draftStorage);
+    }
+
+    @Test
+    void preview_comparesItsBytesByContent() {
+        DocumentImportDraftService.Preview first = new DocumentImportDraftService.Preview("image/png", new byte[]{1, 2});
+        DocumentImportDraftService.Preview same = new DocumentImportDraftService.Preview("image/png", new byte[]{1, 2});
+
+        assertThat(first).isEqualTo(same).hasSameHashCodeAs(same);
+        assertThat(first).isNotEqualTo(new DocumentImportDraftService.Preview("image/png", new byte[]{9}))
+                .isNotEqualTo(new DocumentImportDraftService.Preview("application/pdf", new byte[]{1, 2}))
+                .isNotEqualTo("image/png");
+        assertThat(first.toString()).contains("image/png").contains("size=2");
+        assertThat(new DocumentImportDraftService.Preview("image/png", null).toString()).contains("size=0");
+    }
 }
