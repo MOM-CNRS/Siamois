@@ -68,6 +68,9 @@ export function FieldLabel({
     ...(configActions
       ? [{ label: t("field.configure"), icon: "bi bi-gear", command: () => configActions.configure(field) }]
       : []),
+    ...(configActions?.hideOnFieldwork
+      ? [{ label: t("field.hideOnFieldwork"), icon: "bi bi-eye-slash", command: () => configActions.hideOnFieldwork?.(field) }]
+      : []),
     ...(onRemove ? [{ label: t("onTheFly.remove"), icon: "bi bi-trash", command: onRemove }] : []),
     ...(hasThesaurusEntry
       ? [{ label: t("field.thesaurus"), icon: "bi bi-info-circle", url: field.conceptUri as string, target: "_blank" }]

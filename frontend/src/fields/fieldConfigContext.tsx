@@ -7,6 +7,11 @@ import type {FieldResource} from "./types";
  */
 export interface FieldConfigActions {
   configure: (field: FieldResource) => void;
+  /**
+   * Hides the field on site, in the form of this fiche's type ("Masquer sur le terrain"). Present only in field
+   * mode, where it is about the very fields on screen: office mode shows every field, hidden or not.
+   */
+  hideOnFieldwork?: (field: FieldResource) => void;
 }
 
 const FieldConfigContext = createContext<FieldConfigActions | undefined>(undefined);

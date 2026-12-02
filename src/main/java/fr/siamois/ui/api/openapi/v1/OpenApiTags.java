@@ -22,6 +22,7 @@ public final class OpenApiTags {
     public static final String HISTORY = "Historique";
     public static final String RELATION = "Relations";
     public static final String RELATION_CONFIG = "Relations - Configuration";
+    public static final String FORM_CONFIG = "Formulaires - Configuration";
 
     private OpenApiTags() {
     }

@@ -15,6 +15,8 @@ import {CreateEntityOverlay} from "../components/create/CreateEntityOverlay";
 import type {PanelActions, PanelToolbarSlot} from "../mountOptions";
 import {PaneStateScope, usePaneState} from "./pane/paneState";
 import {useCanEdit, useWriteMode} from "./pane/writeMode";
+import {useFieldMode} from "./pane/fieldMode";
+import {apiFetch} from "../api/client";
 import {ValidationStatusButton} from "../components/detail/ValidationStatusButton";
 import {DetailBodySkeleton} from "../components/layout/DetailSkeleton";
 import {type ListContext, recallListContext, rememberListContext} from "./list/listContext";
@@ -165,6 +167,7 @@ export function EntityDetailPanel({
 
   // The tabs editor, and the list the user is looking at that they keep as a tab (« Enregistrer comme onglet… »).
   const notify = useNotify();
+  const fieldMode = useFieldMode();
   useToastOnChange(error ? (error as Error).message : null);
   const [tabsEditorOpen, setTabsEditorOpen] = useState(false);
   // `{}` is a new list tab started from scratch; with a target and filters, the list the user is looking at.
@@ -509,7 +512,23 @@ export function EntityDetailPanel({
       <FieldConfigProvider
         value={
           configureProjectId != null && settingsTable != null && configureTypeId != null
-            ? { configure: (field) => openTablesSettings(configureProjectId, settingsTable, configureTypeId, field.id) }
+            ? {
+                configure: (field) => openTablesSettings(configureProjectId, settingsTable, configureTypeId, field.id),
+                // Field mode only, for whoever may configure the project (the same gate as « Configurer »).
+                hideOnFieldwork: fieldMode
+                  ? (field) =>
+                      void apiFetch<void>(
+                        `/api/v1/projects/${configureProjectId}/form-config/${settingsTable}/types/${configureTypeId}/fields/${field.id}/fieldwork`,
+                        { method: "PUT", body: { fieldwork: false } },
+                      )
+                        .then(() => {
+                          notify.success(t("field.hideOnFieldwork.done"));
+                          // The form of the type is served with the flag: everything reading it is stale.
+                          void queryClient.invalidateQueries();
+                        })
+                        .catch((e: unknown) => notify.error(messageForError(e, t("field.hideOnFieldwork.failed"))))
+                  : undefined,
+              }
             : undefined
         }
       >
