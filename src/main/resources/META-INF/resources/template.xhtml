@@ -105,8 +105,11 @@
                             </a>
                         </li>
                     </ul>
+                </div>
 
-
+                <!-- Everything under the logo scrolls when the window is too short (a zoomed page): the logo and the
+                     toggle stay in place, the menu and its footer (version, user) scroll together. -->
+                <div class="sidebar-scroll">
                     <form:csrfform id="navBarCsrfForm" formId="siamoisNavForm">
                         <ul class="nav flex-column">
                             <li class="nav-item">
@@ -173,7 +176,6 @@
 
                         </ul>
                     </form:csrfform>
-                </div>
 
                 <div class="sidebar-footer">
                     <ul class="nav flex-column">
@@ -263,6 +265,7 @@
                             </p:confirmDialog>
                         </form:csrfform>
                     </div>
+                </div>
                 </div>
             </nav>
         </h:panelGroup>
