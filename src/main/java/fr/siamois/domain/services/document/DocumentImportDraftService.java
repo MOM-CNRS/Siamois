@@ -26,6 +26,10 @@ import org.springframework.util.StringUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Arrays;
+import java.util.Optional;
+import java.util.Map;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -131,6 +135,7 @@ public class DocumentImportDraftService {
         item.setDraft(draft);
         item.setClientKey(UUID.randomUUID().toString());
         item.setOriginalFileName(originalFileName);
+        item.setTitle(defaultTitle(originalFileName));
         item.setContentType(contentType);
         item.setFileSize((long) bytes.length);
         item.setMd5Sum(md5);
@@ -145,6 +150,84 @@ public class DocumentImportDraftService {
         draftRepository.save(draft); // touch updated_at
         initializeTargets(saved);
         return saved;
+    }
+
+    /** The title a file starts with: its name without the extension (the format field carries that one). */
+    public static String defaultTitle(String fileName) {
+        if (fileName == null) {
+            return null;
+        }
+        int dot = extensionStart(fileName);
+        return dot < 0 ? fileName : fileName.substring(0, dot);
+    }
+
+    /** A file's extension in lower case, or {@code null} when it has none: what its format is guessed from. */
+    public static String extensionOf(String fileName) {
+        int dot = fileName == null ? -1 : extensionStart(fileName);
+        return dot < 0 ? null : fileName.substring(dot + 1).toLowerCase(Locale.ROOT);
+    }
+
+    /** Position of the extension's dot; -1 for « readme », « .gitignore » or a trailing dot. */
+    private static int extensionStart(String fileName) {
+        int dot = fileName.lastIndexOf('.');
+        return dot <= 0 || dot == fileName.length() - 1 ? -1 : dot;
+    }
+
+    /**
+     * What the preview can show: the images every browser draws, and PDF. SVG is left out on purpose, it can
+     * carry scripts that would run on the application's origin.
+     */
+    private static final Map<String, String> PREVIEW_TYPES = Map.of(
+            "jpg", "image/jpeg",
+            "jpeg", "image/jpeg",
+            "png", "image/png",
+            "gif", "image/gif",
+            "webp", "image/webp",
+            "bmp", "image/bmp",
+            "pdf", "application/pdf");
+
+    /** The content type a file is previewed as, from its extension; {@code null} when it has no preview. */
+    public static String previewType(String fileName) {
+        String extension = extensionOf(fileName);
+        return extension == null ? null : PREVIEW_TYPES.get(extension);
+    }
+
+    /** A file read for the preview. The record compares its bytes by content, not by reference. */
+    public record Preview(String contentType, byte[] content) {
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Preview(String otherType, byte[] otherContent)
+                    && Objects.equals(contentType, otherType)
+                    && Arrays.equals(content, otherContent);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hashCode(contentType) + Arrays.hashCode(content);
+        }
+
+        @Override
+        public String toString() {
+            return "Preview[contentType=" + contentType + ", size=" + (content == null ? 0 : content.length) + "]";
+        }
+    }
+
+    /** A file of the caller's draft to preview; empty when it is not in that draft or has no preview. */
+    @Transactional(readOnly = true)
+    public Optional<Preview> readPreview(long personId, long institutionId, long itemId) throws IOException {
+        Optional<DocumentImportDraft> draft = draftRepository.findByPersonIdAndInstitutionId(personId, institutionId);
+        if (draft.isEmpty()) {
+            return Optional.empty();
+        }
+        DocumentImportItem item = itemRepository.findByIdAndDraftId(itemId, draft.get().getId()).orElse(null);
+        // The type comes from the allowed list, never from what the upload claimed to be.
+        String type = item == null ? null : previewType(item.getOriginalFileName());
+        if (type == null) {
+            return Optional.empty();
+        }
+        return Optional.of(new Preview(type,
+                draftStorage.readAllBytes(institutionId, draft.get().getId(), item.getStoredFileName())));
     }
 
     private void applyDefaultTargets(DocumentImportItem item, ItemDefaults defaults) {
@@ -176,12 +259,12 @@ public class DocumentImportDraftService {
                 .orElseThrow(() -> new IllegalArgumentException("Item not found: " + itemId));
 
         item.setIdentifier(metadata.identifier());
+        item.setIdentifierEdited(metadata.identifierEdited());
         item.setType(resolveConcept(metadata.typeConceptId()));
         item.setNature(resolveConcept(metadata.natureConceptId()));
-        item.setScale(resolveConcept(metadata.scaleConceptId()));
         item.setDescription(metadata.description());
-        item.setTitle(null);
-        item.setFormatConcept(null);
+        item.setTitle(metadata.title());
+        item.setFormatConcept(resolveConcept(metadata.formatConceptId()));
         item.setStatus(DocumentImportItemStatus.DRAFT);
         item.setErrorMessage(null);
 
@@ -294,9 +377,11 @@ public class DocumentImportDraftService {
     /** Full metadata snapshot for one item (replace semantics for targets). */
     public record ItemMetadata(
             String identifier,
+            boolean identifierEdited,
+            String title,
+            Long formatConceptId,
             Long typeConceptId,
             Long natureConceptId,
-            Long scaleConceptId,
             String description,
             Set<Long> projectIds,
             Set<Long> recordingUnitIds,
@@ -309,6 +394,7 @@ public class DocumentImportDraftService {
             findIds = findIds == null ? Set.of() : Set.copyOf(findIds);
             placeIds = placeIds == null ? Set.of() : Set.copyOf(placeIds);
             identifier = StringUtils.hasText(identifier) ? identifier.trim() : null;
+            title = StringUtils.hasText(title) ? title.trim() : null;
             description = description == null ? null : description.trim();
             if (description != null && description.isEmpty()) {
                 description = null;

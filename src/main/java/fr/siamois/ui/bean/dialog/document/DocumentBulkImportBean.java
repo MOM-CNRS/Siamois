@@ -5,6 +5,7 @@ import fr.siamois.domain.models.ark.Ark;
 import fr.siamois.domain.models.document.Document;
 import fr.siamois.domain.models.document.DocumentImportDraft;
 import fr.siamois.domain.models.document.DocumentImportItem;
+import fr.siamois.domain.models.document.form.DocumentForm;
 import fr.siamois.domain.models.exceptions.InvalidFileSizeException;
 import fr.siamois.domain.models.exceptions.InvalidFileTypeException;
 import fr.siamois.domain.models.settings.tableconfig.ConfigurableTable;
@@ -31,11 +32,13 @@ import fr.siamois.ui.bean.LangBean;
 import fr.siamois.ui.bean.SessionSettingsBean;
 import fr.siamois.utils.DocumentUtils;
 import fr.siamois.utils.MessageUtils;
+import jakarta.faces.model.SelectItem;
 import jakarta.servlet.ServletContext;
 import lombok.Data;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
+import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
 import org.primefaces.PrimeFaces;
 import org.primefaces.event.FileUploadEvent;
@@ -55,6 +58,8 @@ import java.io.Serializable;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.function.Function;
+import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -108,7 +113,18 @@ public class DocumentBulkImportBean implements Serializable {
     private List<SpecimenSummaryDTO> findOptions = new ArrayList<>();
     private List<SpatialUnitDTO> placeOptions = new ArrayList<>();
 
+    /** The project every file of this import goes into; shown in the dialog title. */
     private ActionUnitDTO defaultProject;
+    /** True when the dialog was opened from a project (or a record of one): the project cannot be changed. */
+    private boolean projectFromContext;
+    /** Filters and sort of the file list. */
+    private BulkRowListState listState = new BulkRowListState();
+    /** The field picked in the bulk editor above the table. */
+    private String bulkField = FIELD_TYPE;
+    /** What the bulk editor's widgets bind to: a row of no file, holding the value to give to the checked ones. */
+    private BulkDocumentRow bulkValue = new BulkDocumentRow();
+    /** Value posted by the header checkbox, applied by {@link #onHeaderCheck()}. */
+    private boolean headerChecked;
     private RecordingUnitSummaryDTO defaultRecordingUnit;
     private SpecimenSummaryDTO defaultFind;
     private SpatialUnitDTO defaultPlace;
@@ -122,6 +138,10 @@ public class DocumentBulkImportBean implements Serializable {
         draftUpdatedAt = null;
         draftDirty = false;
         defaultProject = null;
+        projectFromContext = false;
+        listState = new BulkRowListState();
+        bulkField = FIELD_TYPE;
+        bulkValue = new BulkDocumentRow();
         defaultRecordingUnit = null;
         defaultFind = null;
         defaultPlace = null;
@@ -149,6 +169,7 @@ public class DocumentBulkImportBean implements Serializable {
         String targetId = params.get("targetId");
         init();
         applyRemoteDefault(targetType, targetId);
+        projectFromContext = isProjectFieldLocked();
         reloadRowsFromDraft();
         rememberDefaultTarget(targetType, targetId);
         setActionOnComplete(() ->
@@ -191,12 +212,9 @@ public class DocumentBulkImportBean implements Serializable {
                 ensureLockedProject(row);
             }
         }
-        for (BulkDocumentRow row : rows) {
-            if (!StringUtils.hasText(row.getIdentifier()) && !row.isIdentifierEdited()) {
-                assignSuggestedIdentifierOnLoad(row);
-            }
-        }
         selectedRow = rows.isEmpty() ? null : rows.get(0);
+        rows.forEach(this::assignFormatFromExtension);
+        refreshIdentifiers();
         draftDirty = false;
     }
 
@@ -255,9 +273,22 @@ public class DocumentBulkImportBean implements Serializable {
         setDefaultProject(actionUnitService.findById(summary.getId()));
     }
 
+    /** « Import en lot de fichiers dans le projet X », or without the project while none is chosen. */
+    public String dialogTitle() {
+        if (isProjectFieldLocked()) {
+            String name = StringUtils.hasText(defaultProject.getName()) ? defaultProject.getName() : String.valueOf(defaultProject.getId());
+            return langBean.msg("documents.bulk.titleInProject", name);
+        }
+        return langBean.msg("documents.bulk.title");
+    }
+
+    /** Opened without a project (organization-wide list, a place…): the dialog asks for one, once for every file. */
+    public boolean isProjectChoiceNeeded() {
+        return !projectFromContext;
+    }
+
     /**
-     * When the dialog was opened from a project (or an entity that belongs to one), the project
-     * field is fixed to that context and must not be edited in the form.
+     * True once the import has its project (from the context or chosen in the dialog): every row goes into it.
      */
     public boolean isProjectFieldLocked() {
         return defaultProject != null && defaultProject.getId() != null;
@@ -339,7 +370,7 @@ public class DocumentBulkImportBean implements Serializable {
             ensureLockedProject(row);
             rows.add(row);
             selectedRow = row;
-            assignSuggestedIdentifierOnLoad(row);
+            assignFormatFromExtension(row);
             draftUpdatedAt = OffsetDateTime.now();
         } catch (IllegalStateException e) {
             if ("MAX_ITEMS".equals(e.getMessage())) {
@@ -388,39 +419,457 @@ public class DocumentBulkImportBean implements Serializable {
         return rows.stream().filter(BulkDocumentRow::isMarked).count();
     }
 
+    // ---- Bulk editor: one field, one value, every checked row ----
+
+    private static final String FIELD_TYPE = "type";
+    private static final String FIELD_TITLE = "title";
+    private static final String FIELD_NATURE = "nature";
+    private static final String FIELD_FORMAT = "format";
+    private static final String FIELD_DESCRIPTION = "description";
+    private static final String FIELD_RECORDING_UNITS = "recordingUnits";
+    private static final String FIELD_FINDS = "finds";
+    private static final String FIELD_PLACES = "places";
+
+    private static final List<String> BULK_FIELDS = List.of(FIELD_TYPE, FIELD_TITLE, FIELD_NATURE, FIELD_FORMAT,
+            FIELD_DESCRIPTION, FIELD_RECORDING_UNITS, FIELD_FINDS, FIELD_PLACES);
+
+    /** The rows the bulk editor writes to: those checked and on screen, the open one included. */
+    private List<BulkDocumentRow> bulkEditTargets() {
+        return getVisibleRows().stream().filter(BulkDocumentRow::isMarked).toList();
+    }
+
+    public boolean isBulkEditAvailable() {
+        return !bulkEditTargets().isEmpty();
+    }
+
+    public String bulkEditCountLabel() {
+        return langBean.msg("documents.bulk.edit.count", bulkEditTargets().size());
+    }
+
+    /** The identifier is not offered: it is unique to each document. */
+    public List<SelectItem> getBulkFieldOptions() {
+        return BULK_FIELDS.stream()
+                .map(field -> new SelectItem(field, langBean.msg(bulkFieldLabelKey(field))))
+                .toList();
+    }
+
+    private static String bulkFieldLabelKey(String field) {
+        return FIELD_TITLE.equals(field) ? "documents.bulk.titleField" : "documents.bulk." + field;
+    }
+
+    /** Another field was picked: the value typed for the previous one is dropped. */
+    public void onBulkFieldChange() {
+        bulkValue = new BulkDocumentRow();
+    }
+
+    /** Nothing to do: the widget has already written its value into {@link #bulkValue}. */
+    public void onBulkValueChange() {
+        // The concept autocomplete requires a listener.
+    }
+
+    public List<ConceptAutocompleteDTO> autocompleteBulkType(String input) {
+        return typesFor(bulkContext(), input);
+    }
+
+    public List<ConceptAutocompleteDTO> autocompleteBulkNature(String input) throws NoConfigForFieldException {
+        return naturesFor(bulkContext(), input);
+    }
+
+    public List<ConceptAutocompleteDTO> autocompleteBulkFormat(String input) throws NoConfigForFieldException {
+        return formatsFor(bulkContext(), input);
+    }
+
+    /**
+     * What the bulk editor's lists are read for: the import's project and, when every checked row has the same
+     * type, that type. With several types, the whole list is offered and each row is checked when applying.
+     */
+    private BulkDocumentRow bulkContext() {
+        List<BulkDocumentRow> targets = bulkEditTargets();
+        BulkDocumentRow context = new BulkDocumentRow();
+        if (defaultProject != null) {
+            context.getProjects().add(defaultProject);
+        } else if (!targets.isEmpty()) {
+            context.setProjects(copyList(targets.get(0).getProjects()));
+        }
+        if (targets.stream().map(DocumentBulkImportBean::typeKey).distinct().count() == 1) {
+            context.setType(targets.get(0).getType());
+        }
+        return context;
+    }
+
+    /**
+     * Gives every checked row the value entered: it replaces the field's value, except for attachments, which
+     * are added to those the row already has.
+     */
+    public void applyBulkValue() {
+        syncSelectedRowIntoList();
+        // Taken before writing: a new value may take a row out of the filtered list.
+        List<BulkDocumentRow> targets = bulkEditTargets();
+        if (targets.isEmpty()) {
+            MessageUtils.displayErrorMessage(langBean, "documents.bulk.applyDisabled");
+            return;
+        }
+        sanitizeTargetLists(bulkValue);
+        if (isBulkValueEmpty()) {
+            MessageUtils.displayErrorMessage(langBean, "documents.bulk.edit.noValue");
+            return;
+        }
+        int applied = 0;
+        for (BulkDocumentRow target : targets) {
+            if (applyBulkValueTo(target)) {
+                applied++;
+            }
+        }
+        if (FIELD_TYPE.equals(bulkField)) {
+            refreshIdentifiers();
+        }
+        draftDirty = true;
+        if (isBulkFieldAttachment()) {
+            // The picker empties: what was added now shows among the attached ones.
+            bulkValue = new BulkDocumentRow();
+        }
+        if (applied < targets.size()) {
+            MessageUtils.displayWarnMessage(langBean, "documents.bulk.edit.appliedPartly",
+                    applied, targets.size() - applied);
+        } else {
+            MessageUtils.displayInfoMessage(langBean, "documents.bulk.edit.applied", applied);
+        }
+    }
+
+    private boolean isBulkValueEmpty() {
+        return switch (bulkField) {
+            case FIELD_TYPE -> bulkValue.getType() == null;
+            case FIELD_TITLE -> !StringUtils.hasText(bulkValue.getTitle());
+            case FIELD_NATURE -> bulkValue.getNature() == null;
+            case FIELD_FORMAT -> bulkValue.getFormat() == null;
+            case FIELD_DESCRIPTION -> !StringUtils.hasText(bulkValue.getDescription());
+            case FIELD_RECORDING_UNITS -> bulkValue.getRecordingUnits().isEmpty();
+            case FIELD_FINDS -> bulkValue.getFinds().isEmpty();
+            case FIELD_PLACES -> bulkValue.getPlaces().isEmpty();
+            default -> true;
+        };
+    }
+
+    /** False when the row's type does not offer the nature or format: the row is then left as it was. */
+    private boolean applyBulkValueTo(BulkDocumentRow target) {
+        switch (bulkField) {
+            case FIELD_TYPE -> {
+                target.setType(bulkValue.getType());
+                clearNatureOutsideList(target);
+                reassignFormat(target);
+            }
+            case FIELD_TITLE -> target.setTitle(bulkValue.getTitle().trim());
+            case FIELD_NATURE -> {
+                if (!isOffered(target, bulkValue.getNature(), this::naturesFor)) {
+                    return false;
+                }
+                target.setNature(bulkValue.getNature());
+            }
+            case FIELD_FORMAT -> {
+                if (!isOffered(target, bulkValue.getFormat(), this::formatsFor)) {
+                    return false;
+                }
+                target.setFormat(bulkValue.getFormat());
+            }
+            case FIELD_DESCRIPTION -> target.setDescription(bulkValue.getDescription().trim());
+            case FIELD_RECORDING_UNITS -> target.setRecordingUnits(
+                    union(target.getRecordingUnits(), bulkValue.getRecordingUnits(), RecordingUnitSummaryDTO::getId));
+            case FIELD_FINDS -> target.setFinds(union(target.getFinds(), bulkValue.getFinds(), SpecimenSummaryDTO::getId));
+            case FIELD_PLACES -> target.setPlaces(union(target.getPlaces(), bulkValue.getPlaces(), SpatialUnitDTO::getId));
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The values of {@code current}, then those of {@code added} it does not have yet. */
+    private static <T> List<T> union(List<T> current, List<T> added, ToLongFunction<T> id) {
+        List<T> result = copyList(current);
+        for (T value : added) {
+            if (result.stream().noneMatch(existing -> id.applyAsLong(existing) == id.applyAsLong(value))) {
+                result.add(value);
+            }
+        }
+        return result;
+    }
+
+    /** An entity attached to one or more of the checked rows. */
+    @Value
+    public static class BulkAttachment {
+        Long id;
+        String label;
+        /** How many of the checked rows have it. */
+        long count;
+    }
+
+    public boolean isBulkFieldAttachment() {
+        return FIELD_RECORDING_UNITS.equals(bulkField) || FIELD_FINDS.equals(bulkField) || FIELD_PLACES.equals(bulkField);
+    }
+
+    /** Everything of the picked kind attached to the checked rows, each entity once. */
+    public List<BulkAttachment> getBulkAttachments() {
+        if (!isBulkFieldAttachment()) {
+            return List.of();
+        }
+        Map<Long, String> labels = new LinkedHashMap<>();
+        Map<Long, Long> counts = new HashMap<>();
+        for (BulkDocumentRow row : bulkEditTargets()) {
+            attachmentsOf(row).forEach((id, label) -> {
+                labels.putIfAbsent(id, label);
+                counts.merge(id, 1L, Long::sum);
+            });
+        }
+        return labels.entrySet().stream()
+                .map(entry -> new BulkAttachment(entry.getKey(), entry.getValue(), counts.get(entry.getKey())))
+                .sorted(Comparator.comparing(BulkAttachment::getLabel, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    /** « 2/3 » beside an attachment some checked rows lack; nothing when all have it. */
+    public String bulkAttachmentShare(BulkAttachment attachment) {
+        int selected = bulkEditTargets().size();
+        return attachment.getCount() < selected ? attachment.getCount() + "/" + selected : "";
+    }
+
+    /** Detaches the entity from every checked row that has it. */
+    public void removeBulkAttachment(Long id) {
+        if (id == null) {
+            return;
+        }
+        syncSelectedRowIntoList();
+        List<BulkDocumentRow> targets = bulkEditTargets();
+        for (BulkDocumentRow row : targets) {
+            sanitizeTargetLists(row);
+            switch (bulkField) {
+                case FIELD_RECORDING_UNITS -> row.setRecordingUnits(without(row.getRecordingUnits(), id, RecordingUnitSummaryDTO::getId));
+                case FIELD_FINDS -> row.setFinds(without(row.getFinds(), id, SpecimenSummaryDTO::getId));
+                case FIELD_PLACES -> row.setPlaces(without(row.getPlaces(), id, SpatialUnitDTO::getId));
+                default -> {
+                    return;
+                }
+            }
+        }
+        draftDirty = true;
+    }
+
+    private static <T> List<T> without(List<T> values, long id, ToLongFunction<T> idOf) {
+        return values.stream()
+                .filter(value -> idOf.applyAsLong(value) != id)
+                .collect(Collectors.toCollection(ArrayList::new));
+    }
+
+    /** Id and label of the row's entities of the picked kind. */
+    private Map<Long, String> attachmentsOf(BulkDocumentRow row) {
+        Map<Long, String> found = new LinkedHashMap<>();
+        switch (bulkField) {
+            case FIELD_RECORDING_UNITS -> row.getRecordingUnits().forEach(ru -> found.put(ru.getId(), recordingUnitLabel(ru)));
+            case FIELD_FINDS -> row.getFinds().forEach(find -> found.put(find.getId(), findLabel(find)));
+            case FIELD_PLACES -> row.getPlaces().forEach(place -> found.put(place.getId(), placeLabel(place)));
+            default -> {
+                // Not an attachment field.
+            }
+        }
+        return found;
+    }
+
+    private interface RowValues {
+        List<ConceptAutocompleteDTO> read(BulkDocumentRow row, String input) throws NoConfigForFieldException;
+    }
+
+    private boolean isOffered(BulkDocumentRow row, ConceptAutocompleteDTO value, RowValues values) {
+        try {
+            return !isOutside(values.read(row, null), value);
+        } catch (NoConfigForFieldException e) {
+            return true;
+        }
+    }
+
+    // ---- File list: filters and sort ----
+
+    private static final String NO_TYPE_KEY = "none";
+    private static final List<RowState> STATE_ORDER = List.of(RowState.READY, RowState.INCOMPLETE, RowState.DUPLICATE);
+
+    /** What the status column shows. */
+    public enum RowState { READY, INCOMPLETE, DUPLICATE }
+
+    public RowState rowState(BulkDocumentRow row) {
+        if (isRowReady(row)) {
+            return RowState.READY;
+        }
+        return isFullDuplicate(row) ? RowState.DUPLICATE : RowState.INCOMPLETE;
+    }
+
+    /** The rows the table shows: those the filters keep, in the sorted order. */
+    public List<BulkDocumentRow> getVisibleRows() {
+        Set<String> typeFilter = activeTypeFilter();
+        List<String> stateFilter = listState.getStates();
+        List<BulkDocumentRow> visible = rows.stream()
+                .filter(row -> listState.matchesName(row.getFileName()))
+                .filter(row -> typeFilter.isEmpty()
+                        || BulkRowListState.matchesChoice(listState.getTypeOperator(), typeFilter, typeKey(row)))
+                // A row's state can cost a query: only read when a state is checked.
+                .filter(row -> stateFilter == null || stateFilter.isEmpty()
+                        || BulkRowListState.matchesChoice(listState.getStateOperator(), stateFilter, rowState(row).name()))
+                .collect(Collectors.toCollection(ArrayList::new));
+        String column = listState.getSortColumn();
+        if (column != null) {
+            Comparator<BulkDocumentRow> order = rowOrder(column);
+            // The sort is stable: equal values stay in the order the files were added in.
+            visible.sort(listState.isSortDescending() ? order.reversed() : order);
+        }
+        return visible;
+    }
+
+    private Comparator<BulkDocumentRow> rowOrder(String column) {
+        return switch (column) {
+            case "name" -> textOrder(BulkDocumentRow::getFileName);
+            case BulkRowListState.TYPE -> textOrder(this::rowTypeLabel);
+            case "targets" -> textOrder(this::firstTargetLabel);
+            case "state" -> Comparator.comparingInt(row -> STATE_ORDER.indexOf(rowState(row)));
+            default -> throw new IllegalArgumentException("Unknown sort column: " + column);
+        };
+    }
+
+    /** Ignores case and accents; empty values come last in ascending order. */
+    private static Comparator<BulkDocumentRow> textOrder(Function<BulkDocumentRow, String> value) {
+        return Comparator.comparing(
+                (BulkDocumentRow row) -> BulkRowListState.normalize(value.apply(row)),
+                Comparator.<String, Boolean>comparing(String::isEmpty).thenComparing(Comparator.naturalOrder()));
+    }
+
+    private String rowTypeLabel(BulkDocumentRow row) {
+        return row.getType() == null ? "" : typeLabel(row.getType());
+    }
+
+    private static String typeKey(BulkDocumentRow row) {
+        Long id = conceptId(row.getType());
+        return id == null ? NO_TYPE_KEY : String.valueOf(id);
+    }
+
+    /** The checked types some row still has: a type no row carries any more must not hide everything. */
+    private Set<String> activeTypeFilter() {
+        if (listState.getTypes() == null || listState.getTypes().isEmpty()) {
+            return Set.of();
+        }
+        Set<String> present = rows.stream().map(DocumentBulkImportBean::typeKey).collect(Collectors.toSet());
+        return listState.getTypes().stream().filter(present::contains).collect(Collectors.toSet());
+    }
+
+    /** The types carried by the files of the import, plus « no type » when some have none. */
+    public List<SelectItem> getTypeFilterOptions() {
+        Map<String, String> labels = new TreeMap<>();
+        boolean untyped = false;
+        for (BulkDocumentRow row : rows) {
+            if (row.getType() == null) {
+                untyped = true;
+            } else {
+                labels.put(typeKey(row), rowTypeLabel(row));
+            }
+        }
+        List<SelectItem> options = labels.entrySet().stream()
+                .sorted(Map.Entry.comparingByValue(String.CASE_INSENSITIVE_ORDER))
+                .map(entry -> new SelectItem(entry.getKey(), entry.getValue()))
+                .collect(Collectors.toCollection(ArrayList::new));
+        if (untyped) {
+            options.add(new SelectItem(NO_TYPE_KEY, langBean.msg("documents.bulk.filter.noType")));
+        }
+        return options;
+    }
+
+    public List<SelectItem> getStateFilterOptions() {
+        return STATE_ORDER.stream()
+                .map(state -> new SelectItem(state.name(),
+                        langBean.msg("documents.bulk.status." + state.name().toLowerCase(Locale.ROOT))))
+                .toList();
+    }
+
+    public void toggleSort(String column) {
+        listState.toggleSort(column);
+    }
+
+    public void addFilter(String column) {
+        listState.addFilter(column);
+    }
+
+    public void removeFilter(String column) {
+        listState.removeFilter(column);
+    }
+
+    /** What a filter chip says after its column: the value, preceded by the operator when it is not the usual one. */
+    public String filterSummary(String column) {
+        return switch (column) {
+            case BulkRowListState.NAME -> {
+                if (!StringUtils.hasText(listState.getNameQuery())) {
+                    yield "";
+                }
+                String prefix = BulkRowListState.NAME_STARTS_WITH.equals(listState.getNameMode())
+                        ? langBean.msg("documents.bulk.filter.startsWith").toLowerCase(Locale.ROOT) + " "
+                        : "";
+                yield prefix + listState.getNameQuery().trim();
+            }
+            case BulkRowListState.TYPE ->
+                    choiceSummary(listState.getTypeOperator(), listState.getTypes(), getTypeFilterOptions());
+            case BulkRowListState.STATE ->
+                    choiceSummary(listState.getStateOperator(), listState.getStates(), getStateFilterOptions());
+            default -> "";
+        };
+    }
+
+    private String choiceSummary(String operator, List<String> checked, List<SelectItem> options) {
+        if (checked == null || checked.isEmpty()) {
+            return "";
+        }
+        String labels = options.stream()
+                .filter(option -> checked.contains(String.valueOf(option.getValue())))
+                .map(SelectItem::getLabel)
+                .collect(Collectors.joining(", "));
+        if (labels.isEmpty() || !BulkRowListState.OP_NOT_IN.equals(operator)) {
+            return labels;
+        }
+        return langBean.msg("documents.bulk.filter.isNot").toLowerCase(Locale.ROOT) + " " + labels;
+    }
+
+    /** Title of the detail panel: the name of the open file. Checking rows does not open them. */
+    public String detailTitle() {
+        return selectedRow == null ? langBean.msg("documents.bulk.detailTitle") : selectedRow.getFileName();
+    }
+
     /** Targets that will receive a copy from {@link #selectedRow} (excludes the source). */
     public long getApplyTargetCount() {
-        if (selectedRow == null) {
-            return 0;
-        }
-        String sourceKey = selectedRow.getClientKey();
-        return rows.stream()
-                .filter(BulkDocumentRow::isMarked)
-                .filter(row -> sourceKey == null || !sourceKey.equals(row.getClientKey()))
-                .count();
+        return resolveApplyTargets().size();
     }
 
     public boolean isApplyEnabled() {
         return selectedRow != null && getApplyTargetCount() > 0;
     }
 
+    /** True when every row on screen is checked. */
     public boolean isAllMarked() {
-        return !rows.isEmpty() && rows.stream().allMatch(BulkDocumentRow::isMarked);
+        List<BulkDocumentRow> visible = getVisibleRows();
+        return !visible.isEmpty() && visible.stream().allMatch(BulkDocumentRow::isMarked);
     }
 
+    /** Checks or unchecks the rows on screen; those a filter hides keep their state. */
     public void setAllMarked(boolean marked) {
-        for (BulkDocumentRow row : rows) {
-            row.setMarked(marked);
-        }
+        getVisibleRows().forEach(row -> row.setMarked(marked));
     }
 
-    public void toggleMarkAll() {
-        setAllMarked(!isAllMarked());
+    public boolean isHeaderChecked() {
+        return isAllMarked();
+    }
+
+    /**
+     * Applies the header checkbox. Done here rather than in the setter: a request that merely decodes the table
+     * would otherwise uncheck rows.
+     */
+    public void onHeaderCheck() {
+        setAllMarked(headerChecked);
     }
 
     /**
      * Copies all editable fields from the focused row onto marked rows
-     * (type, nature, scale, description, projects, UE, finds, places).
+     * (type, nature, description, projects, UE, finds, places).
      * Identifiers are re-suggested per target when the user has not edited them.
      */
     public void applyConceptsToMarked() {
@@ -435,7 +884,6 @@ public class DocumentBulkImportBean implements Serializable {
         for (BulkDocumentRow target : targets) {
             target.setType(source.getType());
             target.setNature(source.getNature());
-            target.setScale(source.getScale());
             target.setDescription(source.getDescription());
             if (isProjectFieldLocked()) {
                 ensureLockedProject(target);
@@ -446,10 +894,8 @@ public class DocumentBulkImportBean implements Serializable {
             target.setFinds(copyList(source.getFinds()));
             target.setPlaces(copyList(source.getPlaces()));
             sanitizeTargetLists(target);
-            if (!target.isIdentifierEdited()) {
-                refreshSuggestedIdentifier(target);
-            }
         }
+        refreshIdentifiers();
         draftDirty = true;
         MessageUtils.displayInfoMessage(langBean, "documents.bulk.conceptsApplied", targets.size());
     }
@@ -459,7 +905,8 @@ public class DocumentBulkImportBean implements Serializable {
             return List.of();
         }
         String sourceKey = selectedRow.getClientKey();
-        return rows.stream()
+        // Checked rows a filter hides are left alone: nothing is copied onto a file that is not on screen.
+        return getVisibleRows().stream()
                 .filter(BulkDocumentRow::isMarked)
                 .filter(row -> sourceKey == null || !sourceKey.equals(row.getClientKey()))
                 .toList();
@@ -527,6 +974,8 @@ public class DocumentBulkImportBean implements Serializable {
                     personId, institutionId, row.getItemId(), toMetadata(row));
             BulkDocumentRow refreshed = toRow(updated);
             refreshed.setIdentifierEdited(row.isIdentifierEdited() || refreshed.isIdentifierEdited());
+            refreshed.setSuggestedIdentifier(row.getSuggestedIdentifier());
+            refreshed.setIdentifierAssignedAtImport(row.isIdentifierAssignedAtImport());
             replaceRowInList(refreshed);
             if (selectedRow != null && Objects.equals(selectedRow.getItemId(), refreshed.getItemId())) {
                 selectedRow = refreshed;
@@ -547,6 +996,25 @@ public class DocumentBulkImportBean implements Serializable {
         } else {
             PrimeFaces.current().executeScript("PF('bulkDocumentImportDiag').hide();");
         }
+    }
+
+    /**
+     * « Annuler » confirmed: the whole draft goes, its files included, and the dialog closes empty.
+     */
+    public void abandonAndClose() {
+        Long personId = currentPersonId();
+        Long institutionId = currentInstitutionId();
+        if (personId != null && institutionId != null) {
+            draftService.abandonDraft(personId, institutionId);
+        }
+        rows = new ArrayList<>();
+        listState = new BulkRowListState();
+        selectedRow = null;
+        draftUpdatedAt = null;
+        draftDirty = false;
+        reportVisible = false;
+        reportLines = new ArrayList<>();
+        PrimeFaces.current().executeScript("PF('bulkDocumentImportDiag').hide();");
     }
 
     /**
@@ -571,9 +1039,11 @@ public class DocumentBulkImportBean implements Serializable {
         sanitizeTargetLists(row);
         return new DocumentImportDraftService.ItemMetadata(
                 row.getIdentifier(),
+                row.isIdentifierEdited(),
+                row.getTitle(),
+                conceptId(row.getFormat()),
                 conceptId(row.getType()),
                 conceptId(row.getNature()),
-                conceptId(row.getScale()),
                 row.getDescription(),
                 row.getProjects().stream().map(ActionUnitDTO::getId).filter(Objects::nonNull).collect(Collectors.toSet()),
                 row.getRecordingUnits().stream().map(RecordingUnitSummaryDTO::getId).filter(Objects::nonNull).collect(Collectors.toSet()),
@@ -609,6 +1079,7 @@ public class DocumentBulkImportBean implements Serializable {
         if (selectedRow != null && key != null && key.equals(selectedRow.getClientKey())) {
             selectedRow = rows.isEmpty() ? null : rows.get(Math.min(rows.size() - 1, 0));
         }
+        refreshIdentifiers();
         draftUpdatedAt = OffsetDateTime.now();
     }
 
@@ -639,104 +1110,51 @@ public class DocumentBulkImportBean implements Serializable {
         return countTargets(row) == 0;
     }
 
-    public String projectsTooltip(BulkDocumentRow row) {
-        if (row == null || row.getProjects() == null || row.getProjects().isEmpty()) {
-            return "";
-        }
-        return row.getProjects().stream()
-                .map(this::projectLabel)
-                .reduce((a, b) -> a + "\n" + b)
-                .orElse("");
+    /** True when the row is attached to nothing but the import's project, which the list does not repeat. */
+    public boolean hasNoAttachments(BulkDocumentRow row) {
+        return targetLabels(row).isEmpty();
     }
 
-    public String recordingUnitsTooltip(BulkDocumentRow row) {
-        if (row == null || row.getRecordingUnits() == null || row.getRecordingUnits().isEmpty()) {
-            return "";
-        }
-        return row.getRecordingUnits().stream()
-                .map(this::recordingUnitLabel)
-                .reduce((a, b) -> a + "\n" + b)
-                .orElse("");
+    /** Name of the first target, shown in the list; the others are counted by {@link #otherTargetsCount}. */
+    public String firstTargetLabel(BulkDocumentRow row) {
+        List<String> labels = targetLabels(row);
+        return labels.isEmpty() ? "" : labels.get(0);
     }
 
-    public String findsTooltip(BulkDocumentRow row) {
-        if (row == null || row.getFinds() == null || row.getFinds().isEmpty()) {
-            return "";
-        }
-        return row.getFinds().stream()
-                .map(this::findLabel)
-                .reduce((a, b) -> a + "\n" + b)
-                .orElse("");
+    public int otherTargetsCount(BulkDocumentRow row) {
+        return Math.max(0, targetLabels(row).size() - 1);
     }
 
-    public String placesTooltip(BulkDocumentRow row) {
-        if (row == null || row.getPlaces() == null || row.getPlaces().isEmpty()) {
-            return "";
-        }
-        return row.getPlaces().stream()
-                .map(this::placeLabel)
-                .reduce((a, b) -> a + "\n" + b)
-                .orElse("");
+    /** Every target, one per line. */
+    public String allTargetsTooltip(BulkDocumentRow row) {
+        return String.join("\n", targetLabels(row));
     }
 
-    /** Premiers libellés de cibles à afficher en chips (tous types confondus). */
-    public List<String> previewTargetLabels(BulkDocumentRow row) {
+    /**
+     * The labels of what a row is attached to: recording units, finds, then places. The project is left out: every
+     * row of the import has the same one, named in the dialog's title.
+     */
+    private List<String> targetLabels(BulkDocumentRow row) {
         if (row == null) {
             return List.of();
         }
         List<String> labels = new ArrayList<>();
-        if (row.getProjects() != null) {
-            for (Object o : row.getProjects()) {
-                if (!(o instanceof ActionUnitDTO project)) {
-                    continue;
-                }
-                if (labels.size() >= 4) {
-                    break;
-                }
-                labels.add(projectLabel(project));
-            }
-        }
-        if (row.getRecordingUnits() != null && labels.size() < 4) {
-            for (Object o : row.getRecordingUnits()) {
-                if (!(o instanceof RecordingUnitSummaryDTO ru)) {
-                    continue;
-                }
-                if (labels.size() >= 4) {
-                    break;
-                }
-                labels.add(recordingUnitLabel(ru));
-            }
-        }
-        if (row.getFinds() != null && labels.size() < 4) {
-            for (Object o : row.getFinds()) {
-                if (!(o instanceof SpecimenSummaryDTO find)) {
-                    continue;
-                }
-                if (labels.size() >= 4) {
-                    break;
-                }
-                labels.add(findLabel(find));
-            }
-        }
-        if (row.getPlaces() != null && labels.size() < 4) {
-            for (Object o : row.getPlaces()) {
-                if (!(o instanceof SpatialUnitDTO place)) {
-                    continue;
-                }
-                if (labels.size() >= 4) {
-                    break;
-                }
-                labels.add(placeLabel(place));
-            }
-        }
+        addLabels(labels, row.getRecordingUnits(), RecordingUnitSummaryDTO.class, this::recordingUnitLabel);
+        addLabels(labels, row.getFinds(), SpecimenSummaryDTO.class, this::findLabel);
+        addLabels(labels, row.getPlaces(), SpatialUnitDTO.class, this::placeLabel);
         return labels;
     }
 
-    private String projectLabel(ActionUnitDTO project) {
-        if (project == null) {
-            return "";
+    /** Skips what is not of the expected type, see {@link #sanitizeTargetLists}. */
+    private static <T> void addLabels(List<String> labels, List<?> values, Class<T> type, Function<T, String> label) {
+        if (values == null) {
+            return;
         }
-        return project.getName() != null ? project.getName() : "#" + project.getId();
+        for (Object value : values) {
+            if (type.isInstance(value)) {
+                labels.add(label.apply(type.cast(value)));
+            }
+        }
     }
 
     private String recordingUnitLabel(RecordingUnitSummaryDTO ru) {
@@ -807,10 +1225,6 @@ public class DocumentBulkImportBean implements Serializable {
         }
     }
 
-    public int remainingTargetsCount(BulkDocumentRow row) {
-        return Math.max(0, countTargets(row) - previewTargetLabels(row).size());
-    }
-
     public String targetSummary(BulkDocumentRow row) {
         if (row == null) {
             return "";
@@ -839,11 +1253,16 @@ public class DocumentBulkImportBean implements Serializable {
             return false;
         }
         return row.getType() != null
-                && StringUtils.hasText(row.getIdentifier())
+                && StringUtils.hasText(row.getTitle())
+                && hasIdentifier(row)
                 && countTargets(row) > 0
                 && row.getItemId() != null
                 && StringUtils.hasText(row.getMd5Sum())
                 && !isFullDuplicate(row);
+    }
+
+    private static boolean hasIdentifier(BulkDocumentRow row) {
+        return StringUtils.hasText(row.getIdentifier()) || row.isIdentifierAssignedAtImport();
     }
 
     /**
@@ -866,7 +1285,10 @@ public class DocumentBulkImportBean implements Serializable {
         if (row.getType() == null) {
             return langBean.msg("documents.typeRequired");
         }
-        if (!StringUtils.hasText(row.getIdentifier())) {
+        if (!StringUtils.hasText(row.getTitle())) {
+            return langBean.msg("documents.bulk.titleRequired");
+        }
+        if (!hasIdentifier(row)) {
             return langBean.msg("documents.bulk.identifierRequired");
         }
         if (countTargets(row) == 0) {
@@ -882,6 +1304,17 @@ public class DocumentBulkImportBean implements Serializable {
         return rows.stream().filter(this::isRowReady).count();
     }
 
+    /** « Envoyer les N fiches prêtes »: only the ready ones are sent. */
+    public String submitLabel() {
+        long ready = readyCount();
+        if (ready == 0) {
+            return langBean.msg("documents.bulk.submit");
+        }
+        return ready == 1
+                ? langBean.msg("documents.bulk.submitOne")
+                : langBean.msg("documents.bulk.submitMany", ready);
+    }
+
     public boolean isSubmitEnabled() {
         return readyCount() > 0;
     }
@@ -892,7 +1325,11 @@ public class DocumentBulkImportBean implements Serializable {
     }
 
     public List<ConceptAutocompleteDTO> autocompleteType(String input) {
-        Long projectId = resolveTypeCatalogProjectId();
+        return typesFor(selectedRow, input);
+    }
+
+    private List<ConceptAutocompleteDTO> typesFor(BulkDocumentRow row, String input) {
+        Long projectId = resolveTypeCatalogProjectId(row);
         if (projectId == null) {
             return List.of();
         }
@@ -916,9 +1353,9 @@ public class DocumentBulkImportBean implements Serializable {
                 .toList();
     }
 
-    private Long resolveTypeCatalogProjectId() {
-        if (selectedRow != null && selectedRow.getProjects() != null) {
-            for (ActionUnitDTO project : selectedRow.getProjects()) {
+    private Long resolveTypeCatalogProjectId(BulkDocumentRow row) {
+        if (row != null && row.getProjects() != null) {
+            for (ActionUnitDTO project : row.getProjects()) {
                 if (project != null && project.getId() != null) {
                     return project.getId();
                 }
@@ -954,30 +1391,207 @@ public class DocumentBulkImportBean implements Serializable {
         return dto.getOriginalPrefLabel() == null ? "" : dto.getOriginalPrefLabel();
     }
 
+    /**
+     * Natures offered for the focused row, resolved as the document fiche resolves its "Nature du support" field
+     * (rule RELATED_TO_TYPE of the socle commun): the natures the thesaurus relates to the row's type, within
+     * the configuration of the row's project; the field's whole list when there is no type yet or when the type
+     * is related to none of them.
+     */
     public List<ConceptAutocompleteDTO> autocompleteNature(String input) throws NoConfigForFieldException {
-        return fieldConfigurationService.fetchAutocomplete(
-                sessionSettingsBean.getUserInfo(), Document.NATURE_FIELD_CODE, input);
+        return naturesFor(selectedRow, input);
     }
 
-    public List<ConceptAutocompleteDTO> autocompleteScale(String input) throws NoConfigForFieldException {
+    /** The « Format du fichier » values offered for the focused row, resolved like its natures. */
+    public List<ConceptAutocompleteDTO> autocompleteFormat(String input) throws NoConfigForFieldException {
+        return formatsFor(selectedRow, input);
+    }
+
+    private List<ConceptAutocompleteDTO> formatsFor(BulkDocumentRow row, String input) throws NoConfigForFieldException {
+        Long projectId = resolveTypeCatalogProjectId(row);
+        Concept type = row == null ? null : resolveConcept(row.getType());
+        Optional<List<ConceptAutocompleteDTO>> related = relatedToType(type, Document.FORMAT_FIELD_CODE, input, projectId);
+        if (related.isPresent()) {
+            return related.get();
+        }
         return fieldConfigurationService.fetchAutocomplete(
-                sessionSettingsBean.getUserInfo(), Document.SCALE_FIELD_CODE, input);
+                sessionSettingsBean.getUserInfo(), Document.FORMAT_FIELD_CODE, input, projectId);
+    }
+
+    /** The values the thesaurus relates to the type; empty when it relates none and the whole list stands. */
+    private Optional<List<ConceptAutocompleteDTO>> relatedToType(Concept type, String fieldCode, String input, Long projectId)
+            throws NoConfigForFieldException {
+        if (type == null) {
+            return Optional.empty();
+        }
+        List<ConceptAutocompleteDTO> related = fieldConfigurationService.fetchAutocompleteRelated(
+                sessionSettingsBean.getUserInfo(), fieldCode, type, null, projectId);
+        if (related.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(StringUtils.hasText(input)
+                ? fieldConfigurationService.fetchAutocompleteRelated(
+                        sessionSettingsBean.getUserInfo(), fieldCode, type, input.trim(), projectId)
+                : related);
+    }
+
+    /**
+     * Gives a row without a format the one its extension stands for, when the list offered to it has exactly one.
+     * Nothing is set otherwise: the field then waits for the user.
+     */
+    private void assignFormatFromExtension(BulkDocumentRow row) {
+        String extension = row == null ? null : DocumentImportDraftService.extensionOf(row.getFileName());
+        if (extension == null || row.getFormat() != null) {
+            return;
+        }
+        try {
+            BulkFileFormatMatcher.match(extension, formatsFor(row, null)).ifPresent(row::setFormat);
+        } catch (NoConfigForFieldException | RuntimeException e) {
+            log.debug("No format could be guessed for {}", row.getFileName(), e);
+        }
+    }
+
+    private List<ConceptAutocompleteDTO> naturesFor(BulkDocumentRow row, String input) throws NoConfigForFieldException {
+        Long projectId = resolveTypeCatalogProjectId(row);
+        Concept type = row == null ? null : resolveConcept(row.getType());
+        Optional<List<ConceptAutocompleteDTO>> related = relatedToType(type, Document.NATURE_FIELD_CODE, input, projectId);
+        if (related.isPresent()) {
+            return related.get();
+        }
+        return fieldConfigurationService.fetchAutocomplete(
+                DocumentForm.supportNaturesField(), input, projectId, type == null ? null : type.getId());
     }
 
     public void onTypeChange() {
+        clearNatureOutsideList(selectedRow);
+        reassignFormat(selectedRow);
         refreshIdentifierAndPersistSelectedRow();
+    }
+
+    /** Drops a format the row's new type or project does not offer, then guesses one again if it has none. */
+    private void reassignFormat(BulkDocumentRow row) {
+        if (row == null) {
+            return;
+        }
+        if (row.getFormat() != null) {
+            try {
+                if (isOutside(formatsFor(row, null), row.getFormat())) {
+                    row.setFormat(null);
+                }
+            } catch (NoConfigForFieldException e) {
+                return;
+            }
+        }
+        assignFormatFromExtension(row);
+    }
+
+    /** False when the list may be truncated at the result limit: absence then proves nothing. */
+    private boolean isOutside(List<ConceptAutocompleteDTO> offered, ConceptAutocompleteDTO value) {
+        if (offered.size() >= fieldConfigurationService.resultLimit()) {
+            return false;
+        }
+        Long id = conceptId(value);
+        return offered.stream()
+                .noneMatch(dto -> dto.concept() != null && Objects.equals(dto.concept().getId(), id));
+    }
+
+    /**
+     * Type or project changed: drops the row's nature when it is no longer among those offered.
+     * Kept when the list cannot be read whole (no configuration, or truncated at the result limit).
+     */
+    private void clearNatureOutsideList(BulkDocumentRow row) {
+        if (row == null || row.getNature() == null) {
+            return;
+        }
+        try {
+            if (isOutside(naturesFor(row, null), row.getNature())) {
+                row.setNature(null);
+            }
+        } catch (NoConfigForFieldException e) {
+            // No configuration to check against: the nature stays.
+        }
+    }
+
+    /** Same limit as the fiche's preview (FileCell): a larger file is not read just to be shown. */
+    private static final long PREVIEW_MAX_BYTES = 10L * 1024 * 1024;
+
+    /** Why the open file has no preview. */
+    public String previewUnavailableLabel() {
+        boolean tooLarge = selectedRow != null && selectedRow.getFileSize() > PREVIEW_MAX_BYTES
+                && DocumentImportDraftService.previewType(selectedRow.getFileName()) != null;
+        return langBean.msg(tooLarge ? "documents.bulk.preview.tooLarge" : "documents.bulk.preview.none");
+    }
+
+    /** « image » or « pdf » when the open file can be previewed, otherwise empty. */
+    public String previewKind() {
+        String type = selectedRow == null || selectedRow.getItemId() == null
+                ? null
+                : DocumentImportDraftService.previewType(selectedRow.getFileName());
+        if (type == null || selectedRow.getFileSize() > PREVIEW_MAX_BYTES) {
+            return "";
+        }
+        return type.startsWith("image/") ? "image" : "pdf";
+    }
+
+    public int maxTitleLength() {
+        return Document.MAX_TITLE_LENGTH;
     }
 
     public void onIdentifierInput() {
         if (selectedRow == null) {
             return;
         }
+        // The event also fires when the field is only tabbed through: that must not freeze the identifier.
+        String typed = StringUtils.hasText(selectedRow.getIdentifier()) ? selectedRow.getIdentifier() : null;
+        if (!selectedRow.isIdentifierEdited() && Objects.equals(typed, selectedRow.getSuggestedIdentifier())) {
+            return;
+        }
         selectedRow.setIdentifierEdited(true);
+        selectedRow.setIdentifierAssignedAtImport(false);
         persistSelectedRow();
     }
 
+    /** The button next to the identifier: drops what was typed and goes back to the project's format. */
+    public void regenerateIdentifier() {
+        if (selectedRow == null || selectedRow.getType() == null) {
+            return;
+        }
+        selectedRow.setIdentifierEdited(false);
+        refreshIdentifiers();
+        persistSelectedRow();
+    }
+
+    public String identifierPlaceholder() {
+        if (selectedRow == null) {
+            return "";
+        }
+        if (selectedRow.getType() == null) {
+            return langBean.msg("documents.bulk.identifierNeedsType");
+        }
+        return selectedRow.isIdentifierAssignedAtImport()
+                ? langBean.msg("documents.bulk.identifierAtImport")
+                : "";
+    }
+
+    /**
+     * The project was chosen (or changed) in the dialog: every file goes into it, so each row takes it,
+     * gets its identifier re-suggested unless edited, and loses a nature that project no longer offers.
+     */
     public void onProjectsChange() {
-        refreshIdentifierAndPersistSelectedRow();
+        if (projectFromContext) {
+            return;
+        }
+        syncSelectedRowIntoList();
+        for (BulkDocumentRow row : rows) {
+            if (isProjectFieldLocked()) {
+                ensureLockedProject(row);
+            } else {
+                row.setProjects(new ArrayList<>());
+            }
+            clearNatureOutsideList(row);
+            reassignFormat(row);
+        }
+        refreshIdentifiers();
+        draftDirty = true;
     }
 
     /** UE / mobiliers changed: refresh the attachment-based identifier when not manually edited. */
@@ -985,54 +1599,70 @@ public class DocumentBulkImportBean implements Serializable {
         refreshIdentifierAndPersistSelectedRow();
     }
 
-    /** Re-suggests the identifier of the focused row unless the user edited it, then marks the draft dirty. */
+    /** Recomputes the identifiers not typed by hand, then marks the draft dirty. */
     private void refreshIdentifierAndPersistSelectedRow() {
         if (selectedRow == null) {
             return;
         }
-        if (!selectedRow.isIdentifierEdited()) {
-            refreshSuggestedIdentifier(selectedRow);
-        }
+        refreshIdentifiers();
         persistSelectedRow();
     }
 
     /**
-     * Fills the identifier as soon as a file is loaded (upload or draft resume), then persists it
-     * in the draft so the detail panel shows it immediately.
+     * Gives every row whose identifier was not typed the one the project's format would give it, in the order of
+     * the import, which is the order they are created in. All of them at once: the generator reserves nothing, so
+     * each row must skip the numbers shown to the others.
      */
-    private void assignSuggestedIdentifierOnLoad(BulkDocumentRow row) {
-        if (row == null || row.isIdentifierEdited()) {
-            return;
+    private void refreshIdentifiers() {
+        List<BulkDocumentRow> all = new ArrayList<>(rows);
+        if (selectedRow != null && all.stream().noneMatch(row -> row == selectedRow)) {
+            all.add(selectedRow);
         }
-        refreshSuggestedIdentifier(row);
-        if (StringUtils.hasText(row.getIdentifier()) && row.getItemId() != null) {
-            persistRow(row);
+        Set<String> reserved = all.stream()
+                .filter(BulkDocumentRow::isIdentifierEdited)
+                .map(BulkDocumentRow::getIdentifier)
+                .filter(StringUtils::hasText)
+                .collect(Collectors.toCollection(HashSet::new));
+        for (BulkDocumentRow row : all) {
+            if (!row.isIdentifierEdited()) {
+                refreshSuggestedIdentifier(row, reserved);
+                if (StringUtils.hasText(row.getIdentifier())) {
+                    reserved.add(row.getIdentifier());
+                }
+            }
         }
     }
 
-    private void refreshSuggestedIdentifier(BulkDocumentRow row) {
+    /** Nothing before the type is chosen: the project's format may differ from one type to another. */
+    private void refreshSuggestedIdentifier(BulkDocumentRow row, Set<String> reserved) {
+        row.setIdentifier(null);
+        row.setSuggestedIdentifier(null);
+        row.setIdentifierAssignedAtImport(false);
+        if (row.getType() == null) {
+            return;
+        }
         ensureLockedProject(row);
         ActionUnitDTO project = resolveProjectForNaming(row);
         if (project == null) {
             return;
         }
         try {
-            String suggested = documentService.suggestAttachmentBasedIdentifier(
-                    project,
-                    row.getRecordingUnits(),
-                    row.getFinds(),
-                    reservedIdentifiersExcluding(row));
-            if (StringUtils.hasText(suggested)) {
-                row.setIdentifier(suggested);
-            }
-        } catch (Exception e) {
-            log.debug("Could not suggest document identifier for bulk row {}", row.getItemId(), e);
+            Document document = new Document();
+            document.setActionUnit(actionUnitMapper.invertConvert(project));
+            document.setType(resolveConcept(row.getType()));
+            String suggested = documentService.suggestIdentifier(document, reserved);
+            row.setIdentifier(suggested);
+            row.setSuggestedIdentifier(suggested);
+            row.setIdentifierAssignedAtImport(suggested == null);
+        } catch (RuntimeException e) {
+            // A faulty format or an exhausted range: the identifier stays empty, to be typed.
+            log.warn("Could not suggest document identifier for bulk row {}", row.getItemId(), e);
         }
     }
 
     /**
-     * Project used for the attachment-based identifier: locked context project when present,
-     * otherwise the first project on the row. Reloads labels when the DTO only carries an id.
+     * Project used for the identifier: the import's project when there is one, otherwise the first project
+     * on the row. Reloaded when the DTO lacks its full identifier, which the format may use.
      */
     private ActionUnitDTO resolveProjectForNaming(BulkDocumentRow row) {
         ActionUnitDTO project = null;
@@ -1044,9 +1674,7 @@ public class DocumentBulkImportBean implements Serializable {
         if (project == null || project.getId() == null) {
             return null;
         }
-        if (StringUtils.hasText(project.getName())
-                || StringUtils.hasText(project.getFullIdentifier())
-                || StringUtils.hasText(project.getIdentifier())) {
+        if (StringUtils.hasText(project.getFullIdentifier())) {
             return project;
         }
         try {
@@ -1056,15 +1684,6 @@ public class DocumentBulkImportBean implements Serializable {
             log.debug("Unable to reload project {} for identifier suggestion", project.getId(), e);
             return project;
         }
-    }
-
-    private List<String> reservedIdentifiersExcluding(BulkDocumentRow current) {
-        String currentKey = current == null ? null : current.getClientKey();
-        return rows.stream()
-                .filter(row -> currentKey == null || !currentKey.equals(row.getClientKey()))
-                .map(BulkDocumentRow::getIdentifier)
-                .filter(StringUtils::hasText)
-                .toList();
     }
 
     private String languageCode() {
@@ -1130,7 +1749,10 @@ public class DocumentBulkImportBean implements Serializable {
         Set<String> linkedInBatch = new HashSet<>();
         List<BulkDocumentRow> remaining = new ArrayList<>();
 
-        for (BulkDocumentRow row : rows) {
+        List<BulkDocumentRow> sendingOrder = rows.stream()
+                .sorted(Comparator.comparing(row -> !row.isIdentifierEdited()))
+                .toList();
+        for (BulkDocumentRow row : sendingOrder) {
             if (!isRowReady(row)) {
                 keptIncomplete++;
                 remaining.add(row);
@@ -1153,8 +1775,10 @@ public class DocumentBulkImportBean implements Serializable {
             }
         }
 
+        remaining.sort(Comparator.comparingInt(rows::indexOf));
         rows = remaining;
         selectedRow = rows.isEmpty() ? null : rows.get(0);
+        refreshIdentifiers();
         reportVisible = true;
         displaySubmitSummary(created, failed, keptIncomplete);
 
@@ -1371,11 +1995,18 @@ public class DocumentBulkImportBean implements Serializable {
     private Document buildDocument(BulkDocumentRow row) {
         Document document = new Document();
         document.setType(resolveConcept(row.getType()));
-        if (StringUtils.hasText(row.getIdentifier())) {
+        // A computed identifier is only a preview: left empty, it is allocated at creation and the project's
+        // counter moves on with it.
+        if (row.isIdentifierEdited() && StringUtils.hasText(row.getIdentifier())) {
             document.setIdentifier(row.getIdentifier().trim());
         }
         document.replaceNatureBy(resolveConcept(row.getNature()));
-        document.setScale(resolveConcept(row.getScale()));
+        document.setTitle(row.getTitle() == null ? null : row.getTitle().trim());
+        if (row.getFormat() != null) {
+            document.setFormatConcept(resolveConcept(row.getFormat()));
+            // The fiche and the export templates read the « Format du fichier » field, which holds text.
+            document.setFormat(typeLabel(row.getFormat()));
+        }
         document.setDescription(row.getDescription() == null ? null : row.getDescription().trim());
         document.setFileName(row.getFileName());
         document.setMimeType(row.getContentType());
@@ -1500,9 +2131,14 @@ public class DocumentBulkImportBean implements Serializable {
         private String md5Sum;
         private String identifier;
         private boolean identifierEdited;
+        /** The identifier last computed for the row, to tell a real edit from a field that merely lost focus. */
+        private String suggestedIdentifier;
+        /** The project configures no format for this type: the document is named when it is created. */
+        private boolean identifierAssignedAtImport;
+        private String title;
+        private ConceptAutocompleteDTO format;
         private ConceptAutocompleteDTO type;
         private ConceptAutocompleteDTO nature;
-        private ConceptAutocompleteDTO scale;
         private String description;
         private List<ActionUnitDTO> projects = new ArrayList<>();
         private List<RecordingUnitSummaryDTO> recordingUnits = new ArrayList<>();
@@ -1537,10 +2173,14 @@ public class DocumentBulkImportBean implements Serializable {
         row.setFileSize(item.getFileSize() == null ? 0L : item.getFileSize());
         row.setMd5Sum(item.getMd5Sum());
         row.setIdentifier(item.getIdentifier());
-        row.setIdentifierEdited(StringUtils.hasText(item.getIdentifier()));
+        // Drafts saved before these fields existed have none: they get what a new file would.
+        row.setTitle(item.getTitle() != null
+                ? item.getTitle()
+                : DocumentImportDraftService.defaultTitle(item.getOriginalFileName()));
+        row.setFormat(toAutocomplete(item.getFormatConcept()));
+        row.setIdentifierEdited(item.isIdentifierEdited());
         row.setType(toAutocomplete(item.getType()));
         row.setNature(toAutocomplete(item.getNature()));
-        row.setScale(toAutocomplete(item.getScale()));
         row.setDescription(item.getDescription());
         row.setProjects(item.getProjects().stream().map(actionUnitMapper::convert).collect(Collectors.toCollection(ArrayList::new)));
         row.setRecordingUnits(item.getRecordingUnits().stream().map(recordingUnitSummaryMapper::convert).collect(Collectors.toCollection(ArrayList::new)));

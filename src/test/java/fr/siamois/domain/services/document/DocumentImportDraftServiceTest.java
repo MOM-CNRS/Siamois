@@ -126,7 +126,8 @@ class DocumentImportDraftServiceTest {
         assertThat(item.getId()).isEqualTo(55L);
         assertThat(item.getOriginalFileName()).isEqualTo("plan.pdf");
         assertThat(item.getStoredFileName()).isEqualTo("uuid.pdf");
-        assertThat(item.getTitle()).isNull();
+        assertThat(item.getTitle()).isEqualTo("plan");
+        assertThat(item.getFormatConcept()).isNull();
         assertThat(item.getIdentifier()).isNull();
         assertThat(item.getMd5Sum()).isNotBlank();
         assertThat(item.getStatus()).isEqualTo(DocumentImportItemStatus.DRAFT);
@@ -161,7 +162,7 @@ class DocumentImportDraftServiceTest {
         when(draftRepository.save(draft)).thenReturn(draft);
 
         DocumentImportDraftService.ItemMetadata meta = new DocumentImportDraftService.ItemMetadata(
-                "DOC-1", null, null, null, null,
+                "DOC-1", true, null, null, null, null, null,
                 Set.of(), Set.of(), Set.of(), Set.of());
 
         DocumentImportItem updated = service.updateItemMetadata(7L, 10L, 55L, meta);
@@ -337,7 +338,7 @@ class DocumentImportDraftServiceTest {
     }
 
     @Test
-    void addFile_withoutExtension_doesNotDeriveTitle() throws Exception {
+    void addFile_withoutExtension_keepsTheWholeNameAsTitleAndNoFormat() throws Exception {
         when(draftRepository.findByPersonIdAndInstitutionId(7L, 10L)).thenReturn(Optional.of(draft));
         when(itemRepository.countByDraftId(3L)).thenReturn(0L);
         when(draftStorage.save(eq(10L), eq(3L), eq("README"), any())).thenReturn("uuid.bin");
@@ -349,7 +350,7 @@ class DocumentImportDraftServiceTest {
                 new ByteArrayInputStream(new byte[]{1}),
                 null);
 
-        assertThat(item.getTitle()).isNull();
+        assertThat(item.getTitle()).isEqualTo("README");
         assertThat(item.getOriginalFileName()).isEqualTo("README");
     }
 
@@ -393,7 +394,7 @@ class DocumentImportDraftServiceTest {
         when(itemRepository.findByIdAndDraftId(55L, 3L)).thenReturn(Optional.empty());
 
         DocumentImportDraftService.ItemMetadata meta = new DocumentImportDraftService.ItemMetadata(
-                "T", null, null, null, null, Set.of(), Set.of(), Set.of(), Set.of());
+                "T", false, null, null, null, null, null, Set.of(), Set.of(), Set.of(), Set.of());
 
         assertThatThrownBy(() -> service.updateItemMetadata(7L, 10L, 55L, meta))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -401,7 +402,7 @@ class DocumentImportDraftServiceTest {
     }
 
     @Test
-    void updateItemMetadata_resolvesTypeNatureScaleAndDescription() {
+    void updateItemMetadata_resolvesTypeNatureAndDescription() {
         when(draftRepository.findByPersonIdAndInstitutionId(7L, 10L)).thenReturn(Optional.of(draft));
         DocumentImportItem item = blankItem(55L);
         item.setTitle("old");
@@ -410,16 +411,16 @@ class DocumentImportDraftServiceTest {
         when(draftRepository.save(draft)).thenReturn(draft);
         Concept type = new Concept();
         type.setId(10L);
+        Concept format = new Concept();
+        format.setId(40L);
+        when(conceptRepository.findById(40L)).thenReturn(Optional.of(format));
         Concept nature = new Concept();
         nature.setId(20L);
-        Concept scale = new Concept();
-        scale.setId(30L);
         when(conceptRepository.findById(10L)).thenReturn(Optional.of(type));
         when(conceptRepository.findById(20L)).thenReturn(Optional.of(nature));
-        when(conceptRepository.findById(30L)).thenReturn(Optional.of(scale));
 
         DocumentImportDraftService.ItemMetadata meta = new DocumentImportDraftService.ItemMetadata(
-                "  DOC-9  ", 10L, 20L, 30L, "  Une description  ",
+                "  DOC-9  ", false, "  Un titre ", 40L, 10L, 20L, "  Une description  ",
                 null, null, null, null);
 
         DocumentImportItem updated = service.updateItemMetadata(7L, 10L, 55L, meta);
@@ -427,10 +428,9 @@ class DocumentImportDraftServiceTest {
         assertThat(updated.getIdentifier()).isEqualTo("DOC-9");
         assertThat(updated.getType()).isSameAs(type);
         assertThat(updated.getNature()).isSameAs(nature);
-        assertThat(updated.getScale()).isSameAs(scale);
         assertThat(updated.getDescription()).isEqualTo("Une description");
-        assertThat(updated.getTitle()).isNull();
-        assertThat(updated.getFormatConcept()).isNull();
+        assertThat(updated.getTitle()).isEqualTo("Un titre");
+        assertThat(updated.getFormatConcept()).isSameAs(format);
         assertThat(updated.getErrorMessage()).isNull();
     }
 
@@ -535,7 +535,7 @@ class DocumentImportDraftServiceTest {
     @Test
     void itemMetadata_blankIdentifierAndDescriptionBecomeNull() {
         DocumentImportDraftService.ItemMetadata blank =
-                new DocumentImportDraftService.ItemMetadata("   ", null, null, null, "  ", null, null, null, null);
+                new DocumentImportDraftService.ItemMetadata("   ", false, " ", null, null, null, "  ", null, null, null, null);
         assertThat(blank.identifier()).isNull();
         assertThat(blank.description()).isNull();
     }
@@ -561,5 +561,82 @@ class DocumentImportDraftServiceTest {
         item.setFinds(new HashSet<>());
         item.setPlaces(new HashSet<>());
         return item;
+    }
+
+    @Test
+    void defaultTitleAndExtension_splitTheFileName() {
+        assertThat(DocumentImportDraftService.defaultTitle("Plan masse.v2.PDF")).isEqualTo("Plan masse.v2");
+        assertThat(DocumentImportDraftService.extensionOf("Plan masse.v2.PDF")).isEqualTo("pdf");
+        for (String noExtension : new String[]{"readme", ".gitignore", "notes."}) {
+            assertThat(DocumentImportDraftService.defaultTitle(noExtension)).isEqualTo(noExtension);
+            assertThat(DocumentImportDraftService.extensionOf(noExtension)).isNull();
+        }
+    }
+
+    @Test
+    void previewType_allowsImagesAndPdfOnly() {
+        assertThat(DocumentImportDraftService.previewType("photo.JPG")).isEqualTo("image/jpeg");
+        assertThat(DocumentImportDraftService.previewType("plan.pdf")).isEqualTo("application/pdf");
+        for (String refused : new String[]{"dessin.svg", "page.html", "scan.tiff", "notes.txt", "readme"}) {
+            assertThat(DocumentImportDraftService.previewType(refused)).isNull();
+        }
+    }
+
+    @Test
+    void readPreview_typesTheFileFromItsNameNotFromWhatTheUploadClaimed() throws Exception {
+        when(draftRepository.findByPersonIdAndInstitutionId(7L, 10L)).thenReturn(Optional.of(draft));
+        DocumentImportItem item = blankItem(55L);
+        item.setOriginalFileName("photo.png");
+        item.setContentType("text/html");
+        item.setStoredFileName("uuid.png");
+        when(itemRepository.findByIdAndDraftId(55L, 3L)).thenReturn(Optional.of(item));
+        when(draftStorage.readAllBytes(10L, 3L, "uuid.png")).thenReturn(new byte[]{1, 2});
+
+        Optional<DocumentImportDraftService.Preview> preview = service.readPreview(7L, 10L, 55L);
+
+        assertThat(preview).get().extracting(DocumentImportDraftService.Preview::contentType).isEqualTo("image/png");
+    }
+
+    @Test
+    void readPreview_isEmptyForAnItemOutsideTheCallersDraft() throws Exception {
+        when(draftRepository.findByPersonIdAndInstitutionId(7L, 10L)).thenReturn(Optional.of(draft));
+        when(itemRepository.findByIdAndDraftId(99L, 3L)).thenReturn(Optional.empty());
+
+        assertThat(service.readPreview(7L, 10L, 99L)).isEmpty();
+        verifyNoInteractions(draftStorage);
+    }
+
+    @Test
+    void readPreview_isEmptyWhenTheCallerHasNoDraft() throws Exception {
+        when(draftRepository.findByPersonIdAndInstitutionId(7L, 10L)).thenReturn(Optional.empty());
+
+        assertThat(service.readPreview(7L, 10L, 55L)).isEmpty();
+        verifyNoInteractions(itemRepository, draftStorage);
+    }
+
+    @Test
+    void readPreview_isEmptyForAFileTheBrowserCannotShow() throws Exception {
+        when(draftRepository.findByPersonIdAndInstitutionId(7L, 10L)).thenReturn(Optional.of(draft));
+        DocumentImportItem item = blankItem(55L);
+        item.setOriginalFileName("notes.txt");
+        when(itemRepository.findByIdAndDraftId(55L, 3L)).thenReturn(Optional.of(item));
+
+        assertThat(service.readPreview(7L, 10L, 55L)).isEmpty();
+        verifyNoInteractions(draftStorage);
+    }
+
+    @Test
+    void preview_comparesItsBytesByContent() {
+        DocumentImportDraftService.Preview first = new DocumentImportDraftService.Preview("image/png", new byte[]{1, 2});
+        DocumentImportDraftService.Preview same = new DocumentImportDraftService.Preview("image/png", new byte[]{1, 2});
+
+        assertThat(first)
+                .isEqualTo(same)
+                .hasSameHashCodeAs(same)
+                .isNotEqualTo(new DocumentImportDraftService.Preview("image/png", new byte[]{9}))
+                .isNotEqualTo(new DocumentImportDraftService.Preview("application/pdf", new byte[]{1, 2}))
+                .isNotEqualTo(null);
+        assertThat(first.toString()).contains("image/png").contains("size=2");
+        assertThat(new DocumentImportDraftService.Preview("image/png", null).toString()).contains("size=0");
     }
 }

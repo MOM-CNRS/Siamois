@@ -679,6 +679,57 @@ class DocumentServiceTest {
     }
 
     @Test
+    void suggestIdentifier_forAnUnsavedDocument_suggestsNothingWithoutAProject() {
+        assertNull(documentService.suggestIdentifier(new Document(), java.util.Set.of("DOC-001")));
+        verifyNoInteractions(identifierGenerator);
+    }
+
+    @Test
+    void suggestIdentifier_forAnUnsavedDocument_suggestsNothingWithoutAConfiguredFormat() {
+        Document document = documentOfProject(7L);
+        when(tableFieldConfigService.isTypeFieldConfigured(7L, fr.siamois.domain.models.settings.tableconfig.ConfigurableTable.DOCUMENT)).thenReturn(false);
+
+        assertNull(documentService.suggestIdentifier(document, java.util.Set.of()));
+        verifyNoInteractions(identifierGenerator);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void suggestIdentifier_forAnUnsavedDocument_stepsOverTheReservedIdentifiersAndTheTakenOnes() {
+        Document document = documentOfProject(7L);
+        fr.siamois.domain.models.vocabulary.Concept type = new fr.siamois.domain.models.vocabulary.Concept();
+        type.setId(147L);
+        document.setType(type);
+        document.getActionUnit().setFullIdentifier("SITE");
+        when(tableFieldConfigService.isTypeFieldConfigured(7L, fr.siamois.domain.models.settings.tableconfig.ConfigurableTable.DOCUMENT)).thenReturn(true);
+        org.mockito.ArgumentCaptor<fr.siamois.domain.services.identifier.IdentifierGenerationSpec<Document>> spec =
+                org.mockito.ArgumentCaptor.forClass(fr.siamois.domain.services.identifier.IdentifierGenerationSpec.class);
+        when(identifierGenerator.suggestIdentifier(org.mockito.ArgumentMatchers.eq(document), spec.capture()))
+                .thenReturn(new fr.siamois.domain.services.identifier.GeneratedIdentifier(2, "DOC-002"));
+        when(documentRepository.existsByActionUnitIdAndIdentifier(7L, "DOC-TAKEN")).thenReturn(true);
+        when(documentRepository.existsByActionUnitIdAndIdentifier(7L, "DOC-FREE")).thenReturn(false);
+
+        assertEquals("DOC-002", documentService.suggestIdentifier(document, java.util.Set.of("DOC-001")));
+
+        var captured = spec.getValue();
+        assertTrue(captured.identifierAlreadyUsed().test(document, "DOC-001"));
+        assertTrue(captured.identifierAlreadyUsed().test(document, "DOC-TAKEN"));
+        assertFalse(captured.identifierAlreadyUsed().test(document, "DOC-FREE"));
+        assertEquals(147L, captured.typeId().apply(document));
+        document.setType(null);
+        assertNull(captured.typeId().apply(document));
+        assertEquals("SITE", captured.displayValues().get("ID_UA").apply(document));
+    }
+
+    private static Document documentOfProject(long projectId) {
+        Document document = new Document();
+        fr.siamois.domain.models.actionunit.ActionUnit project = new fr.siamois.domain.models.actionunit.ActionUnit();
+        project.setId(projectId);
+        document.setActionUnit(project);
+        return document;
+    }
+
+    @Test
     void suggestIdentifier_withoutAConfiguredFormat_suggestsNothing() {
         // The document is then named DOC-<id> once it exists: there is nothing to suggest beforehand.
         fr.siamois.dto.entity.DocumentDTO dto = new fr.siamois.dto.entity.DocumentDTO();

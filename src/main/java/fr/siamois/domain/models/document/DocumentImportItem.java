@@ -69,6 +69,10 @@ public class DocumentImportItem implements Serializable {
     @Column(name = "description", length = 5000)
     private String description;
 
+    /** True once the user typed the identifier: it is then no longer recomputed. */
+    @Column(name = "identifier_edited", nullable = false)
+    private boolean identifierEdited;
+
     @Column(name = "identifier", length = 255)
     private String identifier;
 
