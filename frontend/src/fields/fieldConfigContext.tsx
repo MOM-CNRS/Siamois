@@ -12,6 +12,11 @@ export interface FieldConfigActions {
    * mode, where it is about the very fields on screen: office mode shows every field, hidden or not.
    */
   hideOnFieldwork?: (field: FieldResource) => void;
+  /**
+   * Shows or hides a field on site, from the list at the end of a section ("N champs masqués"). Present, like
+   * `hideOnFieldwork`, in field mode only; the promise settles once the change is saved.
+   */
+  setFieldwork?: (field: FieldResource, fieldwork: boolean) => Promise<void>;
 }
 
 const FieldConfigContext = createContext<FieldConfigActions | undefined>(undefined);

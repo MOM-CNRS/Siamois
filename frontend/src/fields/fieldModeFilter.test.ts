@@ -26,8 +26,9 @@ describe("withoutOfficeOnlyColumns", () => {
     expect(ids(out)).toEqual([1]);
   });
 
-  it("removes a section whose columns were all dropped", () => {
+  it("keeps a section whose columns were all dropped, for its hidden-fields link", () => {
     const out = withoutOfficeOnlyColumns([panel("a", col(1)), panel("b", col(2, { fieldwork: false }))], new Map());
-    expect(out.map((p) => p.name)).toEqual(["a"]);
+    expect(out.map((p) => p.name)).toEqual(["a", "b"]);
+    expect(ids([out[1]])).toEqual([]);
   });
 });

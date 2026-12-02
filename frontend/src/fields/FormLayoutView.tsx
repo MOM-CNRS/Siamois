@@ -1,4 +1,5 @@
-import {useMemo} from "react";
+import {useEffect, useMemo, useRef, useState} from "react";
+import {OverlayPanel} from "primereact/overlaypanel";
 import {usePersistedPaneState} from "../panels/pane/persistedPaneState";
 import {useFieldMode} from "../panels/pane/fieldMode";
 import {Button} from "primereact/button";
@@ -11,7 +12,11 @@ import {isTypeField} from "./typeField";
 import {type AnswerInputBody, type FieldResource, resolveValueBinding} from "./types";
 import {valueOfField} from "./values";
 import {editContextOf} from "./editContext";
-import {t} from "../i18n";
+import {t, tn} from "../i18n";
+import {VisibilityChooser} from "../components/table/VisibilityChooser";
+import {useFieldConfigActions} from "./fieldConfigContext";
+import {useNotify} from "../notify/NotifyProvider";
+import {messageForError} from "../api/errors";
 
 /**
  * The fiche's form, for every entity type: panels → rows → columns of FieldLabel + FieldEditCell,
@@ -118,7 +123,8 @@ export function FormLayoutView<TEntity extends { id?: string | number }>({
               ))}
             </div>
           ))}
-          {panel.rows.length === 0 && <i>{t("field.noField")}</i>}
+          {panels[panelIndex].rows.length === 0 && <i>{t("field.noField")}</i>}
+          {fieldMode && <HiddenFieldsLink panel={panels[panelIndex]} fields={fields} states={states} />}
           {canEdit && onAddMeasure && panel.canUserAddFields !== false && (
             <div className="sia-form-panel-actions">
               <Button
@@ -217,16 +223,112 @@ export function withColumnUnits(field: FieldResource, units: FormLayoutCol["unit
 
 /**
  * The panels as the field mode shows them: columns flagged `fieldwork: false` removed (unless mandatory,
- * as the rules state it), and a section whose columns all went removed with them.
+ * as the rules state it). Every section stays, even emptied: its "N hidden fields" link is how they are reached.
  */
 export function withoutOfficeOnlyColumns(panels: FormLayoutPanel[], states: Map<string, FieldState>): FormLayoutPanel[] {
   const keep = (col: FormLayoutCol) =>
     col.fieldwork !== false || col.fieldId == null || (states.get(String(col.fieldId))?.required ?? col.isRequired);
-  return panels.flatMap((panel) => {
-    const hadColumns = panel.rows.some((row) => row.columns.length > 0);
-    const rows = panel.rows
-      .map((row) => ({ ...row, columns: row.columns.filter(keep) }))
-      .filter((row) => row.columns.length > 0);
-    return hadColumns && rows.length === 0 ? [] : [{ ...panel, rows }];
-  });
+  return panels.map((panel) => ({
+    ...panel,
+    rows: panel.rows.map((row) => ({ ...row, columns: row.columns.filter(keep) })).filter((row) => row.columns.length > 0),
+  }));
+}
+
+interface SectionField {
+  id: string;
+  field: FieldResource;
+  required: boolean;
+  /** As the form configuration stores it. */
+  fieldwork: boolean;
+}
+
+/** The fields a section holds, as the field mode may show or put away: not the hidden columns, nor the type. */
+function sectionFields(panel: FormLayoutPanel, fields: Record<string, FieldResource>, states: Map<string, FieldState>): SectionField[] {
+  return panel.rows.flatMap((row) =>
+    row.columns.flatMap((col) => {
+      if (col.fieldId == null || col.hidden) return [];
+      const id = String(col.fieldId);
+      const field = fields[id];
+      if (!field || isTypeField(field)) return [];
+      return [{ id, field, required: states.get(id)?.required ?? col.isRequired, fieldwork: col.fieldwork !== false }];
+    }),
+  );
+}
+
+/**
+ * "N hidden fields", at the end of a section in field mode: opens the section's fields, shown and hidden, each
+ * with a switch (as the table's column chooser has). The switches write the form configuration, so they are
+ * the project configurers'; for the others the list is only to be read.
+ */
+function HiddenFieldsLink({
+  panel,
+  fields,
+  states,
+}: {
+  panel: FormLayoutPanel;
+  fields: Record<string, FieldResource>;
+  states: Map<string, FieldState>;
+}) {
+  const actions = useFieldConfigActions();
+  const notify = useNotify();
+  const overlay = useRef<OverlayPanel>(null);
+  const entries = useMemo(() => sectionFields(panel, fields, states), [panel, fields, states]);
+  // What was just switched, until the form is served again with it: the switch answers at once.
+  const [pending, setPending] = useState<Record<string, boolean>>({});
+  const signature = entries.map((e) => `${e.id}:${e.fieldwork}`).join(",");
+  useEffect(() => setPending({}), [signature]);
+
+  const isShown = (e: SectionField) => e.required || (pending[e.id] ?? e.fieldwork);
+  const hiddenCount = entries.filter((e) => !e.required && !e.fieldwork).length;
+  if (hiddenCount === 0) return null;
+
+  const optional = entries.filter((e) => !e.required);
+  const locked = entries.filter((e) => e.required).map((e) => ({ id: e.id, label: e.field.label }));
+  const shownIds = optional.filter(isShown).map((e) => e.id);
+  const setFieldwork = actions?.setFieldwork;
+
+  function change(next: string[]) {
+    if (!setFieldwork) return;
+    for (const e of optional) {
+      const wanted = next.includes(e.id);
+      if (wanted === isShown(e)) continue;
+      setPending((prev) => ({ ...prev, [e.id]: wanted }));
+      setFieldwork(e.field, wanted).catch((err: unknown) => {
+        setPending((prev) => {
+          const { [e.id]: _undone, ...rest } = prev;
+          return rest;
+        });
+        notify.error(messageForError(err, t("fieldMode.showFailed")));
+      });
+    }
+  }
+
+  return (
+    <div className="sia-hidden-fields">
+      <Button
+        type="button"
+        text
+        size="small"
+        icon="bi bi-eye-slash"
+        label={tn("fieldMode.hidden", hiddenCount)}
+        onClick={(e) => overlay.current?.toggle(e)}
+        aria-haspopup="dialog"
+      />
+      <OverlayPanel ref={overlay} className="entity-list-panel-settings-overlay" appendTo={document.body}>
+        <VisibilityChooser
+          className="sia-hidden-fields-chooser"
+          items={optional.map((e) => ({ id: e.id, label: e.field.label }))}
+          locked={locked}
+          visible={shownIds}
+          onChange={change}
+          visibleTitle={t("fieldMode.shownTitle")}
+          hiddenTitle={t("fieldMode.hiddenTitle")}
+          reorderable={false}
+          disabled={!setFieldwork}
+          searchable
+        />
+        {!setFieldwork && <p className="visibility-chooser-empty">{t("fieldMode.readOnlyHint")}</p>}
+      </OverlayPanel>
+    </div>
+  );
 }

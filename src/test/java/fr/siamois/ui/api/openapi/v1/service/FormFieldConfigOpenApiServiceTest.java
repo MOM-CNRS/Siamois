@@ -56,7 +56,7 @@ class FormFieldConfigOpenApiServiceTest {
     void refusesWhoMayNotConfigureTheProject() {
         when(profilePermissionService.hasProjectSettingsPermission(any(), anyLong())).thenReturn(false);
 
-        assertThatThrownBy(() -> service.setFieldwork(caller, "7", "UE", 3L, 9L, false))
+        assertThatThrownBy(() -> service.setFieldwork(caller, "7", "UE", 3L, 9L, false, "fr"))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
         verify(formLayoutService, never()).saveFieldwork(anyLong(), any(), any(), anyLong(), anyBoolean());
@@ -68,7 +68,7 @@ class FormFieldConfigOpenApiServiceTest {
         when(tableFieldConfigService.typeNameOf(7L, ConfigurableTable.UE, 3L)).thenReturn(Optional.of("Couche"));
         when(formLayoutService.fieldworkOf(7L, ConfigurableTable.UE, "Couche", 9L)).thenReturn(Optional.of(false));
 
-        service.setFieldwork(caller, "7", "UE", 3L, 9L, false);
+        service.setFieldwork(caller, "7", "UE", 3L, 9L, false, "fr");
 
         verify(formLayoutService).saveFieldwork(7L, ConfigurableTable.UE, "Couche", 9L, false);
     }
@@ -79,7 +79,7 @@ class FormFieldConfigOpenApiServiceTest {
         when(tableFieldConfigService.typeNameOf(7L, ConfigurableTable.UE, 3L)).thenReturn(Optional.of("Couche"));
         when(formLayoutService.fieldworkOf(7L, ConfigurableTable.UE, "Couche", 9L)).thenReturn(Optional.of(true));
 
-        assertThatThrownBy(() -> service.setFieldwork(caller, "7", "UE", 3L, 9L, false))
+        assertThatThrownBy(() -> service.setFieldwork(caller, "7", "UE", 3L, 9L, false, "fr"))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
     }
@@ -88,7 +88,7 @@ class FormFieldConfigOpenApiServiceTest {
     void refusesAnUnknownTable() {
         when(profilePermissionService.hasProjectSettingsPermission(any(), anyLong())).thenReturn(true);
 
-        assertThatThrownBy(() -> service.setFieldwork(caller, "7", "NOPE", 3L, 9L, false))
+        assertThatThrownBy(() -> service.setFieldwork(caller, "7", "NOPE", 3L, 9L, false, "fr"))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
     }

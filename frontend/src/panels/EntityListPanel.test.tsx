@@ -336,7 +336,10 @@ describe("EntityListPanel", () => {
     expect(identifierCell.querySelector(".validation-status-badge")).toBeFalsy();
     expect(otherCells[0].querySelector(".validation-status-badge")).toBeTruthy();
     const headers = Array.from(container.querySelectorAll(".entity-list-panel-column-header")).map((h) => h.textContent);
-    expect(headers[0]).toBe("Statut de la fiche");
+    // Only an icon in the header, the label being its tooltip and accessible name.
+    expect(headers[0]).toBe("");
+    const statusHeaderIcon = container.querySelector(".entity-list-panel-column-header .bi-dash-circle-dotted");
+    expect(statusHeaderIcon?.getAttribute("aria-label")).toBe("Statut de la fiche");
   });
 
   it("renders the table in PrimeReact's small size, like the JSF p:dataTable", async () => {
@@ -1188,7 +1191,7 @@ describe("EntityListPanel scrolling: sticky header and frozen columns", () => {
     const frozen = headerCells().filter((th) => th.classList.contains("entity-list-panel-frozen"));
     expect(frozen).toHaveLength(4);
     expect(frozen[0].classList.contains("p-selection-column")).toBe(true);
-    expect(frozen[1].textContent).toContain("Statut de la fiche");
+    expect(frozen[1].querySelector(".bi-dash-circle-dotted")).toBeTruthy();
     expect(frozen[2].textContent).toContain("Name");
     expect(frozen[3].classList.contains("entity-list-panel-row-actions-cell")).toBe(true);
   });

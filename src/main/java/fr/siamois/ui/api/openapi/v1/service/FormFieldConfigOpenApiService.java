@@ -1,6 +1,7 @@
 package fr.siamois.ui.api.openapi.v1.service;
 
 import fr.siamois.domain.models.UserInfo;
+import fr.siamois.ui.api.openapi.v1.OpenApiExecutionContext;
 import fr.siamois.domain.models.settings.tableconfig.ConfigurableTable;
 import fr.siamois.domain.services.form.layout.FormLayoutService;
 import fr.siamois.domain.services.permissions.ProfilePermissionService;
@@ -30,7 +31,7 @@ public class FormFieldConfigOpenApiService {
     /** Sets whether a field is shown on site under the form of a type of the project. */
     @Transactional
     public void setFieldwork(ProjectApiCaller caller, String projectIdOrKey, String table, long typeConceptId,
-                             long fieldId, boolean fieldwork) {
+                             long fieldId, boolean fieldwork, String lang) {
         ActionUnitDTO project = projectApiService.requireAccessibleProject(caller, projectIdOrKey).actionUnit();
         boolean mayConfigure = project.getCreatedByInstitution() != null
                 && profilePermissionService.hasProjectSettingsPermission(
@@ -39,15 +40,22 @@ public class FormFieldConfigOpenApiService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Configuration du projet non autorisée");
         }
         ConfigurableTable configurable = tableOf(table);
-        String typeName = tableFieldConfigService.typeNameOf(project.getId(), configurable, typeConceptId)
+        // The configuration is read for a user, their institution and language: off JSF, none is bound to the thread.
+        UserInfo userInfo = new UserInfo(project.getCreatedByInstitution(), caller.person(), lang);
+        OpenApiExecutionContext.runWithUserInfo(userInfo,
+                () -> apply(project.getId(), configurable, typeConceptId, fieldId, fieldwork));
+    }
+
+    private void apply(Long projectId, ConfigurableTable configurable, long typeConceptId, long fieldId, boolean fieldwork) {
+        String typeName = tableFieldConfigService.typeNameOf(projectId, configurable, typeConceptId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Type introuvable dans ce projet"));
         try {
-            formLayoutService.saveFieldwork(project.getId(), configurable, typeName, fieldId, fieldwork);
+            formLayoutService.saveFieldwork(projectId, configurable, typeName, fieldId, fieldwork);
         } catch (NoSuchElementException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Champ introuvable dans ce formulaire");
         }
         // A field the institution locks is left as it was: say so rather than report a change that did not happen.
-        boolean now = formLayoutService.fieldworkOf(project.getId(), configurable, typeName, fieldId).orElse(true);
+        boolean now = formLayoutService.fieldworkOf(projectId, configurable, typeName, fieldId).orElse(true);
         if (now != fieldwork) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Champ verrouillé par l'institution");
         }

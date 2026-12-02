@@ -137,6 +137,9 @@ export interface CardDef<TSummary> {
 export interface ColumnDef<TSummary> {
   key: string;
   header: string;
+  // An icon shown in the table's header in place of the text (which stays its tooltip and accessible name,
+  // and what the column is called in the chooser and the filters).
+  headerIcon?: string;
   render: (row: TSummary) => ReactNode;
   sortable?: boolean;
   // Marks a pinned column as eligible for a plain "contains" filter, using its own `key` as the

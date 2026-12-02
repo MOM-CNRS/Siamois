@@ -168,6 +168,12 @@ export function EntityDetailPanel({
   // The tabs editor, and the list the user is looking at that they keep as a tab (« Enregistrer comme onglet… »).
   const notify = useNotify();
   const fieldMode = useFieldMode();
+  // The form of the type is served with the flag: once it is saved, everything reading it is stale.
+  const saveFieldwork = (projectId: string | number, table: string, typeId: string | number, fieldId: string | number, fieldwork: boolean) =>
+    apiFetch<void>(`/api/v1/projects/${projectId}/form-config/${table}/types/${typeId}/fields/${fieldId}/fieldwork`, {
+      method: "PUT",
+      body: { fieldwork },
+    }).then(() => void queryClient.invalidateQueries());
   useToastOnChange(error ? (error as Error).message : null);
   const [tabsEditorOpen, setTabsEditorOpen] = useState(false);
   // `{}` is a new list tab started from scratch; with a target and filters, the list the user is looking at.
@@ -517,16 +523,12 @@ export function EntityDetailPanel({
                 // Field mode only, for whoever may configure the project (the same gate as « Configurer »).
                 hideOnFieldwork: fieldMode
                   ? (field) =>
-                      void apiFetch<void>(
-                        `/api/v1/projects/${configureProjectId}/form-config/${settingsTable}/types/${configureTypeId}/fields/${field.id}/fieldwork`,
-                        { method: "PUT", body: { fieldwork: false } },
-                      )
-                        .then(() => {
-                          notify.success(t("field.hideOnFieldwork.done"));
-                          // The form of the type is served with the flag: everything reading it is stale.
-                          void queryClient.invalidateQueries();
-                        })
+                      void saveFieldwork(configureProjectId, settingsTable, configureTypeId, field.id, false)
+                        .then(() => notify.success(t("field.hideOnFieldwork.done")))
                         .catch((e: unknown) => notify.error(messageForError(e, t("field.hideOnFieldwork.failed"))))
+                  : undefined,
+                setFieldwork: fieldMode
+                  ? (field, fieldwork) => saveFieldwork(configureProjectId, settingsTable, configureTypeId, field.id, fieldwork)
                   : undefined,
               }
             : undefined
