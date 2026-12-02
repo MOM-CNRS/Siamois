@@ -197,9 +197,9 @@ public class DocumentImportDraftService {
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof Preview that
-                    && Objects.equals(contentType, that.contentType)
-                    && Arrays.equals(content, that.content);
+            return other instanceof Preview(String otherType, byte[] otherContent)
+                    && Objects.equals(contentType, otherType)
+                    && Arrays.equals(content, otherContent);
         }
 
         @Override

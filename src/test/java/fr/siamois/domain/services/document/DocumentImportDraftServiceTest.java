@@ -630,10 +630,12 @@ class DocumentImportDraftServiceTest {
         DocumentImportDraftService.Preview first = new DocumentImportDraftService.Preview("image/png", new byte[]{1, 2});
         DocumentImportDraftService.Preview same = new DocumentImportDraftService.Preview("image/png", new byte[]{1, 2});
 
-        assertThat(first).isEqualTo(same).hasSameHashCodeAs(same);
-        assertThat(first).isNotEqualTo(new DocumentImportDraftService.Preview("image/png", new byte[]{9}))
+        assertThat(first)
+                .isEqualTo(same)
+                .hasSameHashCodeAs(same)
+                .isNotEqualTo(new DocumentImportDraftService.Preview("image/png", new byte[]{9}))
                 .isNotEqualTo(new DocumentImportDraftService.Preview("application/pdf", new byte[]{1, 2}))
-                .isNotEqualTo("image/png");
+                .isNotEqualTo(null);
         assertThat(first.toString()).contains("image/png").contains("size=2");
         assertThat(new DocumentImportDraftService.Preview("image/png", null).toString()).contains("size=0");
     }
