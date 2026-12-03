@@ -41,7 +41,7 @@ public class RecordingUnitChildrenControllerApi {
     @GetMapping("/{id}/children")
     @Operation(
             summary = "Unités d'enregistrement enfants d'une UE",
-            description = "UE filles directes (recording_unit_hierarchy, fk_parent_id = l'UE cible), avec le même "
+            description = "UE filles directes (relation hiérarchique, l'UE cible en est le parent), avec le même "
                     + "contrat que GET /api/v1/projects/{id}/recording-units : pagination (offset, limit), tri "
                     + "(sort), recherche sur fullIdentifier (search), filtres f.<clé> (RecordingUnitListFilter), "
                     + "projection fields. limit vaut 200 par défaut (le maximum), pour qu'un appel sans paramètre "
@@ -89,7 +89,7 @@ public class RecordingUnitChildrenControllerApi {
     @PostMapping(value = "/{id}/children", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(
             summary = "Lier une unité d'enregistrement existante comme enfant",
-            description = "Ajoute une relation hiérarchique directe (recording_unit_hierarchy) entre l'UE cible (parent) "
+            description = "Ajoute une relation hiérarchique directe (relation hiérarchique) entre l'UE cible (parent) "
                     + "et une UE existante (enfant). Les deux UE doivent appartenir au même projet."
     )
     @ApiResponses(value = {

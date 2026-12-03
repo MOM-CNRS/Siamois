@@ -185,13 +185,12 @@ public class ExportSourceReader {
         };
     }
 
+    /**
+     * TODO(export): the hierarchy of the units now lives on {@code relation_link} (hierarchical definitions, source =
+     * parent), no longer on the {@code RecordingUnit.children} collection this read. Empty until the export is reworked.
+     */
     private static List<ExportRow> hierarchyRows(List<RecordingUnit> units) {
-        return units.stream()
-                .flatMap(parent -> parent.getChildren().stream().map(child -> ExportRow.technical(
-                        Map.of("parent", ExportRow.of(ExportSubject.RECORDING_UNIT, parent),
-                                "child", ExportRow.of(ExportSubject.RECORDING_UNIT, child)),
-                        Map.of())))
-                .toList();
+        return List.of();
     }
 
     /**

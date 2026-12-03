@@ -31,7 +31,7 @@ public class RecordingUnitParentsControllerApi {
     @PostMapping(value = "/{id}/parents", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(
             summary = "Lier une unité d'enregistrement existante comme parent",
-            description = "Ajoute une relation hiérarchique directe (recording_unit_hierarchy) entre une UE existante (parent) "
+            description = "Ajoute une relation hiérarchique directe (relation hiérarchique) entre une UE existante (parent) "
                     + "et l'UE cible (enfant). Les deux UE doivent appartenir au même projet."
     )
     @ApiResponses(value = {

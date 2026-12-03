@@ -283,7 +283,7 @@ public class RecordingUnitSpec {
     }
 
     /**
-     * Direct children of {@code parentId} (recording_unit_hierarchy). An {@code IN} subquery, not a
+     * Direct children of {@code parentId} (relation_link). An {@code IN} subquery, not a
      * join, like {@link #isChildOf}: compatible with every sort.
      */
     @NonNull
