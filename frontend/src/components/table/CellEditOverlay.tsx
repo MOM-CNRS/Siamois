@@ -20,6 +20,7 @@ import {RelationFieldEditor} from "../relationLinks/RelationFieldEditor";
 import {
     type AnswerInputBody,
     type FieldResource,
+    isMultipleAnswerType,
     readMultiValue,
     resolveValueBinding,
     toAnswerInput,
@@ -205,7 +206,7 @@ export function CellEditOverlay<TRow extends { id?: string | number }>({
         // A multi-valued field is written as what changed since the editor opened (add/remove),
         // never as a whole list: other clients may have added values since, and the server keeps them.
         // An answer the row didn't carry at all counts as empty: only what was picked is added.
-        if (target.field.answerType.startsWith("SELECT_MULTIPLE")) {
+        if (isMultipleAnswerType(target.field.answerType)) {
           const input = toAnswerInput(target.field, value, initialRef.current ?? []);
           await onSave(target.row.id, { [target.field.id]: input }, value);
         } else {
@@ -258,7 +259,7 @@ export function CellEditOverlay<TRow extends { id?: string | number }>({
       setError(t("cell.required"));
       return;
     }
-    const multiple = target.field.answerType.startsWith("SELECT_MULTIPLE");
+    const multiple = isMultipleAnswerType(target.field.answerType);
     savingRef.current = true;
     setSaving(true);
     setError(null);
@@ -501,7 +502,7 @@ export function CellEditOverlay<TRow extends { id?: string | number }>({
 /** The target's answer when it is a multi-valued one the row only carries a preview of. */
 function partialAnswerOf<TRow>(target: CellEditTarget<TRow>) {
   // A stratigraphic field's editor loads its own values (they are no draft to write back).
-  if (!target.field.answerType.startsWith("SELECT_MULTIPLE") || stratigraphyPositionOf(target.field)) return null;
+  if (!isMultipleAnswerType(target.field.answerType) || stratigraphyPositionOf(target.field)) return null;
   const answer = readMultiValue(resolveValueBinding(target.field).readRaw(target.row));
   return answer && !answer.complete && answer._links?.values ? answer : null;
 }

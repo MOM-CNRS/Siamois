@@ -120,7 +120,7 @@ describe("BOOLEAN answers", () => {
 
 describe("reference chips", () => {
   it("colours a chip by what it points at", () => {
-    const ru = markup(renderAnswerCell(field({ answerType: "SELECT_MULTIPLE_RECORDING_UNIT" }), [
+    const ru = markup(renderAnswerCell(field({ answerType: "RELATION", relation: { targetTypes: ["recording-units"], qualified: false, configurable: false } }), [
       { resourceId: "4", resourceType: "recording-units", label: "US-4" },
     ]));
     expect(ru).toContain('class="ref-chip"');
@@ -197,9 +197,9 @@ describe("a stratigraphic relationship", () => {
       resourceId: "12",
       resourceType: "recording-units",
       label: "US 12",
-      qualifier: { concept: { label: "coupe" }, position: "posterior", uncertain: true },
+      link: { qualifier: { label: "coupe" }, uncertain: true },
     };
-    expect(renderAnswerValue(field({ answerType: "SELECT_MULTIPLE_STRATIGRAPHY" }), [relation]))
+    expect(renderAnswerValue(field({ answerType: "RELATION", relation: { targetTypes: ["recording-units"], qualified: true, configurable: false } }), [relation]))
       .toBe("coupe US 12 ?");
   });
 });

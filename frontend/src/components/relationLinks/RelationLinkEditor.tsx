@@ -25,14 +25,14 @@ interface RelationRef {
   resourceId: string;
   resourceType?: string | null;
   label?: string | null;
-  qualifier?: { concept?: { resourceId?: string; label?: string | null } | null; uncertain?: boolean | null; linkId?: number | null } | null;
+  link?: { id?: number | null; qualifier?: { resourceId?: string; label?: string | null } | null; uncertain?: boolean | null } | null;
 }
 
 type Form = { kind: "add"; unit: PickerOption | null; qualifier: Qualifier } | { kind: "edit"; ref: RelationRef; qualifier: Qualifier };
 
 const qualifierOf = (ref: RelationRef): Qualifier => {
-  const concept = ref.qualifier?.concept;
-  return { type: concept?.resourceId ? { id: concept.resourceId, label: concept.label ?? concept.resourceId } : null, uncertain: !!ref.qualifier?.uncertain };
+  const concept = ref.link?.qualifier;
+  return { type: concept?.resourceId ? { id: concept.resourceId, label: concept.label ?? concept.resourceId } : null, uncertain: !!ref.link?.uncertain };
 };
 
 export interface RelationLinkEditorProps {
@@ -176,7 +176,7 @@ export function RelationLinkEditor({ fieldId, recordCollection, recordId, accept
       <div className={`sia-strati-editor${busy ? " sia-strati-editor-busy" : ""}`}>
         <div className="sia-strati-chips">
           {rows.map((ref) => {
-            const text = qualifiedLabel(ref.label ?? ref.resourceId, ref.qualifier);
+            const text = qualifiedLabel(ref.label ?? ref.resourceId, ref.link);
             return (
               <span key={`${ref.resourceType ?? ""}${ref.resourceId}`} className={`ref-chip sia-strati-chip${editedId === ref.resourceId ? " sia-strati-chip-edited" : ""}`} style={refChipStyle(ref.resourceType ?? accepts[0] ?? recordCollection)}>
                 <span

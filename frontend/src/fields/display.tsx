@@ -13,10 +13,9 @@ import {useOpenEntity} from "../panels/pane/entityNavigation";
 import {t} from "../i18n";
 import {formatDate} from "../i18n/dates";
 
-// ResourceRef.StratigraphicQualifier: what a stratigraphic relationship says of its other unit.
-interface StratigraphicQualifier {
-  concept?: { label?: string | null } | null;
-  position?: "anterior" | "posterior" | "synchronous" | null;
+// ResourceRef.Link: what a relation says of its other record.
+interface RelationLinkLike {
+  qualifier?: { label?: string | null } | null;
   uncertain?: boolean | null;
 }
 
@@ -24,7 +23,7 @@ interface ResourceRefLike {
   resourceId: string;
   resourceType: string;
   label?: string | null;
-  qualifier?: StratigraphicQualifier | null;
+  link?: RelationLinkLike | null;
 }
 
 // The other shape a resolved reference arrives in: a flat entity property (ProjectResource.type /
@@ -49,16 +48,16 @@ function isResolvedResource(value: unknown): value is ResolvedResourceLike {
  * a "?" after it when the relationship is uncertain.
  */
 /** A stratigraphic unit as its chip reads: « coupe US 5 », with a « ? » when the relation is uncertain. */
-export function qualifiedLabel(label: string, qualifier: StratigraphicQualifier | null | undefined): string {
-  if (!qualifier) return label;
-  const concept = qualifier.concept?.label;
-  return `${concept ? `${concept} ` : ""}${label}${qualifier.uncertain ? " ?" : ""}`;
+export function qualifiedLabel(label: string, link: RelationLinkLike | null | undefined): string {
+  if (!link) return label;
+  const concept = link.qualifier?.label;
+  return `${concept ? `${concept} ` : ""}${label}${link.uncertain ? " ?" : ""}`;
 }
 
 /** A reference value as {id, label, resourceType}, whichever shape it arrived in; null otherwise. */
 function asRef(value: unknown): { id: string; label: string; resourceType: string } | null {
   if (isResourceRef(value)) {
-    const label = qualifiedLabel(value.label ?? String(value.resourceId), value.qualifier);
+    const label = qualifiedLabel(value.label ?? String(value.resourceId), value.link);
     return { id: String(value.resourceId), label, resourceType: value.resourceType };
   }
   if (isResolvedResource(value)) {

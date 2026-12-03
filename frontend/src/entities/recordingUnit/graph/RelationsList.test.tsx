@@ -5,9 +5,9 @@ import {RelationsList, RelationsListControls, RelationsListEnd} from "./Relation
 import type {RelationListModel} from "./useRelationList";
 import type {RelationRow} from "./types";
 
-const row = (kind: RelationRow["kind"], id: string, qualifier?: RelationRow["unit"]["qualifier"]): RelationRow => ({
+const row = (kind: RelationRow["kind"], id: string, qualifier?: RelationRow["unit"]["link"]): RelationRow => ({
   kind,
-  unit: { resourceId: id, resourceType: "recording-units", label: `US ${id}`, qualifier },
+  unit: { resourceId: id, resourceType: "recording-units", label: `US ${id}`, link: qualifier },
 });
 
 function model(over: Partial<RelationListModel> = {}): RelationListModel {
@@ -15,7 +15,7 @@ function model(over: Partial<RelationListModel> = {}): RelationListModel {
     search: "",
     filters: {},
     sort: "kind:asc",
-    rows: [row("parents", "1"), row("anterior", "2", { concept: { resourceId: "7", label: "coupe" }, uncertain: true })],
+    rows: [row("parents", "1"), row("anterior", "2", { qualifier: { resourceId: "7", label: "coupe" }, uncertain: true })],
     total: 2,
     isLoading: false,
     isFetching: false,

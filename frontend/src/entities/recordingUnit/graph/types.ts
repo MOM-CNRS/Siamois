@@ -2,18 +2,18 @@
 // GET /api/v1/recording-units/{id}/relation-graph. The zones are the contract: nothing here says how
 // a relation is stored.
 
-export interface GraphQualifier {
-  concept?: { resourceId?: string; label?: string | null } | null;
+// ResourceRef.Link: the link this value stands for, which /relation-links changes or removes.
+export interface GraphLinkRef {
+  id?: number | null;
+  qualifier?: { resourceId?: string; label?: string | null } | null;
   uncertain?: boolean | null;
-  // The link this value stands for, which /relation-links changes or removes.
-  linkId?: number | null;
 }
 
 export interface GraphUnitRef {
   resourceId: string;
   resourceType: string;
   label?: string | null;
-  qualifier?: GraphQualifier | null;
+  link?: GraphLinkRef | null;
 }
 
 // A bounded preview of a zone: `total` says how many units there are in all.

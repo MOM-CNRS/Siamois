@@ -199,7 +199,7 @@ describe("BulkActionBar", () => {
   it("greys a project-bound relation over several projects, and warns why when it is clicked", async () => {
     const catalog: FieldCatalog = {
       fields: {
-        parents: { id: "parents", resourceType: "field", label: "UE parentes", answerType: "SELECT_MULTIPLE_RECORDING_UNIT", isSystemField: false },
+        parents: { id: "parents", resourceType: "field", label: "UE parentes", answerType: "RELATION", relation: { targetTypes: ["recording-units"], qualified: false, configurable: false }, isSystemField: false },
       },
       columns: [],
     };
@@ -217,7 +217,7 @@ describe("BulkActionBar", () => {
   it("says no row is editable rather than blaming the projects", async () => {
     const catalog: FieldCatalog = {
       fields: {
-        parents: { id: "parents", resourceType: "field", label: "UE parentes", answerType: "SELECT_MULTIPLE_RECORDING_UNIT", isSystemField: false },
+        parents: { id: "parents", resourceType: "field", label: "UE parentes", answerType: "RELATION", relation: { targetTypes: ["recording-units"], qualified: false, configurable: false }, isSystemField: false },
       },
       columns: [],
     };
@@ -233,7 +233,7 @@ describe("BulkActionBar", () => {
     const catalog: FieldCatalog = {
       fields: {
         anterior: {
-          id: "anterior", resourceType: "field", label: "Antérieur à", answerType: "SELECT_MULTIPLE_STRATIGRAPHY",
+          id: "anterior", resourceType: "field", label: "Antérieur à", answerType: "RELATION", relation: { targetTypes: ["recording-units"], qualified: true, configurable: false },
           isSystemField: true, valueBinding: "anteriorRelationships",
         },
       },

@@ -396,7 +396,7 @@ describe("picker opening (search on focus)", () => {
 
 describe("« Nouveau » footer", () => {
   function phaseField(): FieldResource {
-    return { id: "12", resourceType: "fields", label: "Phases", answerType: "SELECT_MULTIPLE_PHASE", isSystemField: false };
+    return { id: "12", resourceType: "fields", label: "Phases", answerType: "RELATION", relation: { targetTypes: ["phases"], qualified: false, configurable: false }, isSystemField: false };
   }
 
   registerEntityType({
@@ -550,7 +550,7 @@ describe("picked entity chips", () => {
     });
   }
 
-  const phaseField: FieldResource = { id: "12", resourceType: "fields", label: "Phases", answerType: "SELECT_MULTIPLE_PHASE", isSystemField: false };
+  const phaseField: FieldResource = { id: "12", resourceType: "fields", label: "Phases", answerType: "RELATION", relation: { targetTypes: ["phases"], qualified: false, configurable: false }, isSystemField: false };
 
   it("opens the picked entity's fiche when its chip is clicked", async () => {
     const openEntity = vi.fn();

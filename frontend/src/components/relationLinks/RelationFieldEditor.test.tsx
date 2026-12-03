@@ -26,7 +26,7 @@ async function flush() {
 beforeEach(() => {
   accepts = [{ resourceType: "finds" }];
   singleChoice = false;
-  values = [{ resourceId: "5", resourceType: "finds", label: "MOB 5", qualifier: { linkId: 77 } }];
+  values = [{ resourceId: "5", resourceType: "finds", label: "MOB 5", link: { id: 77 } }];
   apiFetch.mockReset().mockImplementation(async (url: string) => {
     if (url.startsWith("/api/v1/relation-fields/")) return { field: 152, side: "source", mirrorField: 153, singleChoice, accepts, qualifiers: [], noCycle: false };
     if (url.includes("/values")) return { data: values };

@@ -10,9 +10,12 @@ Comment Siamois relie ses entités entre elles, et ce que deviennent les tables 
 > (PR MOM-CNRS/Siamois#914 à #916). **Lot 1 en cours (03/12/2026)** : livrés sur la branche `feat/relations-lot1`
 > les liens entre deux projets et vers des lieux (portée institution, règle `cross_project`, §3.5), l'objet `link`
 > des valeurs et l'écriture d'un champ relation depuis la fiche (`add`, `update`, `remove`, `values`, §3.7), et la
-> suppression des groupes de mobilier (§7). **Pas encore implémentés** : le type `RELATION` unique et `field.relation`
-> (§3.7), la reprise des champs additionnels vers un projet ou un lieu (§7), la configuration des relations de lieux
-> au niveau de l'institution, et la migration des tables hiérarchiques (lot 2). Cette conception remplace la version du 25/11/2026 (pivot
+> suppression des groupes de mobilier (§7). Le type `RELATION` unique et `field.relation` sont livrés, serveur et front
+> (§3.7). **La reprise des champs additionnels (1.C) est sans objet** : sur une copie de la base de production, les
+> tables de réponses vers des projets ou des lieux sont vides et ces types de champ ne se créent plus (§7). **Pas
+> encore implémentés** : la configuration des relations au niveau de l'institution (lieux, règles d'institution
+> validées contre les liens sans projet), renvoyée à un lot séparé ; la montée de révision des deux fiches à chaque
+> écriture de lien, renvoyée au lot « audit » ; les bornes de cardinalité stockées, et la migration des tables hiérarchiques (lot 2). Cette conception remplace la version du 25/11/2026 (pivot
 > d'entités, prédicats, catalogue de règles) et celle du 14/10/2026 (trois familles, une FK par type d'entité dans
 > `relation_link`), dont la branche `feat/relation-link` n'a fourni que des morceaux de code. Points ouverts en §10.
 
@@ -245,9 +248,15 @@ L'ordre se modélise comme **une seule relation avec qualificatif**, pas comme p
 
 > **Décidé le 03/12/2026. Livré (branche `feat/relations-lot1`) : l'objet `link` des valeurs lues, `update`, et
 > l'écriture d'un champ `RELATION` par le `PATCH` de la fiche (`RelationFieldWriter` → `RelationLinkService.apply`,
-> mêmes contrôles que `/relation-links`). Pas encore livré : le type `RELATION` unique à la place des cinq
-> `SELECT_MULTIPLE_*`, `field.relation`, le retrait du `qualifier` stratigraphique et les révisions des deux fiches.
-> Ces trois derniers attendent la reprise des champs additionnels (§7) et la mise à jour du front et du mobile.**
+> mêmes contrôles que `/relation-links`). Livré aussi : le type `RELATION` unique à la place des cinq
+> `SELECT_MULTIPLE_*` (`answerType` de lecture ; `field.relation` : `targetTypes`, `qualified`, `configurable`), et
+> le front qui le lit. Pas encore livré : les révisions des deux fiches (renvoyées au lot « audit ») et la mise à jour du mobile.**
+> Livré : `ResourceRef.qualifier` (stratigraphique) est retiré, `link` le remplace (`link.id`, `link.qualifier`,
+> `link.uncertain`) ; `field.relation` porte `targetTypes`, `qualified`, `configurable`, `cardinality` (`min`, `max`
+> absent = sans limite), `hierarchical` et `mirrorField`, résolus par `RelationFieldDescriber` d'après les règles du
+> projet de la fiche (champ de relation, catalogue d'un type). La cardinalité vient des booléens `source_unique` et
+> `target_unique` de la règle : `max` vaut 1 ou est absent, `min` vaut 0 ; des bornes stockées sont une évolution
+> du schéma des règles, pas encore faite.**
 > Mot d'ordre : simplicité pour les clients de l'API et homogénéité de
 > l'API. On accepte **une rupture de lecture, faite une seule fois avant de figer la v1**, en même temps que la mise
 > à jour du client mobile ; l'écriture reste compatible.
@@ -333,7 +342,14 @@ objet.
 1. **Un seul service** : `RelationLinkService`. Mêmes contrôles (§4), même erreur 400 avec la liste des liens en
    cause, quel que soit le point d'entrée.
 2. **Les révisions des deux fiches montent.** Un lien écrit depuis A change aussi le champ miroir de B : sans ça, un
-   client hors ligne garderait pour B une valeur périmée.
+   client hors ligne garderait pour B une valeur périmée. **Renvoyé au lot « audit » (décidé le 03/12/2026)** : la
+   révision, l'entrée d'audit côté fiche et la restauration se décident ensemble, pas en deux fois. En attendant,
+   rien n'est incorrect : les contrôles de règles (verrou, unicité, boucles) se font dans la transaction, donc aucun
+   lien n'est perdu ni dupliqué, et le front recharge la fiche après une écriture de relation. Ce qui manque est la
+   détection de conflit : un client qui ne change que des liens et un autre qui ne change qu'un champ ne se voient pas
+   conflictuels, et un client qui se fie à la révision pour recharger ne voit pas un lien changé par un autre. Cela
+   compte surtout pour le mobile hors ligne : le lot « audit » doit précéder la synchronisation hors ligne des
+   relations.
 3. **Le même audit** (§8).
 4. **Une seule identité** : le `link.id` lu sur une fiche est celui de `/relation-links/{id}`, et inversement.
 
@@ -593,9 +609,12 @@ Ouverts :
   `bulk/stratigraphy`) ; le sort des points d'entrée `parents` et `children` des UE (retirés, ou gardés une livraison
   comme simples relais).
 
-- Les lieux : les liens vers un lieu et entre deux projets sont posés (§3.5). Reste la configuration d'un champ relation
-  sur la fiche lieu, au niveau de l'institution (le tiroir de champ ne sait aujourd'hui configurer que les fiches d'un
-  projet) et la vérification d'une règle d'institution contre ses liens sans projet.
+- Les lieux : les liens vers un lieu et entre deux projets sont posés (§3.5). Reste, **dans un lot séparé
+  (décidé le 03/12/2026)**, la configuration au niveau de l'institution : un champ relation sur la fiche lieu (le
+  tiroir de champ ne sait aujourd'hui configurer que les fiches d'un projet), son écran de règles, et la vérification
+  d'une règle d'institution contre ses liens sans projet. En attendant, les règles d'institution et de plateforme
+  s'appliquent à ces liens mais ne se modifient pas depuis l'interface, et les liens vers un lieu se posent par
+  `/relation-links` depuis un champ défini sur une autre fiche.
 - Classement de `spatial_unit`, `container`, `siamois_document` : cœur ou module archéologie.
 - Phase : niveau de mise en séquences ou période chronologique indépendante ; la mise en séquences elle-même.
 - Documents : tables de liaison actuelles ou relation.
@@ -628,7 +647,8 @@ Plus tard (s'ajoutent sans migrer `relation_link`, sauf le pivot) :
 5. **Bascule de la stratigraphie** (§6.1, §6.2) : étape 0 d'audit et d'inventaire, reprise, ancienne table gardée en
    lecture seule jusqu'à la livraison suivante.
 6. **Contrat d'API des relations** (§3.7), avant de figer la v1 : type `RELATION` unique, objet `link`, écriture
-   par le `PATCH` des fiches et par `/relation-links`, révision des deux fiches ; mise à jour du client mobile en
+   par le `PATCH` des fiches et par `/relation-links` (la révision des deux fiches est renvoyée au lot « audit ») ;
+   mise à jour du client mobile en
    même temps.
 7. **Autres migrations** (§7), au cas par cas, en commençant par `recording_unit_hierarchy`.
 8. **Phases et séquences comme sous-types d'UE** (§6.3) : revue du code, puis migration de `phase`.

@@ -19,7 +19,7 @@ import java.util.function.LongFunction;
 
 /**
  * A {@link RelationField}'s values in their API shape: {@link ResourceRef}s, each stratigraphic one
- * qualified with what the relationship says ({@link ResourceRef.StratigraphicQualifier}).
+ * qualified with what the relationship says ({@link ResourceRef.Link}).
  */
 @Service
 @RequiredArgsConstructor
@@ -147,9 +147,7 @@ public class RelationFieldService {
         }
         ResourceRef concept = row.conceptId() == null || !typeReadsFromOwner(row) ? null
                 : conceptRef(row.conceptId(), row.conceptExternalId(), conceptLabels);
-        return new ResourceRef(id, relation.resourceType(), row.label(), new ResourceRef.StratigraphicQualifier(
-                concept, row.role(), positionOf(row), row.conceptDirection(), row.asynchronous(), row.uncertain(),
-                row.linkId()), linkOf(row, concept));
+        return new ResourceRef(id, relation.resourceType(), row.label(), linkOf(row, concept));
     }
 
     /**
@@ -160,10 +158,7 @@ public class RelationFieldService {
     private static ResourceRef configurableRef(DefinitionRelation relation, Row row, Map<Long, String> conceptLabels) {
         ResourceRef concept = row.conceptId() == null ? null
                 : conceptRef(row.conceptId(), row.conceptExternalId(), conceptLabels);
-        String side = relation.symmetric() ? null : relation.side().name().toLowerCase();
-        return new ResourceRef(String.valueOf(row.targetId()), row.role(), row.label(),
-                new ResourceRef.StratigraphicQualifier(concept, side, null, null, null, row.uncertain(), row.linkId()),
-                linkOf(row, concept));
+        return new ResourceRef(String.valueOf(row.targetId()), row.role(), row.label(), linkOf(row, concept));
     }
 
     /** The link a row is, when it comes from one (a stored relation link, not a column of the owner's table). */

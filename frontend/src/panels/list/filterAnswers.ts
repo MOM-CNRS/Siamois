@@ -1,5 +1,5 @@
 import type {FilterValue} from "../../entities/shared/types";
-import type {AnswerInputBody, FieldResource} from "../../fields/types";
+import {type AnswerInputBody, type FieldResource, isMultipleAnswerType} from "../../fields/types";
 import {VALIDATION_STATUS_COLUMN_KEY} from "../../entities/shared/listOnlyColumns";
 
 // What every entity starts with, whatever the list is filtered on: a filter on the status never sets it.
@@ -26,7 +26,7 @@ function pinnedValue(filter: FilterValue, field: FieldResource): unknown {
     return equals && filter.operator !== "gte" && filter.operator !== "lte" ? filter.from : undefined;
   }
   if (filter.op === "contains") {
-    return filter.operator === "is" && !field.answerType.startsWith("SELECT_") ? filter.v : undefined;
+    return filter.operator === "is" && !field.answerType.startsWith("SELECT_") && field.answerType !== "RELATION" ? filter.v : undefined;
   }
   return undefined;
 }
@@ -51,7 +51,7 @@ export function filterAnswers(
     if (!filter || skip?.(field)) continue;
     const value = pinnedValue(filter, field);
     if (value == null || value === "") continue;
-    answers[field.id] = field.answerType.startsWith("SELECT_MULTIPLE") ? { values: [value] } : { value };
+    answers[field.id] = isMultipleAnswerType(field.answerType) ? { values: [value] } : { value };
   }
   return answers;
 }

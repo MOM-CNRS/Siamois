@@ -1,4 +1,4 @@
-import type {FieldResource} from "./types";
+import {type FieldResource, isMultipleAnswerType} from "./types";
 
 /**
  * When a field widget's value counts as "the user is done editing" — the rules the table's cell
@@ -14,7 +14,7 @@ import type {FieldResource} from "./types";
  * cannot — that would be one PATCH per keystroke.
  */
 export function commitsImmediately(field: FieldResource): boolean {
-  return field.answerType.startsWith("SELECT_") || field.answerType === "DATETIME";
+  return field.answerType.startsWith("SELECT_") || field.answerType === "RELATION" || field.answerType === "DATETIME";
 }
 
 /**
@@ -22,7 +22,7 @@ export function commitsImmediately(field: FieldResource): boolean {
  * happens, but the editor must stay open so the next one doesn't need a reopen.
  */
 export function staysOpenAfterSave(field: FieldResource): boolean {
-  return field.answerType.startsWith("SELECT_MULTIPLE");
+  return isMultipleAnswerType(field.answerType);
 }
 
 /**

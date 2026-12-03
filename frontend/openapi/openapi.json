@@ -16820,6 +16820,9 @@
           },
           "qualifier": {
             "$ref": "#/components/schemas/StratigraphicQualifier"
+          },
+          "link": {
+            "$ref": "#/components/schemas/ResourceRefLink"
           }
         },
         "description": "Référence vers une entité liée (concept, personne, unité, etc.)"
@@ -17015,13 +17018,9 @@
               "SELECT_ADDRESS",
               "SELECT_MULTIPLE",
               "SELECT_MULTIPLE_PERSON",
-              "SELECT_MULTIPLE_RECORDING_UNIT",
               "SELECT_MULTIPLE_SPATIAL_UNIT",
               "SELECT_MULTIPLE_SPATIAL_UNIT_TREE",
-              "SELECT_MULTIPLE_SPECIMEN",
-              "SELECT_MULTIPLE_CONTAINER",
-              "SELECT_MULTIPLE_PHASE",
-              "SELECT_MULTIPLE_STRATIGRAPHY"
+              "RELATION"
             ]
           },
           "hint": {
@@ -17073,6 +17072,9 @@
           },
           "vocabulary": {
             "$ref": "#/components/schemas/Vocabulary"
+          },
+          "relation": {
+            "$ref": "#/components/schemas/Relation"
           }
         },
         "description": "Définition d'un champ de formulaire"
@@ -22413,6 +22415,74 @@
         "properties": {
           "bookmarked": {
             "type": "boolean"
+          }
+        }
+      },
+      "Relation": {
+        "type": "object",
+        "description": "Description d'un champ RELATION",
+        "properties": {
+          "targetTypes": {
+            "type": "array",
+            "description": "Types des fiches que le champ relie (noms de collections d'API) ; vide pour un champ configurable",
+            "items": {
+              "type": "string"
+            }
+          },
+          "qualified": {
+            "type": "boolean",
+            "description": "Les valeurs portent un qualificatif (link.qualifier)"
+          },
+          "configurable": {
+            "type": "boolean",
+            "description": "Champ configurable : ses valeurs sont des liens (link.id)"
+          },
+          "cardinality": {
+            "$ref": "#/components/schemas/Cardinality"
+          },
+          "hierarchical": {
+            "type": "boolean",
+            "description": "La relation est une hiérarchie : sans boucle, ses valeurs forment un arbre"
+          },
+          "mirrorField": {
+            "type": "string",
+            "description": "Identifiant du champ de l'autre côté de la relation ; absent pour une relation symétrique ou sans champ miroir"
+          }
+        }
+      },
+      "ResourceRefLink": {
+        "type": "object",
+        "description": "Le lien d'une valeur de relation, tel que la fiche qui porte le champ le lit",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Identifiant du lien"
+          },
+          "qualifier": {
+            "$ref": "#/components/schemas/ResourceRef"
+          },
+          "uncertain": {
+            "type": "boolean",
+            "description": "Le lien est incertain"
+          }
+        }
+      },
+      "Cardinality": {
+        "type": "object",
+        "description": "Bornes du nombre de valeurs d'un champ : de min à max, sans limite haute si max est absent",
+        "properties": {
+          "min": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Nombre minimal de valeurs ; indicatif, jamais refusé à l'écriture",
+            "example": 0
+          },
+          "max": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Nombre maximal de valeurs ; absent = sans limite",
+            "example": 1
           }
         }
       }

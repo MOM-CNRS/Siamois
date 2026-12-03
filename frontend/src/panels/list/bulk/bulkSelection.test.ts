@@ -22,7 +22,7 @@ function field(id: string, answerType: string, extra: Partial<FieldResource> = {
 }
 
 const comment = field("comment", "TEXT");
-const parents = field("parents", "SELECT_MULTIPLE_RECORDING_UNIT");
+const parents = field("parents", "RELATION", { relation: { targetTypes: ["recording-units"], qualified: false, configurable: false } });
 const authors = field("authors", "SELECT_MULTIPLE_PERSON");
 const keywords = field("keywords", "SELECT_MULTIPLE");
 
@@ -36,7 +36,7 @@ describe("bulkEditableFields", () => {
         parents,
         identifier: field("identifier", "TEXT", { readOnly: true }),
         project: field("project", "SELECT_ONE_ACTION_UNIT", { valueBinding: "actionUnit" }),
-        anterior: field("anterior", "SELECT_MULTIPLE_STRATIGRAPHY", { valueBinding: "anterior" }),
+        anterior: field("anterior", "RELATION", { valueBinding: "anteriorRelationships", relation: { targetTypes: ["recording-units"], qualified: true, configurable: false } }),
         address: field("address", "SELECT_ADDRESS"),
       },
       columns: [

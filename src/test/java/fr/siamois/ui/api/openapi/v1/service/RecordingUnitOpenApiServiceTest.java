@@ -196,6 +196,10 @@ class RecordingUnitOpenApiServiceTest {
                 mock(fr.siamois.infrastructure.database.repositories.vocabulary.label.ConceptLabelRepository.class),
                 mock(fr.siamois.infrastructure.database.repositories.vocabulary.LocalizedConceptDataRepository.class));
 
+    /** Leaves each catalog entry as it is: the relation rules are RelationFieldDescriberTest's. */
+    @Mock
+    private RelationFieldDescriber relationFieldDescriber;
+
     @InjectMocks
     private RecordingUnitOpenApiService service;
 
@@ -206,6 +210,8 @@ class RecordingUnitOpenApiServiceTest {
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.lenient().when(relationFieldDescriber.resolve(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyLong()))
+                .thenAnswer(inv -> inv.getArgument(0));
         org.mockito.Mockito.lenient().when(onTheFlyFieldService.withOnTheFlyFields(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(inv -> inv.getArgument(0));
         // The real coercion, over this test's own mocks: the PATCH tests below exercise it end to end.

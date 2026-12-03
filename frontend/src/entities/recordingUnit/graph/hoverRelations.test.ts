@@ -11,7 +11,7 @@ describe("splitHoverRelations", () => {
 
   it("draws the relations with units on the graph, from the parent or the more recent unit, and lists the others", () => {
     const result = splitHoverRelations("sameParent:7", list([
-      row("anterior", "42", { qualifier: { concept: { label: "coupe" }, uncertain: true } }),
+      row("anterior", "42", { link: { qualifier: { label: "coupe" }, uncertain: true } }),
       row("posterior", "1"),
       row("synchronous", "99"),
       row("parents", "10"),
@@ -41,10 +41,10 @@ describe("splitHoverRelations", () => {
   });
 
   it("drops a type that only says the relation's kind again", () => {
-    expect(typeLabel(row("anterior", "1", { qualifier: { concept: { label: "antérieur à" } } }), "Antérieur")).toBeUndefined();
-    expect(typeLabel(row("synchronous", "1", { qualifier: { concept: { label: "Synchrone avec" } } }), "Synchrone")).toBeUndefined();
-    expect(typeLabel(row("anterior", "1", { qualifier: { concept: { label: "coupe" } } }), "Antérieur")).toBe("coupe");
-    const result = splitHoverRelations("unit:42", list([row("posterior", "1", { qualifier: { concept: { label: "postérieur à" } } })]), nodes, new Set(), () => "Postérieur");
+    expect(typeLabel(row("anterior", "1", { link: { qualifier: { label: "antérieur à" } } }), "Antérieur")).toBeUndefined();
+    expect(typeLabel(row("synchronous", "1", { link: { qualifier: { label: "Synchrone avec" } } }), "Synchrone")).toBeUndefined();
+    expect(typeLabel(row("anterior", "1", { link: { qualifier: { label: "coupe" } } }), "Antérieur")).toBe("coupe");
+    const result = splitHoverRelations("unit:42", list([row("posterior", "1", { link: { qualifier: { label: "postérieur à" } } })]), nodes, new Set(), () => "Postérieur");
     expect(result.links[0].label).toBeUndefined();
   });
 

@@ -3140,6 +3140,7 @@ export interface components {
              */
             href?: string;
             qualifier?: components["schemas"]["StratigraphicQualifier"];
+            link?: components["schemas"]["ResourceRefLink"];
         };
         /** @description Relation stratigraphique vue depuis l'UE qui porte le champ : la référence est l'autre UE, ceci décrit le lien */
         StratigraphicQualifier: {
@@ -3256,7 +3257,7 @@ export interface components {
              * @description Type de réponse : ensemble fermé en v1, le discriminant de FieldAnswer
              * @enum {string}
              */
-            answerType?: "TEXT" | "GEOMETRY" | "INTEGER" | "DECIMAL" | "DATETIME" | "BOOLEAN" | "MEASUREMENT" | "SELECT_ONE" | "SELECT_ONE_PERSON" | "SELECT_ONE_ACTION_UNIT" | "SELECT_ONE_SPATIAL_UNIT" | "SELECT_ONE_RECORDING_UNIT" | "SELECT_ONE_DOCUMENT" | "SELECT_ADDRESS" | "SELECT_MULTIPLE" | "SELECT_MULTIPLE_PERSON" | "SELECT_MULTIPLE_RECORDING_UNIT" | "SELECT_MULTIPLE_SPATIAL_UNIT" | "SELECT_MULTIPLE_SPATIAL_UNIT_TREE" | "SELECT_MULTIPLE_SPECIMEN" | "SELECT_MULTIPLE_CONTAINER" | "SELECT_MULTIPLE_PHASE" | "SELECT_MULTIPLE_STRATIGRAPHY";
+            answerType?: "TEXT" | "GEOMETRY" | "INTEGER" | "DECIMAL" | "DATETIME" | "BOOLEAN" | "MEASUREMENT" | "SELECT_ONE" | "SELECT_ONE_PERSON" | "SELECT_ONE_ACTION_UNIT" | "SELECT_ONE_SPATIAL_UNIT" | "SELECT_ONE_RECORDING_UNIT" | "SELECT_ONE_DOCUMENT" | "SELECT_ADDRESS" | "SELECT_MULTIPLE" | "SELECT_MULTIPLE_PERSON" | "SELECT_MULTIPLE_SPATIAL_UNIT" | "SELECT_MULTIPLE_SPATIAL_UNIT_TREE" | "RELATION";
             /** @description Définition du champ, résolue selon Accept-Language : celle de son concept dans le thésaurus, à défaut le texte d'aide du champ */
             hint?: string;
             /** @description Vrai si le champ est un champ système (binding direct sur l'entité) */
@@ -3283,6 +3284,7 @@ export interface components {
                 [key: string]: Record<string, never>;
             };
             vocabulary?: components["schemas"]["Vocabulary"];
+            relation?: components["schemas"]["Relation"];
         };
         /** @description Champs ajoutés à la volée à la fiche d'un enregistrement, et le panneau de chacun */
         OnTheFlyFieldsResponse: {
@@ -5790,6 +5792,46 @@ export interface components {
         };
         BookmarkStatusResponse: {
             bookmarked?: boolean;
+        };
+        /** @description Description d'un champ RELATION */
+        Relation: {
+            /** @description Types des fiches que le champ relie (noms de collections d'API) ; vide pour un champ configurable */
+            targetTypes?: string[];
+            /** @description Les valeurs portent un qualificatif (link.qualifier) */
+            qualified?: boolean;
+            /** @description Champ configurable : ses valeurs sont des liens (link.id) */
+            configurable?: boolean;
+            cardinality?: components["schemas"]["Cardinality"];
+            /** @description La relation est une hiérarchie : sans boucle, ses valeurs forment un arbre */
+            hierarchical?: boolean;
+            /** @description Identifiant du champ de l'autre côté de la relation ; absent pour une relation symétrique ou sans champ miroir */
+            mirrorField?: string;
+        };
+        /** @description Le lien d'une valeur de relation, tel que la fiche qui porte le champ le lit */
+        ResourceRefLink: {
+            /**
+             * Format: int64
+             * @description Identifiant du lien
+             */
+            id?: number;
+            qualifier?: components["schemas"]["ResourceRef"];
+            /** @description Le lien est incertain */
+            uncertain?: boolean;
+        };
+        /** @description Bornes du nombre de valeurs d'un champ : de min à max, sans limite haute si max est absent */
+        Cardinality: {
+            /**
+             * Format: int32
+             * @description Nombre minimal de valeurs ; indicatif, jamais refusé à l'écriture
+             * @example 0
+             */
+            min?: number;
+            /**
+             * Format: int32
+             * @description Nombre maximal de valeurs ; absent = sans limite
+             * @example 1
+             */
+            max?: number;
         };
     };
     responses: never;

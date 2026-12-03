@@ -142,7 +142,7 @@ describe("optionSourceFor — reference fields", () => {
   it("searches the edited entity's project for a phase field", async () => {
     mockedApiFetch.mockResolvedValueOnce({ data: [{ id: 8, identifier: "P1", title: "Phase 1" }] });
 
-    const options = await optionSourceFor(field({ answerType: "SELECT_MULTIPLE_PHASE" }), 100, "5")!("ph");
+    const options = await optionSourceFor(field({ answerType: "RELATION", relation: { targetTypes: ["phases"], qualified: false, configurable: false } }), 100, "5")!("ph");
 
     expect(mockedApiFetch).toHaveBeenCalledWith("/api/v1/projects/5/phases?offset=0&limit=20&search=ph&searchMode=prefix");
     expect(options).toEqual([{ id: "8", label: "Phase 1" }]);
@@ -151,10 +151,10 @@ describe("optionSourceFor — reference fields", () => {
   it("falls back to the organization-wide list without a project (finds live at /finds under a project, /finds at the top)", async () => {
     mockedApiFetch.mockResolvedValue({ data: [{ id: 2, fullIdentifier: "M-2" }] });
 
-    await optionSourceFor(field({ answerType: "SELECT_MULTIPLE_SPECIMEN" }), 100)!();
+    await optionSourceFor(field({ answerType: "RELATION", relation: { targetTypes: ["finds"], qualified: false, configurable: false } }), 100)!();
     expect(mockedApiFetch).toHaveBeenLastCalledWith("/api/v1/finds?offset=0&limit=20&organizationId=100");
 
-    await optionSourceFor(field({ answerType: "SELECT_MULTIPLE_SPECIMEN" }), 100, "5")!();
+    await optionSourceFor(field({ answerType: "RELATION", relation: { targetTypes: ["finds"], qualified: false, configurable: false } }), 100, "5")!();
     expect(mockedApiFetch).toHaveBeenLastCalledWith("/api/v1/projects/5/finds?offset=0&limit=20");
   });
 
@@ -175,10 +175,6 @@ describe("optionSourceFor — reference fields", () => {
 describe("referenceTargetOf", () => {
   it.each([
     ["SELECT_ONE_SPATIAL_UNIT", "places", "place", "place"],
-    ["SELECT_MULTIPLE_RECORDING_UNIT", "recording-units", "recordingUnit", "recordingUnit"],
-    ["SELECT_MULTIPLE_SPECIMEN", "finds", "find", "find"],
-    ["SELECT_MULTIPLE_CONTAINER", "containers", "container", "container"],
-    ["SELECT_MULTIPLE_PHASE", "phases", "phase", "phase"],
     ["SELECT_ONE_DOCUMENT", "documents", "document", undefined],
     ["SELECT_ONE_PERSON", "persons", undefined, undefined],
     ["SELECT_ONE_ACTION_UNIT", "projects", "project", undefined],
@@ -188,6 +184,20 @@ describe("referenceTargetOf", () => {
     if (entityType) expected.entityType = entityType;
     if (createEntityType) expected.createEntityType = createEntityType;
     expect(referenceTargetOf(field({ answerType }))).toEqual(expected);
+  });
+
+  it.each([
+    ["recording-units", "recordingUnit"],
+    ["finds", "find"],
+    ["containers", "container"],
+    ["phases", "phase"],
+  ])("a relation to %s is opened and created as %s", (kind, entityType) => {
+    const relation = { targetTypes: [kind], qualified: false, configurable: false };
+    expect(referenceTargetOf(field({ answerType: "RELATION", relation }))).toEqual({
+      resourceType: kind,
+      entityType,
+      createEntityType: entityType,
+    });
   });
 });
 
@@ -228,7 +238,7 @@ describe("optionSourceFor with an option scope", () => {
 
   it("filters reference candidates on their own field for REF_MATCH", async () => {
     mockedApiFetch.mockResolvedValue({ data: [] });
-    const loader = optionSourceFor(field({ answerType: "SELECT_MULTIPLE_RECORDING_UNIT", id: "-319" }), 100, "5", {
+    const loader = optionSourceFor(field({ answerType: "RELATION", relation: { targetTypes: ["recording-units"], qualified: false, configurable: false }, id: "-319" }), 100, "5", {
       optionsContext: { kind: "REF_MATCH", parentFieldId: "-304", candidateFieldId: "-304", value: "8" },
     });
 

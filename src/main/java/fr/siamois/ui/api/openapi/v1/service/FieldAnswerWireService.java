@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import fr.siamois.domain.models.form.customfield.CustomFieldRelation;
 import java.util.*;
 
 /**
@@ -54,7 +55,25 @@ public class FieldAnswerWireService {
         return switch (discriminator) {
             case "SELECT_ONE_FROM_FIELD_CODE" -> "SELECT_ONE";
             case "SELECT_MULTIPLE_FROM_FIELD_CODE" -> "SELECT_MULTIPLE";
+            // What points at a record is one answerType, whatever stores it (docs/modele-relations.md, §3.7).
+            case "SELECT_MULTIPLE_RECORDING_UNIT", "SELECT_MULTIPLE_SPECIMEN", "SELECT_MULTIPLE_CONTAINER",
+                 "SELECT_MULTIPLE_PHASE", "SELECT_MULTIPLE_STRATIGRAPHY" -> "RELATION";
             default -> discriminator;
+        };
+    }
+
+    /** What a relation field links, for the legacy fields that were typed by their target; null for other fields. */
+    private static FieldResource.Relation relationOf(Object field) {
+        if (field instanceof CustomFieldRelation) return new FieldResource.Relation(List.of(), true, true);
+        String discriminator = Hibernate.getClass(field).getAnnotation(DiscriminatorValue.class) == null ? ""
+                : Hibernate.getClass(field).getAnnotation(DiscriminatorValue.class).value();
+        return switch (discriminator) {
+            case "SELECT_MULTIPLE_RECORDING_UNIT" -> new FieldResource.Relation(List.of("recording-units"), false, false);
+            case "SELECT_MULTIPLE_SPECIMEN" -> new FieldResource.Relation(List.of("finds"), false, false);
+            case "SELECT_MULTIPLE_CONTAINER" -> new FieldResource.Relation(List.of("containers"), false, false);
+            case "SELECT_MULTIPLE_PHASE" -> new FieldResource.Relation(List.of("phases"), false, false);
+            case "SELECT_MULTIPLE_STRATIGRAPHY" -> new FieldResource.Relation(List.of("recording-units"), true, false);
+            default -> null;
         };
     }
 
@@ -83,7 +102,8 @@ public class FieldAnswerWireService {
                 field.getIcon(),
                 // Its concept's page, a system field read from the database included (its row has no concept).
                 CustomField.conceptUriOf(FieldTextService.conceptOf(field)),
-                constraintsOf(f));
+                constraintsOf(f))
+                .withRelation(relationOf(f));
     }
 
     /**

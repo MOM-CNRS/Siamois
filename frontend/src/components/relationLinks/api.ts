@@ -64,8 +64,8 @@ export function removeStratigraphyLink(fieldId: string | number, linkId: string 
 }
 
 // The link a stratigraphic value stands for: what update and remove act on.
-export function linkIdOf(ref: { qualifier?: { linkId?: number | string | null } | null }): string {
-  const linkId = ref.qualifier?.linkId;
+export function linkIdOf(ref: { link?: { id?: number | string | null } | null }): string {
+  const linkId = ref.link?.id;
   if (linkId == null) throw new Error("Ce lien n'a pas d'identifiant : rechargez la fiche");
   return String(linkId);
 }

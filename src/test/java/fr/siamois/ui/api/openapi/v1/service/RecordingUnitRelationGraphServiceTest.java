@@ -25,8 +25,8 @@ class RecordingUnitRelationGraphServiceTest {
     }
 
     private static ResourceRef strati(String id, String position) {
-        return new ResourceRef(id, "recording-units", "US " + id, new ResourceRef.StratigraphicQualifier(
-                null, "unit1", position, null, !"synchronous".equals(position), false));
+        return new ResourceRef(id, "recording-units", "US " + id, new ResourceRef.Link(
+                Long.valueOf(id.replaceAll("\\D", "0").hashCode() & 0xFFFF), null, false));
     }
 
     private RecordingUnitDTO unit() {

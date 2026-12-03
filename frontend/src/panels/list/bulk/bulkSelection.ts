@@ -1,8 +1,8 @@
 import type {FieldCatalog} from "../../../entities/shared/types";
 import {editContextOf, type FieldEditContext, typeIdOf} from "../../../fields/editContext";
 import {hasFieldRenderer} from "../../../fields/registry";
-import {stratigraphyPositionOf} from "../../../fields/stratigraphy";
-import {type AnswerInputBody, type FieldResource, isOwningProjectField, toAnswerInput} from "../../../fields/types";
+import {isRelationField as isConfigurableRelation, stratigraphyPositionOf} from "../../../fields/stratigraphy";
+import {type AnswerInputBody, type FieldResource, isMultipleAnswerType, isOwningProjectField, toAnswerInput} from "../../../fields/types";
 import type {RowRecord} from "../useEntityListData";
 
 // The reference kinds whose values must belong to the edited entity's own project (the server
@@ -10,10 +10,6 @@ import type {RowRecord} from "../useEntityListData";
 const PROJECT_SCOPED_TYPES = new Set([
   "SELECT_ONE_RECORDING_UNIT",
   "SELECT_ONE_DOCUMENT",
-  "SELECT_MULTIPLE_RECORDING_UNIT",
-  "SELECT_MULTIPLE_SPECIMEN",
-  "SELECT_MULTIPLE_PHASE",
-  "SELECT_MULTIPLE_CONTAINER",
 ]);
 
 /**
@@ -36,7 +32,7 @@ interface RowType {
  * to or remove from.
  */
 export function isMultiValued(field: FieldResource): boolean {
-  return field.answerType.startsWith("SELECT_MULTIPLE");
+  return isMultipleAnswerType(field.answerType);
 }
 
 /**
@@ -52,6 +48,8 @@ export function isRelationField(field: FieldResource): boolean {
  * Whether the field's values must come from the edited entity's own project.
  */
 export function isProjectScoped(field: FieldResource): boolean {
+  // A relation to excavation records (not a configurable one: its rules say where it may link).
+  if (field.answerType === "RELATION") return field.relation?.configurable !== true && !stratigraphyPositionOf(field);
   return PROJECT_SCOPED_TYPES.has(field.answerType);
 }
 
@@ -72,6 +70,7 @@ export function bulkEditableFields(catalog: FieldCatalog | undefined): FieldReso
         !field.readOnly &&
         hasFieldRenderer(field.answerType) &&
         stratigraphyPositionOf(field) == null &&
+        !isConfigurableRelation(field) &&
         !isOwningProjectField(field),
     );
 }

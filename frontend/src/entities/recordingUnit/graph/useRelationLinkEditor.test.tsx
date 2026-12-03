@@ -39,7 +39,7 @@ function mount(options: RelationLinkEditorOptions) {
 }
 
 const FIELDS = { anterior: "-328", synchronous: "-330", posterior: "-329" };
-const ref = { resourceId: "5", resourceType: "recording-units", label: "US 5", qualifier: { linkId: 77 } };
+const ref = { resourceId: "5", resourceType: "recording-units", label: "US 5", link: { id: 77 } };
 
 beforeEach(() => {
   removeStratigraphyLink.mockReset().mockResolvedValue(undefined);

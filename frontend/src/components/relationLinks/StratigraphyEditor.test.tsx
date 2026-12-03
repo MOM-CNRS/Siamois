@@ -20,7 +20,7 @@ async function flush() {
 beforeEach(() => {
   apiFetch.mockReset().mockImplementation(async (url: string) => {
     if (url.includes("/values")) {
-      return { data: [{ resourceId: "5", label: "US 5", qualifier: { position: "posterior", concept: { resourceId: "11", label: "coupe" }, uncertain: true, linkId: 900 } }] };
+      return { data: [{ resourceId: "5", label: "US 5", link: { id: 900, qualifier: { resourceId: "11", label: "coupe" }, uncertain: true } }] };
     }
     if (url.includes("/projects/7/recording-units")) return { data: [{ id: 9, fullIdentifier: "US 9" }, { id: 42, fullIdentifier: "US 42" }] };
     return undefined;
