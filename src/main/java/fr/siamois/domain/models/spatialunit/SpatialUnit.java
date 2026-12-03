@@ -7,11 +7,15 @@ import fr.siamois.domain.models.TraceableEntity;
 import fr.siamois.domain.models.ValidationStatus;
 import fr.siamois.domain.models.actionunit.ActionUnit;
 import fr.siamois.domain.models.ark.Ark;
+import fr.siamois.domain.models.form.customfield.spatialunit.CustomFieldSelectMultipleSpatialUnit;
 import fr.siamois.domain.models.form.customfield.CustomField;
 import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldInteger;
 import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldGeometry;
 import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldText;
 import fr.siamois.domain.models.form.customfield.spatialunit.CustomFieldSelectOneAddress;
+import fr.siamois.domain.models.form.customfield.spatialunit.CustomFieldSelectOneSpatialUnit;
+import fr.siamois.domain.models.form.rules.FieldRules;
+import fr.siamois.domain.models.form.rules.PlaceSourceSpec;
 import fr.siamois.domain.models.form.customfield.vocabulary.CustomFieldSelectOneFromFieldCode;
 import fr.siamois.domain.models.recordingunit.RecordingUnit;
 import fr.siamois.domain.models.vocabulary.Concept;
@@ -85,16 +89,15 @@ public class SpatialUnit extends TraceableEntity implements ArkEntity {
     @FieldCode
     public static final String TYPE_FIELD_CODE = "SIASU.TYPE";
 
-    @ManyToMany(fetch = FetchType.LAZY)
+    /**
+     * Not persisted: the hierarchy of the places lives on relation_link (see SpatialUnitHierarchy). These two sets only
+     * carry the parents / children a save asks for.
+     */
+    @jakarta.persistence.Transient
     @JsonIgnore
-    @JoinTable(
-            name="spatial_hierarchy",
-            joinColumns = { @JoinColumn(name = "fk_parent_id") },
-            inverseJoinColumns = { @JoinColumn(name = "fk_child_id") }
-    )
     private Set<SpatialUnit> children = new HashSet<>();
 
-    @ManyToMany(mappedBy = "children", fetch = FetchType.LAZY)
+    @jakarta.persistence.Transient
     @JsonIgnore
     private Set<SpatialUnit> parents = new HashSet<>();
 
@@ -426,6 +429,39 @@ public class SpatialUnit extends TraceableEntity implements ArkEntity {
             .concept(PARCEL_NUMBER_CONCEPT)
             .build();
 
+    /**
+     * The commune of a parcel or of an address: its parent on the commune hierarchy (a relation of its own, source =
+     * the commune). Only this side is a field of a form; the commune's side (-219, "communeChildren") is placed nowhere.
+     */
+    @Transient
+    @JsonIgnore
+    public static final CustomFieldSelectOneSpatialUnit COMMUNE_FIELD = CustomFieldSelectOneSpatialUnit.builder()
+            .label("spatialUnit.field.commune")
+            .isSystemField(true)
+            .id(-218L)
+            .valueBinding("commune")
+            .build();
+
+    /** "Fait partie de": the places this one belongs to (its parents). Not in a form: the hierarchy is read by the tree. */
+    @Transient
+    @JsonIgnore
+    public static final CustomFieldSelectMultipleSpatialUnit PARENTS_FIELD = CustomFieldSelectMultipleSpatialUnit.builder()
+            .label("common.field.parents")
+            .isSystemField(true)
+            .id(-216L)
+            .valueBinding("parents")
+            .build();
+
+    /** "Contient": the places within this one (its children). */
+    @Transient
+    @JsonIgnore
+    public static final CustomFieldSelectMultipleSpatialUnit CHILDREN_FIELD = CustomFieldSelectMultipleSpatialUnit.builder()
+            .label("common.field.children")
+            .isSystemField(true)
+            .id(-217L)
+            .valueBinding("children")
+            .build();
+
     /** The place's geometry, shown and edited as WKT (a MultiPolygon). */
     @Transient
     @JsonIgnore
@@ -540,6 +576,7 @@ public class SpatialUnit extends TraceableEntity implements ArkEntity {
                                             .addColumn(textColumn(ADDRESS_STREET_FIELD))
                                             .addColumn(textColumn(ADDRESS_POSTCODE_FIELD))
                                             .addColumn(textColumn(ADDRESS_CITY_FIELD))
+                                            .addColumn(communeColumn())
                                             .addColumn(textColumn(PARCEL_SECTION_FIELD))
                                             .addColumn(textColumn(PARCEL_NUMBER_FIELD))
                                             .build()
@@ -557,6 +594,17 @@ public class SpatialUnit extends TraceableEntity implements ArkEntity {
                 .isRequired(false)
                 .className(COLUMN_CLASS_NAME)
                 .field(field)
+                .build();
+    }
+
+    /** The commune of a parcel or an address: picked among the communes of the organization, or suggested from the INSEE reference. */
+    private static CustomColUiDto communeColumn() {
+        return new CustomColUiDto.Builder()
+                .readOnly(false)
+                .isRequired(false)
+                .className(COLUMN_CLASS_NAME)
+                .field(COMMUNE_FIELD)
+                .rules(FieldRules.NONE.withPlaceSources(PlaceSourceSpec.of("INSEE")))
                 .build();
     }
 
@@ -582,8 +630,9 @@ public class SpatialUnit extends TraceableEntity implements ArkEntity {
         return row.build();
     }
 
-    private static final String SYSTEM_THESAURUS_COMMUNE = "1164";
-    private static final String SYSTEM_THESAURUS_PARCEL = "1165";
+    /** External id, in the system thesaurus, of the types commune, parcel and address. */
+    public static final String SYSTEM_THESAURUS_COMMUNE = "1164";
+    public static final String SYSTEM_THESAURUS_PARCEL = "1165";
     private static final String SYSTEM_THESAURUS_ADDRESS = "1167";
 
     @Transient
@@ -599,7 +648,12 @@ public class SpatialUnit extends TraceableEntity implements ArkEntity {
     @JsonIgnore
     private static final FormUiDto PARCEL_FORM = new FormUiDto.Builder()
             .addPanel(generalPanel(NAME_FIELD, SPATIAL_UNIT_TYPE_FIELD, PLACE_NUMBER_FIELD)
-                    .addRow(rowOf(PARCEL_SECTION_FIELD, PARCEL_NUMBER_FIELD, INSEE_CODE_FIELD, ADDRESS_CITY_FIELD))
+                    .addRow(new CustomRowUiDto.Builder()
+                            .addColumn(textColumn(PARCEL_SECTION_FIELD))
+                            .addColumn(textColumn(PARCEL_NUMBER_FIELD))
+                            .addColumn(textColumn(INSEE_CODE_FIELD))
+                            .addColumn(communeColumn())
+                            .build())
                     .addRow(rowOf(LOCALITY_NAME_FIELD, COMMENTS_FIELD))
                     .addRow(rowOf(GEOM_FIELD))
                     .build())
@@ -609,7 +663,13 @@ public class SpatialUnit extends TraceableEntity implements ArkEntity {
     @JsonIgnore
     private static final FormUiDto ADDRESS_FORM = new FormUiDto.Builder()
             .addPanel(generalPanel(NAME_FIELD, SPATIAL_UNIT_TYPE_FIELD, PLACE_NUMBER_FIELD)
-                    .addRow(rowOf(ADDRESS_STREET_FIELD, ADDRESS_POSTCODE_FIELD, ADDRESS_CITY_FIELD, INSEE_CODE_FIELD))
+                    .addRow(new CustomRowUiDto.Builder()
+                            .addColumn(textColumn(ADDRESS_STREET_FIELD))
+                            .addColumn(textColumn(ADDRESS_POSTCODE_FIELD))
+                            .addColumn(textColumn(ADDRESS_CITY_FIELD))
+                            .addColumn(textColumn(INSEE_CODE_FIELD))
+                            .addColumn(communeColumn())
+                            .build())
                     .addRow(rowOf(LOCALITY_NAME_FIELD, COMMENTS_FIELD))
                     .addRow(rowOf(GEOM_FIELD))
                     .build())

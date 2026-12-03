@@ -18,20 +18,22 @@ class SpatialUnitDetailsFormTest {
     void aCommuneHasNoAddress() {
         assertThat(fieldsOf("1164"))
                 .contains(SpatialUnit.INSEE_CODE_FIELD)
-                .doesNotContain(SpatialUnit.ADDRESS_FIELD, SpatialUnit.ADDRESS_STREET_FIELD, SpatialUnit.PARCEL_SECTION_FIELD);
+                .doesNotContain(SpatialUnit.ADDRESS_FIELD, SpatialUnit.ADDRESS_STREET_FIELD, SpatialUnit.PARCEL_SECTION_FIELD,
+                        SpatialUnit.COMMUNE_FIELD);
     }
 
     @Test
     void aParcelHasItsCadastralReference() {
         assertThat(fieldsOf("1165"))
-                .contains(SpatialUnit.PARCEL_SECTION_FIELD, SpatialUnit.PARCEL_NUMBER_FIELD, SpatialUnit.ADDRESS_CITY_FIELD)
-                .doesNotContain(SpatialUnit.ADDRESS_STREET_FIELD);
+                .contains(SpatialUnit.PARCEL_SECTION_FIELD, SpatialUnit.PARCEL_NUMBER_FIELD, SpatialUnit.COMMUNE_FIELD)
+                .doesNotContain(SpatialUnit.ADDRESS_STREET_FIELD, SpatialUnit.ADDRESS_CITY_FIELD);
     }
 
     @Test
     void anAddressHasItsComponents() {
         assertThat(fieldsOf("1167"))
-                .contains(SpatialUnit.ADDRESS_STREET_FIELD, SpatialUnit.ADDRESS_POSTCODE_FIELD, SpatialUnit.ADDRESS_CITY_FIELD)
+                .contains(SpatialUnit.ADDRESS_STREET_FIELD, SpatialUnit.ADDRESS_POSTCODE_FIELD, SpatialUnit.ADDRESS_CITY_FIELD,
+                        SpatialUnit.COMMUNE_FIELD)
                 .doesNotContain(SpatialUnit.PARCEL_SECTION_FIELD);
     }
 

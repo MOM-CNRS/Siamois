@@ -110,14 +110,16 @@ class EntityBreadcrumbsServiceTest {
         });
         // The units' and finds' hierarchy is read natively, on relation_link.
         lenient().when(em.createNativeQuery(anyString())).thenAnswer(invocation -> {
-            boolean finds = ((String) invocation.getArgument(0)).contains("'SPECIMEN'");
+            String sql = invocation.getArgument(0);
+            boolean finds = sql.contains("'SPECIMEN'");
+            boolean places = sql.contains("'SPATIAL_UNIT'");
             jakarta.persistence.Query query = mock(jakarta.persistence.Query.class);
             long[] id = new long[1];
             lenient().when(query.setParameter(eq("id"), any())).thenAnswer(inv -> {
                 id[0] = (Long) inv.getArgument(1);
                 return query;
             });
-            lenient().when(query.getResultList()).thenAnswer(inv -> (finds ? findParents : ruParents).getOrDefault(id[0], List.of()));
+            lenient().when(query.getResultList()).thenAnswer(inv -> (places ? placeParents : finds ? findParents : ruParents).getOrDefault(id[0], List.of()));
             return query;
         });
         ReflectionTestUtils.setField(service, "entityManager", em);

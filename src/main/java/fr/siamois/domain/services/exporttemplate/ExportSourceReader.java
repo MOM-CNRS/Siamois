@@ -13,9 +13,11 @@ import fr.siamois.domain.models.spatialunit.SpatialUnit;
 import fr.siamois.domain.models.specimen.Specimen;
 import fr.siamois.domain.models.study.Study;
 import fr.siamois.domain.models.vocabulary.Concept;
+import fr.siamois.domain.services.spatialunit.SpatialUnitHierarchy;
 import fr.siamois.infrastructure.database.repositories.ContainerRepository;
 import fr.siamois.infrastructure.database.repositories.DocumentRepository;
 import fr.siamois.infrastructure.database.repositories.PhaseRepository;
+import fr.siamois.infrastructure.database.repositories.SpatialUnitRepository;
 import fr.siamois.infrastructure.database.repositories.StudyRepository;
 import fr.siamois.infrastructure.database.repositories.actionunit.ActionUnitRepository;
 import fr.siamois.infrastructure.database.repositories.recordingunit.RecordingUnitRepository;
@@ -46,6 +48,8 @@ public class ExportSourceReader {
     private final ContainerRepository containerRepository;
     private final StudyRepository studyRepository;
     private final RelationLinkRepository relationLinkRepository;
+    private final SpatialUnitRepository spatialUnitRepository;
+    private final SpatialUnitHierarchy spatialUnitHierarchy;
 
     /**
      * @throws NoSuchElementException   si le projet n'existe pas
@@ -134,15 +138,16 @@ public class ExportSourceReader {
     }
 
     /** Lieu principal et contexte spatial du projet, avec tous leurs descendants. */
-    private static List<SpatialUnit> spatialUnitsOf(ActionUnit project) {
+    private List<SpatialUnit> spatialUnitsOf(ActionUnit project) {
         Map<Long, SpatialUnit> found = new LinkedHashMap<>();
         Deque<SpatialUnit> toVisit = new ArrayDeque<>();
         if (project.getMainLocation() != null) toVisit.add(project.getMainLocation());
         if (project.getSpatialContext() != null) toVisit.addAll(project.getSpatialContext());
         while (!toVisit.isEmpty()) {
             SpatialUnit unit = toVisit.poll();
-            if (found.putIfAbsent(unit.getId(), unit) == null && unit.getChildren() != null) {
-                toVisit.addAll(unit.getChildren());
+            if (found.putIfAbsent(unit.getId(), unit) == null) {
+                Set<Long> childIds = spatialUnitHierarchy.childIdsOf(unit.getId());
+                if (!childIds.isEmpty()) spatialUnitRepository.findAllById(childIds).forEach(toVisit::add);
             }
         }
         return List.copyOf(found.values());

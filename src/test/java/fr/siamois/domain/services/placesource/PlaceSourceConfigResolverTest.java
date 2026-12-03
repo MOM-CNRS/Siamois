@@ -35,4 +35,10 @@ class PlaceSourceConfigResolverTest {
         assertThat(resolver.forField(-102L, null, null)).isEmpty();
         assertThat(resolver.forField(123456L, null, null)).isEmpty();
     }
+
+    // The commune of a parcel or of an address is picked among the communes, suggested from the INSEE reference.
+    @Test
+    void theCommuneOfAParcelOrAnAddressSuggestsCommunes() {
+        assertThat(resolver.forField(-218L, null, null)).containsExactly(PlaceSourceSpec.of("INSEE"));
+    }
 }

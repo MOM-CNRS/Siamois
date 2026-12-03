@@ -68,8 +68,12 @@ public class ProjectStratigraphyQueries {
             + "own(id) AS (SELECT DISTINCT ru.fk_spatial_unit_id FROM recording_unit ru JOIN linked ON linked.id = ru.recording_unit_id "
             + "WHERE ru.fk_spatial_unit_id IS NOT NULL), "
             + "up(child_id, parent_id) AS ("
-            + "SELECT h.fk_child_id, h.fk_parent_id FROM spatial_hierarchy h JOIN own ON own.id = h.fk_child_id "
-            + "UNION SELECT h.fk_child_id, h.fk_parent_id FROM spatial_hierarchy h JOIN up ON h.fk_child_id = up.parent_id), "
+            + "SELECT h.target_id, h.source_id FROM relation_link h JOIN own ON own.id = h.target_id "
+            + "WHERE h.fk_relation_definition_id IN " + RelationField.HIERARCHICAL_DEFINITIONS
+            + " AND h.source_kind = 'SPATIAL_UNIT' AND h.target_kind = 'SPATIAL_UNIT' "
+            + "UNION SELECT h.target_id, h.source_id FROM relation_link h JOIN up ON h.target_id = up.parent_id "
+            + "WHERE h.fk_relation_definition_id IN " + RelationField.HIERARCHICAL_DEFINITIONS
+            + " AND h.source_kind = 'SPATIAL_UNIT' AND h.target_kind = 'SPATIAL_UNIT'), "
             + "places(id) AS (SELECT id FROM own UNION SELECT parent_id FROM up) ";
 
     private static final String PLACES_SQL = PLACES_CTE

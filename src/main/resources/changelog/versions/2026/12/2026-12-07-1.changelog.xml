@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!--
+    The commune of a parcel or of an address (the "précise localisation" places): a simple hierarchical relation of
+    its own, source = the commune (parent), target = the parcel or the address (child). Only the target field
+    "Commune" (-218) sits in a form; the source field (-219) is the other side of the definition and is placed
+    nowhere. A parcel or an address has at most one commune (target_max = 1).
+
+    The ends are limited to the commune / parcel / address types when those concepts exist (they are loaded with the
+    thesaurus: a database without them keeps the rule open to any place). Every changeSet can run again without effect.
+    -->
+
+    <changeSet id="2026-12-07-1-commune-system-fields" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.custom_field (custom_field_id, answer_type, label, is_system_field, value_binding)
+            SELECT v.id, v.answer_type, v.label, true, v.binding
+            FROM (VALUES (-218, 'SELECT_ONE_SPATIAL_UNIT', 'spatialUnit.field.commune', 'commune'),
+                         (-219, 'SELECT_MULTIPLE_SPATIAL_UNIT', 'spatialUnit.field.communeChildren', 'communeChildren'))
+                 AS v(id, answer_type, label, binding)
+            WHERE NOT EXISTS (SELECT 1 FROM public.custom_field f WHERE f.custom_field_id = v.id);
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-07-1-commune-definition" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.relation_definition (fk_source_field_id, fk_target_field_id, kind, is_symmetric, is_hierarchical)
+            SELECT -219, -218, 'SIMPLE', false, true
+            WHERE NOT EXISTS (SELECT 1 FROM public.relation_definition WHERE fk_source_field_id = -219);
+
+            DO $do$
+            DECLARE
+                v_def     bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -219);
+                v_rule    bigint;
+                v_commune bigint;
+                v_parcel  bigint;
+                v_address bigint;
+            BEGIN
+                SELECT relation_rule_id INTO v_rule FROM public.relation_rule
+                WHERE fk_relation_definition_id = v_def AND fk_institution_id IS NULL AND fk_action_unit_id IS NULL;
+                IF v_rule IS NOT NULL THEN
+                    RETURN;
+                END IF;
+
+                INSERT INTO public.relation_rule (fk_relation_definition_id, no_cycle, target_max)
+                VALUES (v_def, true, 1) RETURNING relation_rule_id INTO v_rule;
+
+                SELECT c.concept_id INTO v_commune FROM public.concept c JOIN public.vocabulary v ON v.vocabulary_id = c.fk_vocabulary_id
+                WHERE v.external_id = 'th338' AND c.external_id = '1164' LIMIT 1;
+                SELECT c.concept_id INTO v_parcel FROM public.concept c JOIN public.vocabulary v ON v.vocabulary_id = c.fk_vocabulary_id
+                WHERE v.external_id = 'th338' AND c.external_id = '1165' LIMIT 1;
+                SELECT c.concept_id INTO v_address FROM public.concept c JOIN public.vocabulary v ON v.vocabulary_id = c.fk_vocabulary_id
+                WHERE v.external_id = 'th338' AND c.external_id = '1167' LIMIT 1;
+
+                IF v_commune IS NOT NULL AND v_parcel IS NOT NULL AND v_address IS NOT NULL THEN
+                    INSERT INTO public.relation_rule_kind (fk_relation_rule_id, side, kind, fk_subtype_concept_id)
+                    VALUES (v_rule, 'SOURCE', 'SPATIAL_UNIT', v_commune),
+                           (v_rule, 'TARGET', 'SPATIAL_UNIT', v_parcel),
+                           (v_rule, 'TARGET', 'SPATIAL_UNIT', v_address);
+                ELSE
+                    INSERT INTO public.relation_rule_kind (fk_relation_rule_id, side, kind)
+                    VALUES (v_rule, 'SOURCE', 'SPATIAL_UNIT'), (v_rule, 'TARGET', 'SPATIAL_UNIT');
+                END IF;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+
+    <!--
+    The takeover: a parcel (or an address) that names its INSEE code and has a commune of that code in its institution
+    is linked to it. Nothing is created here (a commune is created through the application, which numbers and audits
+    the places); the parcels left without a link are counted.
+    -->
+    <changeSet id="2026-12-07-1-commune-takeover" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DO $do$
+            DECLARE
+                v_def bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -219);
+                v_commune bigint; v_parcel bigint; v_address bigint;
+                v_inserted integer; v_candidates integer;
+            BEGIN
+                SELECT c.concept_id INTO v_commune FROM public.concept c JOIN public.vocabulary v ON v.vocabulary_id = c.fk_vocabulary_id
+                WHERE v.external_id = 'th338' AND c.external_id = '1164' LIMIT 1;
+                SELECT c.concept_id INTO v_parcel FROM public.concept c JOIN public.vocabulary v ON v.vocabulary_id = c.fk_vocabulary_id
+                WHERE v.external_id = 'th338' AND c.external_id = '1165' LIMIT 1;
+                SELECT c.concept_id INTO v_address FROM public.concept c JOIN public.vocabulary v ON v.vocabulary_id = c.fk_vocabulary_id
+                WHERE v.external_id = 'th338' AND c.external_id = '1167' LIMIT 1;
+                IF v_def IS NULL OR v_commune IS NULL OR v_parcel IS NULL OR v_address IS NULL THEN
+                    RAISE NOTICE 'commune takeover skipped (definition or place type concepts missing)';
+                    RETURN;
+                END IF;
+
+                SELECT count(*) INTO v_candidates FROM public.spatial_unit p
+                WHERE p.insee_code IS NOT NULL AND p.insee_code <> '' AND p.fk_concept_type_id IN (v_parcel, v_address);
+
+                INSERT INTO public.relation_link (fk_relation_definition_id, fk_institution_id, fk_action_unit_id,
+                                                  source_kind, source_id, target_kind, target_id, uncertain, simple)
+                SELECT v_def, p.fk_institution_id, NULL, 'SPATIAL_UNIT', cm.spatial_unit_id, 'SPATIAL_UNIT', p.spatial_unit_id, false, true
+                FROM public.spatial_unit p
+                JOIN LATERAL (SELECT c.spatial_unit_id FROM public.spatial_unit c
+                              WHERE c.fk_concept_type_id = v_commune AND c.fk_institution_id = p.fk_institution_id
+                                AND c.insee_code = p.insee_code
+                              ORDER BY c.spatial_unit_id LIMIT 1) cm ON TRUE
+                WHERE p.insee_code IS NOT NULL AND p.insee_code <> '' AND p.fk_concept_type_id IN (v_parcel, v_address)
+                  AND NOT EXISTS (SELECT 1 FROM public.relation_link l WHERE l.fk_relation_definition_id = v_def
+                                  AND l.target_kind = 'SPATIAL_UNIT' AND l.target_id = p.spatial_unit_id);
+                GET DIAGNOSTICS v_inserted = ROW_COUNT;
+                RAISE NOTICE 'parcels and addresses with an INSEE code: %, linked to their commune: %', v_candidates, v_inserted;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

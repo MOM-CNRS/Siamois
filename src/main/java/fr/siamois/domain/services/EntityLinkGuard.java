@@ -65,7 +65,7 @@ public class EntityLinkGuard {
 
     private static final String PREFIX = "SELECT COUNT(*) FROM ";
     private static final String PARENT_ALONGSIDE = "fk_parent_id IN (:alongside)";
-    private static final String CHILD_ALONGSIDE = "fk_child_id IN (:alongside)";
+    private static final String BOTH_ENDS_ALONGSIDE = " AND source_id IN (:alongside) AND target_id IN (:alongside)";
 
     private static final Map<Kind, List<Link>> LINKS = Map.of(
             Kind.RECORDING_UNIT, List.of(
@@ -74,7 +74,7 @@ public class EntityLinkGuard {
                             + "WHERE ((source_kind = 'RECORDING_UNIT' AND source_id = :id) "
                             + "OR (target_kind = 'RECORDING_UNIT' AND target_id = :id))",
                             "source_kind = 'RECORDING_UNIT' AND target_kind = 'RECORDING_UNIT' "
-                                    + "AND source_id IN (:alongside) AND target_id IN (:alongside)"),
+                                    + BOTH_ENDS_ALONGSIDE),
                     new Link(L_SPECIMENS, PREFIX + "specimen WHERE fk_recording_unit_id = :id"),
                     new Link(L_DOCUMENTS, PREFIX + "recording_unit_document WHERE fk_recording_unit_id = :id"),
                     new Link(L_PHASES, PREFIX + "recording_unit_phase WHERE fk_recording_unit_id = :id"),
@@ -85,17 +85,22 @@ public class EntityLinkGuard {
                             + "WHERE ((source_kind = 'SPECIMEN' AND source_id = :id) "
                             + "OR (target_kind = 'SPECIMEN' AND target_id = :id))",
                             "source_kind = 'SPECIMEN' AND target_kind = 'SPECIMEN' "
-                                    + "AND source_id IN (:alongside) AND target_id IN (:alongside)"),
+                                    + BOTH_ENDS_ALONGSIDE),
                     new Link("des mouvements", PREFIX + "specimen_movement WHERE fk_specimen_id = :id"),
                     new Link(L_DOCUMENTS, PREFIX + "specimen_document WHERE fk_specimen_id = :id"),
                     new Link(L_CONTAINERS, PREFIX + "specimen_container WHERE fk_specimen_id = :id"),
                     new Link(L_PHASES, PREFIX + "specimen_phase WHERE fk_specimen_id = :id"),
                     new Link(L_STUDIES, PREFIX + "study_specimen WHERE fk_specimen_id = :id")),
             Kind.SPATIAL_UNIT, List.of(
-                    new Link("des lieux parents", PREFIX + "spatial_hierarchy WHERE fk_child_id = :id",
-                            PARENT_ALONGSIDE),
-                    new Link("des lieux enfants", PREFIX + "spatial_hierarchy WHERE fk_parent_id = :id",
-                            CHILD_ALONGSIDE),
+                    // The hierarchy of the places is in relation_link too: this one link covers it. The commune of a
+                    // parcel or an address (the commune relation, -219 -> -218) does not block deleting the parcel or
+                    // the address, whose link goes with it; a commune that still has places does.
+                    new Link("des fiches reliées (hiérarchie ou autre relation)", PREFIX + "relation_link "
+                            + "WHERE ((source_kind = 'SPATIAL_UNIT' AND source_id = :id) "
+                            + "OR (target_kind = 'SPATIAL_UNIT' AND target_id = :id AND fk_relation_definition_id IS DISTINCT FROM "
+                            + "(SELECT relation_definition_id FROM relation_definition WHERE fk_source_field_id = -219)))",
+                            "source_kind = 'SPATIAL_UNIT' AND target_kind = 'SPATIAL_UNIT' "
+                                    + BOTH_ENDS_ALONGSIDE),
                     new Link(L_RECORDING_UNITS, PREFIX + "recording_unit WHERE fk_spatial_unit_id = :id"),
                     new Link("le contexte spatial d'un projet",
                             PREFIX + "action_unit_spatial_context WHERE fk_spatial_unit_id = :id"),

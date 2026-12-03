@@ -79,6 +79,16 @@ describe("patchPlaceAnswers", () => {
     });
   });
 
+  it("translates the commune field id into `communeId`, a number, and null when it is cleared", async () => {
+    mockedApiFetch.mockResolvedValue({ data: {} });
+
+    await patchPlaceAnswers(5, { "-218": { value: "42" } });
+    await patchPlaceAnswers(5, { "-218": { value: null } });
+
+    expect(mockedApiFetch).toHaveBeenNthCalledWith(1, "/api/v1/places/5", { method: "PATCH", body: { communeId: 42 } });
+    expect(mockedApiFetch).toHaveBeenNthCalledWith(2, "/api/v1/places/5", { method: "PATCH", body: { communeId: null } });
+  });
+
   it("translates the type field id into `typeConceptId`, coerced to a number", async () => {
     mockedApiFetch.mockResolvedValueOnce({ data: {} });
 

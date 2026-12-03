@@ -94,7 +94,7 @@ class SpatialUnitServiceTest {
     private fr.siamois.domain.services.EntityLinkGuard entityLinkGuard;
 
     @Mock
-    private fr.siamois.domain.services.HierarchyCycleGuard hierarchyCycleGuard;
+    private SpatialUnitHierarchy hierarchy;
 
     @InjectMocks
     private SpatialUnitService spatialUnitService;
@@ -264,16 +264,12 @@ class SpatialUnitServiceTest {
         // Mock the repository and services
         when(institutionService.createOrGetSettingsOf(userInfo.getInstitution()))
                 .thenReturn(new InstitutionSettings());
-        when(spatialUnitRepository.findByNameAndInstitution(name, userInfo.getInstitution().getId()))
-                .thenReturn(Optional.empty());
         when(conceptService.saveOrGetConcept(type))
                 .thenReturn(new Concept());
         when(spatialUnitRepository.save(any(SpatialUnit.class)))
                 .thenReturn(spatialUnit1);
-        when(spatialUnitRepository.findById(2L))
-                .thenReturn(Optional.of(new SpatialUnit()));
-        when(spatialUnitRepository.findById(0L))
-                .thenReturn(Optional.of(new SpatialUnit()));
+        when(spatialUnitRepository.existsById(2L)).thenReturn(true);
+        when(spatialUnitRepository.existsById(0L)).thenReturn(true);
         when(institutionService.findById(anyLong()))
                 .thenReturn(institutionDTO);
         when(personService.findById(anyLong()))
@@ -292,42 +288,53 @@ class SpatialUnitServiceTest {
         // Assert
         assertNotNull(result);
         assertEquals(spatialUnit1DTO, result);
+        verify(hierarchy).setChildren(spatialUnit1.getId(), Set.of(2L));
+        verify(hierarchy).setParents(spatialUnit1.getId(), Set.of(0L));
+    }
+
+    @Test
+    void save_withAnUnknownParent_isRejectedBeforeAnythingIsSaved() {
+        InstitutionDTO institutionDTO = new InstitutionDTO();
+        institutionDTO.setId(1L);
+        PersonDTO person = new PersonDTO();
+        person.setId(1L);
+        UserInfo userInfo = new UserInfo(institutionDTO, person, "fr");
+        SpatialUnitSummaryDTO parent = new SpatialUnitSummaryDTO();
+        parent.setId(99L);
+        SpatialUnitDTO unit = new SpatialUnitDTO();
+        unit.setName("X");
+        unit.setType(new ConceptDTO());
+        unit.setParents(new HashSet<>(Set.of(parent)));
+        when(institutionService.createOrGetSettingsOf(institutionDTO)).thenReturn(new InstitutionSettings());
+        when(conceptService.saveOrGetConcept(any(ConceptDTO.class))).thenReturn(new Concept());
+        when(institutionService.findById(anyLong())).thenReturn(institutionDTO);
+        when(personService.findById(anyLong())).thenReturn(new Person());
+        when(spatialUnitRepository.existsById(99L)).thenReturn(false);
+
+        assertThrows(SpatialUnitNotFoundException.class, () -> spatialUnitService.save(userInfo, unit));
+        verify(spatialUnitRepository, never()).save(any());
     }
 
 
     @Test
-    void save_SpatialUnitAlreadyExistsException() {
-        // Arrange
-        InstitutionDTO institutionDTO = new InstitutionDTO(); institutionDTO.setId(3L);
-        institutionDTO.setName("Test Institution"); // Set a name to avoid "null" in the message
-        UserInfo userInfo = new UserInfo(institutionDTO, new PersonDTO(), "fr");
-
-        String name = "SpatialUnitName";
-        ConceptDTO type = new ConceptDTO();
-        List<SpatialUnitSummaryDTO> parents = List.of(new SpatialUnitSummaryDTO(spatialUnit1DTO));
+    void save_neverLooksAtTheNames_homonymousPlacesCanCoexist() throws SpatialUnitAlreadyExistsException {
+        InstitutionDTO institutionDTO = new InstitutionDTO(); institutionDTO.setId(1L);
+        PersonDTO person = new PersonDTO(); person.setId(1L);
+        UserInfo userInfo = new UserInfo(institutionDTO, person, "fr");
         SpatialUnitDTO unit = new SpatialUnitDTO();
-        unit.setName(name);
-        unit.setType(type);
-        unit.setChildren(new HashSet<>());
-        unit.setParents(new HashSet<>(parents));
+        unit.setName("Saint-Denis");
+        unit.setType(new ConceptDTO());
+        when(institutionService.createOrGetSettingsOf(institutionDTO)).thenReturn(new InstitutionSettings());
+        when(conceptService.saveOrGetConcept(any(ConceptDTO.class))).thenReturn(new Concept());
+        when(institutionService.findById(anyLong())).thenReturn(institutionDTO);
+        when(personService.findById(anyLong())).thenReturn(new Person());
+        when(spatialUnitRepository.save(any(SpatialUnit.class))).thenReturn(spatialUnit1);
+        when(spatialUnitMapper.convert(any(SpatialUnit.class))).thenReturn(spatialUnit1DTO);
 
-        when(spatialUnitRepository.findByNameAndInstitution(anyString(), anyLong()))
-                .thenReturn(Optional.of(spatialUnit1));
+        spatialUnitService.save(userInfo, unit);
 
-        // Expected exception message
-        String expectedMessage = String.format(
-                "Spatial Unit with name %s already exist in institution %s",
-                name,
-                institutionDTO.getName()
-        );
-
-        // Act & Assert
-        SpatialUnitAlreadyExistsException exception = assertThrows(
-                SpatialUnitAlreadyExistsException.class,
-                () -> spatialUnitService.save(userInfo, unit)
-        );
-
-        assertEquals(expectedMessage, exception.getMessage());
+        verify(spatialUnitRepository, never()).findByNameAndInstitution(any(), any());
+        verify(spatialUnitRepository).save(any(SpatialUnit.class));
     }
 
 
@@ -393,7 +400,7 @@ class SpatialUnitServiceTest {
         SpatialUnit su = new SpatialUnit();
         su.setId(1L);
 
-        when(spatialUnitRepository.countChildrenByParentId(1L)).thenReturn(1L);
+        when(hierarchy.countChildren(List.of(1L))).thenReturn(List.<Object[]>of(new Object[]{1L, 1L}));
 
         long result = spatialUnitService.countChildrenByParent(su);
 
@@ -405,7 +412,7 @@ class SpatialUnitServiceTest {
         SpatialUnitDTO su = new SpatialUnitDTO();
         su.setId(1L);
 
-        when(spatialUnitRepository.countParentsByChildId(1L)).thenReturn(1L);
+        when(hierarchy.countParents(List.of(1L))).thenReturn(List.<Object[]>of(new Object[]{1L, 1L}));
 
         long result = spatialUnitService.countParentsByChild(su);
 
@@ -431,12 +438,8 @@ class SpatialUnitServiceTest {
         when(spatialUnitRepository.findAllOfInstitution(institution.getId()))
                 .thenReturn(List.of(su1, su2, su3));
 
-        when(spatialUnitRepository.countParentsByChildId(su1.getId()))
-                .thenReturn(0L);
-        when(spatialUnitRepository.countParentsByChildId(su2.getId()))
-                .thenReturn(1L);
-        when(spatialUnitRepository.countParentsByChildId(su3.getId()))
-                .thenReturn(1L);
+        when(hierarchy.countParents(anyCollection()))
+                .thenReturn(List.<Object[]>of(new Object[]{su2.getId(), 1L}, new Object[]{su3.getId(), 1L}));
 
         // Mock the mapper
         SpatialUnitDTO su1DTO = new SpatialUnitDTO();
@@ -463,7 +466,8 @@ class SpatialUnitServiceTest {
         SpatialUnit su3 = new SpatialUnit();
         su3.setId(3L);
 
-        when(spatialUnitRepository.findChildrensOf(su1.getId())).thenReturn(Set.of(su2,su3));
+        when(hierarchy.childIdsOf(su1.getId())).thenReturn(Set.of(2L, 3L));
+        when(spatialUnitRepository.findAllByIdInOrderByCreationTimeDescIdDesc(Set.of(2L, 3L))).thenReturn(List.of(su2, su3));
 
         List<SpatialUnitDTO> result = spatialUnitService.findDirectChildrensOf(su1.getId());
 
@@ -505,15 +509,14 @@ class SpatialUnitServiceTest {
         SpatialUnit parent1 = new SpatialUnit();
         parent1.setId(1L);
         SpatialUnit parent2 = new SpatialUnit();
-        Set<SpatialUnit> repoResult = Set.of(parent1, parent2);
-
-        when(spatialUnitRepository.findParentsOf(id)).thenReturn(repoResult);
+        when(hierarchy.parentIdsOf(id)).thenReturn(Set.of(1L));
+        when(spatialUnitRepository.findAllByIdInOrderByCreationTimeDescIdDesc(Set.of(1L))).thenReturn(List.of(parent1, parent2));
 
         // when
         spatialUnitService.findDirectParentsOf(id);
 
         // then
-        verify(spatialUnitRepository).findParentsOf(id);
+        verify(spatialUnitRepository).findAllByIdInOrderByCreationTimeDescIdDesc(Set.of(1L));
         verifyNoMoreInteractions(spatialUnitRepository);
     }
 
@@ -521,13 +524,14 @@ class SpatialUnitServiceTest {
     void shouldReturnEmptyListWhenNoParentsFound() {
         // given
         Long id = 2L;
-        when(spatialUnitRepository.findParentsOf(id)).thenReturn(Set.of());
+        when(hierarchy.parentIdsOf(id)).thenReturn(Set.of());
+        when(spatialUnitRepository.findAllByIdInOrderByCreationTimeDescIdDesc(Set.of())).thenReturn(List.of());
 
         // when
        spatialUnitService.findDirectParentsOf(id);
 
         // then
-        verify(spatialUnitRepository).findParentsOf(id);
+        verify(spatialUnitRepository).findAllByIdInOrderByCreationTimeDescIdDesc(Set.of());
         verifyNoMoreInteractions(spatialUnitRepository);
     }
 
@@ -571,7 +575,8 @@ class SpatialUnitServiceTest {
         // Arrange
         Long parentId = 1L;
         Long institutionId = 10L;
-        when(spatialUnitRepository.existsChildrenByParentAndInstitution(parentId, institutionId))
+        when(hierarchy.childIdsOf(parentId)).thenReturn(Set.of(5L));
+        when(spatialUnitRepository.existsByIdInAndCreatedByInstitutionId(Set.of(5L), institutionId))
                 .thenReturn(true);
 
         // Act
@@ -580,14 +585,15 @@ class SpatialUnitServiceTest {
         // Assert
         assertTrue(result);
         verify(spatialUnitRepository, times(1))
-                .existsChildrenByParentAndInstitution(parentId, institutionId);
+                .existsByIdInAndCreatedByInstitutionId(Set.of(5L), institutionId);
     }
 
     @Test
     void existsRootChildrenByInstitution_ShouldReturnTrue_WhenChildrenExist() {
         // Arrange
         Long institutionId = 1L;
-        when(spatialUnitRepository.existsRootChildrenByInstitution(institutionId))
+        when(hierarchy.definitionIds()).thenReturn(Set.of(7L));
+        when(spatialUnitRepository.existsRootByInstitution(institutionId, Set.of(7L)))
                 .thenReturn(true);
 
         // Act
@@ -601,8 +607,7 @@ class SpatialUnitServiceTest {
     void existsRootChildrenByParent_ShouldReturnTrue_WhenChildrenExist() {
         // Arrange
         Long spatialUnitId = 1L;
-        when(spatialUnitRepository.existsRootChildrenByParent(spatialUnitId))
-                .thenReturn(true);
+        when(hierarchy.hasChild(spatialUnitId)).thenReturn(true);
 
         // Act
         boolean result = spatialUnitService.existsRootChildrenByParent(spatialUnitId);
@@ -817,8 +822,7 @@ class SpatialUnitServiceTest {
     void findSummaryRootsOf_returnsOnlyOrphans() {
         SpatialUnitSummaryDTO summary = new SpatialUnitSummaryDTO();
         when(spatialUnitRepository.findAllOfInstitution(1L)).thenReturn(List.of(spatialUnit1, spatialUnit2));
-        when(spatialUnitRepository.countParentsByChildId(1L)).thenReturn(0L);
-        when(spatialUnitRepository.countParentsByChildId(2L)).thenReturn(2L);
+        when(hierarchy.countParents(anyCollection())).thenReturn(List.<Object[]>of(new Object[]{2L, 2L}));
         when(spatialUnitSummaryMapper.convert(spatialUnit1)).thenReturn(summary);
 
         List<SpatialUnitSummaryDTO> result = spatialUnitService.findSummaryRootsOf(1L);
@@ -829,7 +833,8 @@ class SpatialUnitServiceTest {
     @Test
     void findDirectChildrensSummaryOf_mapsToSummaryDtos() {
         SpatialUnitSummaryDTO summary = new SpatialUnitSummaryDTO();
-        when(spatialUnitRepository.findChildrensOf(7L)).thenReturn(Set.of(spatialUnit1));
+        when(hierarchy.childIdsOf(7L)).thenReturn(Set.of(1L));
+        when(spatialUnitRepository.findAllByIdInOrderByCreationTimeDescIdDesc(Set.of(1L))).thenReturn(List.of(spatialUnit1));
         when(spatialUnitSummaryMapper.convert(spatialUnit1)).thenReturn(summary);
 
         List<SpatialUnitSummaryDTO> result = spatialUnitService.findDirectChildrensSummaryOf(7L);
@@ -843,19 +848,20 @@ class SpatialUnitServiceTest {
 
     @Test
     void existsChildrenByParentAndInstitution_returnsFalseWhenRepositoryDoes() {
-        when(spatialUnitRepository.existsChildrenByParentAndInstitution(1L, 2L)).thenReturn(false);
+        when(hierarchy.childIdsOf(1L)).thenReturn(Set.of());
         assertFalse(spatialUnitService.existsChildrenByParentAndInstitution(1L, 2L));
     }
 
     @Test
     void existsRootChildrenByInstitution_returnsFalseWhenRepositoryDoes() {
-        when(spatialUnitRepository.existsRootChildrenByInstitution(1L)).thenReturn(false);
+        when(hierarchy.definitionIds()).thenReturn(Set.of(7L));
+        when(spatialUnitRepository.existsRootByInstitution(1L, Set.of(7L))).thenReturn(false);
         assertFalse(spatialUnitService.existsRootChildrenByInstitution(1L));
     }
 
     @Test
     void existsRootChildrenByParent_returnsFalseWhenRepositoryDoes() {
-        when(spatialUnitRepository.existsRootChildrenByParent(1L)).thenReturn(false);
+        when(hierarchy.hasChild(1L)).thenReturn(false);
         assertFalse(spatialUnitService.existsRootChildrenByParent(1L));
     }
 
@@ -922,7 +928,8 @@ class SpatialUnitServiceTest {
 
         when(recordingUnitMapper.invertConvert(dto)).thenReturn(ru);
         when(actionUnitRepository.findById(1L)).thenReturn(Optional.of(au));
-        when(spatialUnitRepository.findDescendantsUpToDepth(any(Long[].class), eq(10)))
+        when(hierarchy.descendantsUpToDepth(anyCollection(), eq(10))).thenReturn(Set.of(20L));
+        when(spatialUnitRepository.findAllByIdInOrderByCreationTimeDescIdDesc(Set.of(20L)))
                 .thenReturn(List.of(descendant));
         when(spatialUnitSummaryMapper.convert(root)).thenReturn(rootSummary);
         when(spatialUnitSummaryMapper.convert(descendant)).thenReturn(descSummary);
@@ -949,7 +956,7 @@ class SpatialUnitServiceTest {
         List<SpatialUnitSummaryDTO> result = spatialUnitService.getSpatialUnitOptionsFor(dto);
 
         assertTrue(result.isEmpty());
-        verify(spatialUnitRepository, never()).findDescendantsUpToDepth(any(Long[].class), anyInt());
+        verify(hierarchy, never()).descendantsUpToDepth(anyCollection(), anyInt());
     }
 
     // ------------------------------------------------------------------
@@ -1033,7 +1040,7 @@ class SpatialUnitServiceTest {
         filters.add(SpatialUnitSpec.NAME_FILTER, "x", FilterDTO.FilterType.CONTAINS);
 
         when(spatialUnitRepository.findAll(any(Specification.class))).thenReturn(List.of(spatialUnit1, spatialUnit2));
-        when(spatialUnitRepository.findAncestorClosure(any(Long[].class))).thenReturn(List.of(1L, 2L));
+        when(hierarchy.ancestorClosure(anyCollection())).thenReturn(List.of(1L, 2L));
         when(spatialUnitRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(p);
         when(spatialUnitMapper.convert(any(SpatialUnit.class))).thenReturn(spatialUnit1DTO);
 
@@ -1056,7 +1063,7 @@ class SpatialUnitServiceTest {
         Page<SpatialUnitDTO> result = spatialUnitService.searchSpatialUnits(inst, filters, pageable);
 
         assertTrue(result.getContent().isEmpty());
-        verify(spatialUnitRepository, never()).findAncestorClosure(any(Long[].class));
+        verify(hierarchy, never()).ancestorClosure(anyCollection());
     }
 
     @Test
@@ -1082,7 +1089,7 @@ class SpatialUnitServiceTest {
         FilterDTO filters = new FilterDTO(true);
         filters.add(SpatialUnitSpec.NAME_FILTER, "x", FilterDTO.FilterType.CONTAINS);
         when(spatialUnitRepository.findAll(any(Specification.class))).thenReturn(List.of(spatialUnit1, spatialUnit2));
-        when(spatialUnitRepository.findAncestorClosure(any(Long[].class))).thenReturn(List.of(1L, 2L, 3L));
+        when(hierarchy.ancestorClosure(anyCollection())).thenReturn(List.of(1L, 2L, 3L));
         when(spatialUnitRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(p);
         when(spatialUnitMapper.convert(any(SpatialUnit.class))).thenReturn(spatialUnit1DTO);
 
@@ -1117,7 +1124,7 @@ class SpatialUnitServiceTest {
         Page<SpatialUnitDTO> result = spatialUnitService.searchChildrenTree(inst, parent, new FilterDTO(true), pageable);
 
         assertEquals(2, result.getContent().size());
-        verify(spatialUnitRepository, never()).findAncestorClosure(any(Long[].class));
+        verify(hierarchy, never()).ancestorClosure(anyCollection());
     }
 
     @Test
@@ -1129,7 +1136,7 @@ class SpatialUnitServiceTest {
         FilterDTO filters = new FilterDTO(true);
         filters.add(SpatialUnitSpec.NAME_FILTER, "x", FilterDTO.FilterType.CONTAINS);
         when(spatialUnitRepository.findAll(any(Specification.class))).thenReturn(List.of(spatialUnit2));
-        when(spatialUnitRepository.findAncestorClosure(any(Long[].class))).thenReturn(List.of(1L, 2L));
+        when(hierarchy.ancestorClosure(anyCollection())).thenReturn(List.of(1L, 2L));
         when(spatialUnitRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(p);
         when(spatialUnitMapper.convert(any(SpatialUnit.class))).thenReturn(spatialUnit1DTO);
 
@@ -1153,7 +1160,7 @@ class SpatialUnitServiceTest {
         Page<SpatialUnitDTO> result = spatialUnitService.searchChildrenTree(inst, parent, filters, pageable);
 
         assertTrue(result.getContent().isEmpty());
-        verify(spatialUnitRepository, never()).findAncestorClosure(any(Long[].class));
+        verify(hierarchy, never()).ancestorClosure(anyCollection());
     }
 
     @Test
@@ -1210,7 +1217,7 @@ class SpatialUnitServiceTest {
         filters.add(SpatialUnitSpec.NAME_FILTER, "x", FilterDTO.FilterType.CONTAINS);
 
         when(spatialUnitRepository.findAll(any(Specification.class))).thenReturn(List.of(spatialUnit1, spatialUnit2));
-        when(spatialUnitRepository.findAncestorClosure(any(Long[].class))).thenReturn(List.of(1L, 2L));
+        when(hierarchy.ancestorClosure(anyCollection())).thenReturn(List.of(1L, 2L));
         when(spatialUnitRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(p);
         when(spatialUnitMapper.convert(any(SpatialUnit.class))).thenReturn(spatialUnit1DTO);
 
@@ -1328,7 +1335,7 @@ class SpatialUnitServiceTest {
         spatialUnitService.searchSpatialUnitsInSpatialUnit(inst, parent, filters, pageable);
 
         verify(spatialUnitRepository, never()).findAll(any(Specification.class));
-        verify(spatialUnitRepository, never()).findAncestorClosure(any());
+        verify(hierarchy, never()).ancestorClosure(anyCollection());
     }
 
     @Test
@@ -1340,7 +1347,7 @@ class SpatialUnitServiceTest {
 
         when(spatialUnitRepository.findAll(any(Specification.class)))
                 .thenReturn(List.of(spatialUnit1));
-        when(spatialUnitRepository.findAncestorClosure(new Long[]{1L}))
+        when(hierarchy.ancestorClosure(List.of(1L)))
                 .thenReturn(List.of(1L, 10L));
         when(spatialUnitRepository.findAll(any(Specification.class), eq(pageable)))
                 .thenReturn(new PageImpl<>(List.of(spatialUnit1)));
@@ -1349,7 +1356,7 @@ class SpatialUnitServiceTest {
         spatialUnitService.searchSpatialUnitsInSpatialUnit(inst, parent, filters, pageable);
 
         verify(spatialUnitRepository).findAll(any(Specification.class));
-        verify(spatialUnitRepository).findAncestorClosure(new Long[]{1L});
+        verify(hierarchy).ancestorClosure(List.of(1L));
         assertThat(filters.getMatchIds()).containsExactly(1L);
         assertThat(new HashSet<>(filters.getAncestorClosure())).isEqualTo(Set.of(1L, 10L));
     }
@@ -1370,7 +1377,7 @@ class SpatialUnitServiceTest {
                 spatialUnitService.searchSpatialUnitsInSpatialUnit(inst, parent, filters, pageable);
 
         assertTrue(result.isEmpty());
-        verify(spatialUnitRepository, never()).findAncestorClosure(any());
+        verify(hierarchy, never()).ancestorClosure(anyCollection());
         assertTrue(filters.getAncestorClosure().isEmpty());
     }
 
@@ -1388,7 +1395,7 @@ class SpatialUnitServiceTest {
         spatialUnitService.searchSpatialUnitsInSpatialUnit(inst, parent, filters, pageable);
 
         verify(spatialUnitRepository, never()).findAll(any(Specification.class));
-        verify(spatialUnitRepository, never()).findAncestorClosure(any());
+        verify(hierarchy, never()).ancestorClosure(anyCollection());
     }
 
     @Test
@@ -1412,7 +1419,6 @@ class SpatialUnitServiceTest {
 
         when(spatialUnitRepository.findById(5L)).thenReturn(Optional.of(existing));
         when(spatialUnitMapper.convert(any(SpatialUnit.class))).thenReturn(dto);
-        when(spatialUnitRepository.findByNameAndInstitution("Nouveau", 10L)).thenReturn(Optional.empty());
         when(spatialUnitMapper.invertConvert(any(SpatialUnitDTO.class))).thenAnswer(invocation -> {
             SpatialUnitDTO input = invocation.getArgument(0);
             SpatialUnit unit = new SpatialUnit();
@@ -1461,26 +1467,24 @@ class SpatialUnitServiceTest {
     }
 
     @Test
-    void updatePlace_duplicateName_throws() {
+    void updatePlace_renamingToAnExistingName_isAllowed() throws SpatialUnitAlreadyExistsException {
         InstitutionDTO institution = new InstitutionDTO();
         institution.setId(10L);
-        institution.setName("Org");
         UserInfo userInfo = new UserInfo(institution, new PersonDTO(), "fr");
 
         SpatialUnit existing = new SpatialUnit();
         existing.setId(5L);
-        SpatialUnit other = new SpatialUnit();
-        other.setId(6L);
-
         SpatialUnitDTO dto = new SpatialUnitDTO();
         dto.setId(5L);
-
         when(spatialUnitRepository.findById(5L)).thenReturn(Optional.of(existing));
         when(spatialUnitMapper.convert(existing)).thenReturn(dto);
-        when(spatialUnitRepository.findByNameAndInstitution("Doublon", 10L)).thenReturn(Optional.of(other));
+        when(spatialUnitMapper.invertConvert(any(SpatialUnitDTO.class))).thenReturn(existing);
+        when(spatialUnitRepository.save(existing)).thenReturn(existing);
 
-        assertThrows(SpatialUnitAlreadyExistsException.class,
-                () -> spatialUnitService.updatePlace(userInfo, 5L, "Doublon", null, null));
+        spatialUnitService.updatePlace(userInfo, 5L, "Doublon", null, null);
+
+        assertEquals("Doublon", dto.getName());
+        verify(spatialUnitRepository, never()).findByNameAndInstitution(any(), any());
     }
 
     @Test
@@ -1513,7 +1517,7 @@ class SpatialUnitServiceTest {
 
     @Test
     void treeFlags_withoutAFilter_everyRowCountsAsAMatchAndHasChildrenWhenItHasAny() {
-        when(spatialUnitRepository.findParentIdsHavingChildren(List.of(1L, 2L))).thenReturn(List.of(1L));
+        when(hierarchy.parentsHavingChildren(List.of(1L, 2L), null)).thenReturn(Set.of(1L));
 
         SpatialUnitService.TreeFlags flags = spatialUnitService.treeFlags(List.of(1L, 2L), new fr.siamois.dto.FilterDTO(true));
 
@@ -1527,14 +1531,14 @@ class SpatialUnitServiceTest {
         filter.add("name", "x", fr.siamois.dto.FilterDTO.FilterType.CONTAINS);
         filter.setAncestorClosure(java.util.Set.of(1L, 5L));
         filter.setMatchIds(java.util.Set.of(5L));
-        when(spatialUnitRepository.findParentIdsHavingChildrenAmong(List.of(1L, 2L), filter.getAncestorClosure()))
-                .thenReturn(List.of(1L));
+        when(hierarchy.parentsHavingChildren(List.of(1L, 2L), filter.getAncestorClosure()))
+                .thenReturn(Set.of(1L));
 
         SpatialUnitService.TreeFlags flags = spatialUnitService.treeFlags(List.of(1L, 2L), filter);
 
         assertEquals(java.util.Set.of(1L), flags.withChildren());
         assertEquals(java.util.Set.of(5L), flags.matchIds());
-        verify(spatialUnitRepository, never()).findParentIdsHavingChildren(org.mockito.ArgumentMatchers.anyCollection());
+        verify(hierarchy, never()).parentsHavingChildren(org.mockito.ArgumentMatchers.anyCollection(), org.mockito.ArgumentMatchers.isNull());
     }
 
     @Test
@@ -1560,7 +1564,7 @@ class SpatialUnitServiceTest {
 
     @Test
     void countMatchesBelow_withoutAFilter_countsEveryPlaceBelow() {
-        when(spatialUnitRepository.countDescendants(5L)).thenReturn(9L);
+        when(hierarchy.countDescendants(5L)).thenReturn(9L);
 
         assertEquals(9L, spatialUnitService.countMatchesBelow(5L, new fr.siamois.dto.FilterDTO(true)));
     }
@@ -1570,7 +1574,7 @@ class SpatialUnitServiceTest {
         fr.siamois.dto.FilterDTO filter = new fr.siamois.dto.FilterDTO(true);
         filter.add("name", "x", fr.siamois.dto.FilterDTO.FilterType.CONTAINS);
         filter.setMatchIds(java.util.Set.of(7L, 8L));
-        when(spatialUnitRepository.countDescendantsAmong(5L, java.util.Set.of(7L, 8L))).thenReturn(1L);
+        when(hierarchy.countDescendantsAmong(5L, java.util.Set.of(7L, 8L))).thenReturn(1L);
 
         assertEquals(1L, spatialUnitService.countMatchesBelow(5L, filter));
     }
@@ -1599,15 +1603,118 @@ class SpatialUnitServiceTest {
     }
 
     @Test
-    void findExistingForSuggestion_fallsBackToTheNameWhenNoPlaceHasTheInseeCode() {
+    void findExistingForSuggestion_aCodedSuggestionNeverFallsBackToTheName() {
+        when(spatialUnitRepository.findFirstByInseeCodeAndTypeIdAndCreatedByInstitutionId("97411", 417L, 10L))
+                .thenReturn(java.util.Optional.empty());
+
+        assertTrue(spatialUnitService.findExistingForSuggestion(10L, "Saint-Denis", "97411", 417L).isEmpty());
+        verify(spatialUnitRepository, never()).findByNameTypeAndInstitution(any(), any(), any());
+    }
+
+    @Test
+    void findExistingForSuggestion_anUncodedPlaceIsFoundByNameAndType() {
         SpatialUnit entity = new SpatialUnit();
         SpatialUnitDTO dto = new SpatialUnitDTO();
-        dto.setId(6L);
-        when(spatialUnitRepository.findFirstByInseeCodeAndTypeIdAndCreatedByInstitutionId("28085", 417L, 10L))
-                .thenReturn(java.util.Optional.empty());
-        when(spatialUnitRepository.findByNameAndInstitution("Chartres", 10L)).thenReturn(java.util.Optional.of(entity));
+        dto.setId(7L);
+        when(spatialUnitRepository.findByNameTypeAndInstitution("12 Rue X", 500L, 10L)).thenReturn(List.of(entity));
         when(spatialUnitMapper.convert(entity)).thenReturn(dto);
 
-        assertEquals(dto, spatialUnitService.findExistingForSuggestion(10L, "Chartres", "28085", 417L).orElseThrow());
+        assertEquals(dto, spatialUnitService.findExistingForSuggestion(10L, "12 Rue X", null, 500L).orElseThrow());
+    }
+
+    @Test
+    void setCommune_refusesAPlaceThatIsNotACommune() {
+        SpatialUnit notCommune = new SpatialUnit();
+        Concept type = new Concept();
+        type.setExternalId("1165");
+        notCommune.setType(type);
+        when(spatialUnitRepository.findById(9L)).thenReturn(Optional.of(notCommune));
+
+        assertThrows(IllegalArgumentException.class, () -> spatialUnitService.setCommune(5L, 9L));
+        verify(hierarchy, never()).setCommune(anyLong(), any());
+    }
+
+    private SpatialUnit communeEntity(String name, String code) {
+        SpatialUnit commune = new SpatialUnit();
+        commune.setName(name);
+        commune.setInseeCode(code);
+        Concept type = new Concept();
+        type.setExternalId(SpatialUnit.SYSTEM_THESAURUS_COMMUNE);
+        commune.setType(type);
+        return commune;
+    }
+
+    private SpatialUnit placeOfType(String typeExternalId, String city, String code) {
+        SpatialUnit place = new SpatialUnit();
+        Concept type = new Concept();
+        type.setExternalId(typeExternalId);
+        place.setType(type);
+        place.setAddressCity(city);
+        place.setInseeCode(code);
+        return place;
+    }
+
+    @Test
+    void setCommune_writesTheCommuneAsTheParentOfTheCommuneHierarchy() {
+        when(spatialUnitRepository.findById(9L)).thenReturn(Optional.of(communeEntity("Chartres", "28085")));
+        when(spatialUnitRepository.findById(5L)).thenReturn(Optional.empty());
+
+        spatialUnitService.setCommune(5L, 9L);
+        spatialUnitService.setCommune(5L, null);
+
+        verify(hierarchy).setCommune(5L, 9L);
+        verify(hierarchy).setCommune(5L, null);
+    }
+
+    @Test
+    void setCommune_aParcelAlwaysTakesTheNameAndTheCodeOfItsCommune() {
+        SpatialUnit parcel = placeOfType(SpatialUnit.SYSTEM_THESAURUS_PARCEL, "Ancienne", "00000");
+        when(spatialUnitRepository.findById(9L)).thenReturn(Optional.of(communeEntity("Chartres", "28085")));
+        when(spatialUnitRepository.findById(5L)).thenReturn(Optional.of(parcel));
+
+        spatialUnitService.setCommune(5L, 9L);
+
+        assertEquals("Chartres", parcel.getAddressCity());
+        assertEquals("28085", parcel.getInseeCode());
+        verify(spatialUnitRepository).save(parcel);
+    }
+
+    @Test
+    void setCommune_anAddressKeepsItsOwnCityAndCode() {
+        SpatialUnit address = placeOfType("1167", "Paris 4e", "75104");
+        when(spatialUnitRepository.findById(9L)).thenReturn(Optional.of(communeEntity("Paris", "75056")));
+        when(spatialUnitRepository.findById(5L)).thenReturn(Optional.of(address));
+
+        spatialUnitService.setCommune(5L, 9L);
+
+        assertEquals("Paris 4e", address.getAddressCity());
+        assertEquals("75104", address.getInseeCode());
+    }
+
+    @Test
+    void setCommune_anAddressWithoutCityOrCodeTakesThemFromItsCommune() {
+        SpatialUnit address = placeOfType("1167", null, "");
+        when(spatialUnitRepository.findById(9L)).thenReturn(Optional.of(communeEntity("Paris", "75056")));
+        when(spatialUnitRepository.findById(5L)).thenReturn(Optional.of(address));
+
+        spatialUnitService.setCommune(5L, 9L);
+
+        assertEquals("Paris", address.getAddressCity());
+        assertEquals("75056", address.getInseeCode());
+    }
+
+    @Test
+    void communesOf_readsTheCommuneOfEachPlaceThatHasOne() {
+        SpatialUnit commune = new SpatialUnit();
+        commune.setId(9L);
+        SpatialUnitSummaryDTO summary = new SpatialUnitSummaryDTO();
+        summary.setId(9L);
+        summary.setName("Chartres");
+        when(hierarchy.communeIdsOf(List.of(5L, 6L))).thenReturn(Map.of(5L, 9L));
+        when(spatialUnitRepository.findAllById(Set.of(9L))).thenReturn(List.of(commune));
+        when(spatialUnitSummaryMapper.convert(commune)).thenReturn(summary);
+
+        assertEquals(Map.of(5L, summary), spatialUnitService.communesOf(List.of(5L, 6L)));
+        assertTrue(spatialUnitService.communesOf(List.of()).isEmpty());
     }
 }

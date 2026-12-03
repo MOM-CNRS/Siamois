@@ -70,6 +70,10 @@ export function placePatchBody(answers: Record<string, AnswerInputBody>): Record
       case String(ADDRESS_CITY_FIELD_ID):
         body.addressCity = value;
         break;
+      // The commune of a parcel or an address: the id of a commune place (null removes it).
+      case String(COMMUNE_FIELD_ID):
+        body.communeId = value == null || value === "" ? null : Number(value);
+        break;
       case String(PARCEL_SECTION_FIELD_ID):
         body.parcelSection = value;
         break;
@@ -119,6 +123,7 @@ const SHOM_MAP_NUMBER_FIELD_ID = -209;
 const ADDRESS_STREET_FIELD_ID = -211;
 const ADDRESS_POSTCODE_FIELD_ID = -212;
 const ADDRESS_CITY_FIELD_ID = -213;
+const COMMUNE_FIELD_ID = -218;
 const PARCEL_SECTION_FIELD_ID = -214;
 const PARCEL_NUMBER_FIELD_ID = -215;
 const GEOM_FIELD_ID = -210;

@@ -161,6 +161,19 @@ public class PlacePatchRequest {
         this.parcelNumberPresent = true;
     }
 
+    @Schema(description = "Commune de la parcelle ou de l'adresse (id d'un lieu de type commune, de la même organisation) : "
+            + "son parent dans la hiérarchie des communes; null explicite la retire")
+    private Long communeId;
+
+    @JsonIgnore
+    private boolean communeIdPresent;
+
+    @JsonSetter("communeId")
+    public void setCommuneId(Long communeId) {
+        this.communeId = communeId;
+        this.communeIdPresent = true;
+    }
+
     @Schema(description = "Commentaires; null explicite supprime la valeur")
     private String comments;
 

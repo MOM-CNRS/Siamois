@@ -11,6 +11,7 @@ import fr.siamois.domain.services.placesource.ExternalPlace;
 import fr.siamois.domain.services.placesource.PlaceSourceConfigResolver;
 import fr.siamois.domain.services.placesource.PlaceSourceProvider;
 import fr.siamois.domain.services.placesource.PlaceSourceRegistry;
+import fr.siamois.domain.services.spatialunit.CommuneLinkService;
 import fr.siamois.domain.services.spatialunit.SpatialUnitService;
 import fr.siamois.domain.services.vocabulary.LabelService;
 import fr.siamois.dto.entity.ActionUnitDTO;
@@ -56,6 +57,7 @@ public class PlaceSuggestionApiService {
     private final PlaceSourceRegistry sourceRegistry;
     private final PlaceSourceConfigResolver configResolver;
     private final LabelService labelService;
+    private final CommuneLinkService communeLinkService;
 
     /**
      * The suggestions, and the sources a parameter of which has no value (the field it reads is empty): searched
@@ -232,14 +234,27 @@ public class PlaceSuggestionApiService {
         var existing = spatialUnitService.findExistingForSuggestion(institution.getId(), draft.getName(), code, category.getId());
         if (existing.isPresent()) {
             SpatialUnitDTO found = existing.get();
+            linkCommune(userInfo, found.getId(), draft);
             return new PlaceCreatedResponse.PlaceCreatedItem(found.getId(), found.getName(), found.getInseeCode(), found.getPlaceNumber());
         }
         try {
             SpatialUnitDTO saved = spatialUnitService.save(userInfo, draft);
+            linkCommune(userInfo, saved.getId(), draft);
             return new PlaceCreatedResponse.PlaceCreatedItem(saved.getId(), saved.getName(), saved.getInseeCode(), saved.getPlaceNumber());
         } catch (SpatialUnitAlreadyExistsException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage(), e);
         }
+    }
+
+    /**
+     * An address picked from a source is linked to its commune when the commune can be told (found in the
+     * organization, or created): the "commune" field of the address, a parent on the commune hierarchy.
+     */
+    private void linkCommune(UserInfo userInfo, Long placeId, SpatialUnitDTO draft) {
+        if (placeId == null || draft.getAddress() == null) {
+            return;
+        }
+        communeLinkService.linkFromAddress(userInfo, placeId, draft.getAddressCity(), draft.getAddressPostcode());
     }
 
     private static String blankToNull(String value) {

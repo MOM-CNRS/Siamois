@@ -40,20 +40,20 @@ class HierarchyCycleGuardTest {
         childFoundAmongAncestors(1L);
 
         assertThrows(IllegalStateException.class,
-                () -> guard.requireNoCycle(HierarchyCycleGuard.Kind.SPATIAL_UNIT, 2L, 1L));
+                () -> guard.requireNoCycle(HierarchyCycleGuard.Kind.CONTAINER, 2L, 1L));
     }
 
     @Test
     void requireNoCycle_passes_whenChildIsNotAnAncestor() {
         childFoundAmongAncestors(0L);
 
-        assertDoesNotThrow(() -> guard.requireNoCycle(HierarchyCycleGuard.Kind.SPATIAL_UNIT, 2L, 1L));
+        assertDoesNotThrow(() -> guard.requireNoCycle(HierarchyCycleGuard.Kind.CONTAINER, 2L, 1L));
     }
 
     @Test
     void requireNoCycle_throwsOnSelfLink_withoutQuerying() {
         assertThrows(IllegalStateException.class,
-                () -> guard.requireNoCycle(HierarchyCycleGuard.Kind.SPATIAL_UNIT, 3L, 3L));
+                () -> guard.requireNoCycle(HierarchyCycleGuard.Kind.CONTAINER, 3L, 3L));
 
         verify(entityManager, never()).createNativeQuery(anyString());
     }
@@ -80,7 +80,7 @@ class HierarchyCycleGuardTest {
         Set<Long> children = Set.of(2L);
 
         assertThrows(IllegalStateException.class, () -> guard.requireNoCycleThrough(
-                HierarchyCycleGuard.Kind.SPATIAL_UNIT, null, parents, children));
+                HierarchyCycleGuard.Kind.CONTAINER, null, parents, children));
         verify(entityManager, times(1)).createNativeQuery(anyString());
     }
 }
