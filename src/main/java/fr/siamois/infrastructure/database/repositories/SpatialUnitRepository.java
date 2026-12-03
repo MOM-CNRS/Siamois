@@ -17,7 +17,6 @@ import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 @Repository
 public interface SpatialUnitRepository extends CrudRepository<SpatialUnit, Long>, RevisionRepository<SpatialUnit, Long, Long>, JpaSpecificationExecutor<SpatialUnit> {

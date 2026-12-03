@@ -454,6 +454,11 @@ public class PlaceOpenApiService {
         }
     }
 
+    private static boolean changesFields(PlacePatchRequest patch, boolean geomChange) {
+        return patch.getName() != null || patch.getTypeConceptId() != null || patch.getAddress() != null
+                || patch.isPlaceNumberPresent() || geomChange || patch.isTextDetailsPresent() || patch.isCommuneIdPresent();
+    }
+
     @Transactional
     public PlaceCreatedResponse.PlaceCreatedItem updatePlace(ProjectApiCaller caller,
                                                              long placeId,
@@ -464,8 +469,7 @@ public class PlaceOpenApiService {
         InstitutionDTO institution = dto.getCreatedByInstitution();
         UserInfo userInfo = new UserInfo(institution, caller.person(), lang);
         boolean geomChange = patch.isGeomPresent() || patch.isGeomWktPresent();
-        boolean fieldsChange = patch.getName() != null || patch.getTypeConceptId() != null || patch.getAddress() != null
-                || patch.isPlaceNumberPresent() || geomChange || patch.isTextDetailsPresent() || patch.isCommuneIdPresent();
+        boolean fieldsChange = changesFields(patch, geomChange);
         boolean statusChange = ValidationOpenApiService.changes(dto.getValidationStatus(), patch.getValidationStatus());
         // A validator may change the status alone without the edit right; anything else needs it.
         if (fieldsChange || !statusChange) {
@@ -492,25 +496,21 @@ public class PlaceOpenApiService {
 
         GeometryDTO newGeom = GeometryInput.requireMultiPolygon(
                 patch.isGeomPresent() ? patch.getGeom() : geometryOfText(patch.getGeomWkt(), dto.getGeom()));
-        try {
-            SpatialUnitDTO saved = (patch.isPlaceNumberPresent() || geomChange)
-                    ? spatialUnitService.updatePlace(userInfo, placeId, patch.getName(), category, patch.getAddress(),
-                            patch.getPlaceNumber(), patch.isPlaceNumberPresent(),
-                            newGeom, geomChange)
-                    : spatialUnitService.updatePlace(userInfo, placeId, patch.getName(), category, patch.getAddress());
-            if (patch.isTextDetailsPresent()) {
-                saved = spatialUnitService.updatePlaceDetails(placeId, details -> applyTextDetails(details, patch));
-            }
-            if (patch.isCommuneIdPresent()) {
-                setCommune(userInfo, placeId, patch.getCommuneId(), institution);
-            }
-            // After the save: it writes the entity's previous status back.
-            validationOpenApiService.apply(SpatialUnit.class, placeId, patch.getValidationStatus(), caller.person());
-            return new PlaceCreatedResponse.PlaceCreatedItem(
-                    saved.getId(), saved.getName(), saved.getInseeCode(), saved.getPlaceNumber());
-        } catch (SpatialUnitAlreadyExistsException e) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage(), e);
+        SpatialUnitDTO saved = (patch.isPlaceNumberPresent() || geomChange)
+                ? spatialUnitService.updatePlace(userInfo, placeId, patch.getName(), category, patch.getAddress(),
+                        patch.getPlaceNumber(), patch.isPlaceNumberPresent(),
+                        newGeom, geomChange)
+                : spatialUnitService.updatePlace(userInfo, placeId, patch.getName(), category, patch.getAddress());
+        if (patch.isTextDetailsPresent()) {
+            saved = spatialUnitService.updatePlaceDetails(placeId, details -> applyTextDetails(details, patch));
         }
+        if (patch.isCommuneIdPresent()) {
+            setCommune(userInfo, placeId, patch.getCommuneId(), institution);
+        }
+        // After the save: it writes the entity's previous status back.
+        validationOpenApiService.apply(SpatialUnit.class, placeId, patch.getValidationStatus(), caller.person());
+        return new PlaceCreatedResponse.PlaceCreatedItem(
+                saved.getId(), saved.getName(), saved.getInseeCode(), saved.getPlaceNumber());
     }
 
     /** Writes the commune of the place as the caller, who is the user the hierarchy checks its permissions for. */

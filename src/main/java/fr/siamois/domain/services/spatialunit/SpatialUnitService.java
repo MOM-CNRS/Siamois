@@ -912,7 +912,7 @@ public class SpatialUnitService implements ArkEntityService {
                                       long placeId,
                                       String newName,
                                       ConceptDTO newType,
-                                      FullAddress newAddress) throws SpatialUnitAlreadyExistsException {
+                                      FullAddress newAddress) {
         return updatePlace(info, placeId, newName, newType, newAddress, null, false, null, false);
     }
 
@@ -923,7 +923,7 @@ public class SpatialUnitService implements ArkEntityService {
                                       ConceptDTO newType,
                                       FullAddress newAddress,
                                       Integer newPlaceNumber,
-                                      boolean updatePlaceNumber) throws SpatialUnitAlreadyExistsException {
+                                      boolean updatePlaceNumber) {
         return updatePlace(info, placeId, newName, newType, newAddress, newPlaceNumber, updatePlaceNumber, null, false);
     }
 
@@ -936,7 +936,7 @@ public class SpatialUnitService implements ArkEntityService {
                                       Integer newPlaceNumber,
                                       boolean updatePlaceNumber,
                                       GeometryDTO newGeom,
-                                      boolean updateGeom) throws SpatialUnitAlreadyExistsException {
+                                      boolean updateGeom) {
         SpatialUnitDTO dto = loadDtoById(placeId);
 
         if (newName != null) {
@@ -984,7 +984,7 @@ public class SpatialUnitService implements ArkEntityService {
     @Transactional
     @CacheEvict({"InstitutionHasRootChildrenSU", "ParentHasRootChildrenSU"})
     public void deleteIfUnused(long spatialUnitId, Set<Long> alongside) {
-        SpatialUnit spatialUnit = spatialUnitRepository.findById(spatialUnitId)
+        spatialUnitRepository.findById(spatialUnitId)
                 .orElseThrow(() -> new SpatialUnitNotFoundException("SpatialUnit not found with ID: " + spatialUnitId));
 
         entityLinkGuard.requireNoLinks(EntityLinkGuard.Kind.SPATIAL_UNIT, spatialUnitId, "le lieu", alongside);
