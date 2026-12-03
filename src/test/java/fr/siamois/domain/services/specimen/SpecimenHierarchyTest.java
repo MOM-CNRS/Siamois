@@ -121,22 +121,26 @@ class SpecimenHierarchyTest {
     @Test
     void writingWithoutAUserInTheContextFails() {
         when(tree.linkIds(any(), any(), eq(1L), eq(false))).thenReturn(List.of());
-        assertThatThrownBy(() -> hierarchy.setChildren(1L, Set.of(2L))).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(this::writeChildren).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
     void linkFailuresAreTranslated() {
         signedIn();
         failWith(RelationLinkException.Reason.RULE_VIOLATION);
-        assertThatThrownBy(() -> hierarchy.setChildren(1L, Set.of(2L))).isInstanceOf(HierarchyCycleException.class);
+        assertThatThrownBy(this::writeChildren).isInstanceOf(HierarchyCycleException.class);
         failWith(RelationLinkException.Reason.SELF_LINK);
-        assertThatThrownBy(() -> hierarchy.setChildren(1L, Set.of(2L))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(this::writeChildren).isInstanceOf(IllegalArgumentException.class);
         failWith(RelationLinkException.Reason.CROSS_PROJECT);
-        assertThatThrownBy(() -> hierarchy.setChildren(1L, Set.of(2L))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(this::writeChildren).isInstanceOf(IllegalArgumentException.class);
         failWith(RelationLinkException.Reason.DUPLICATE);
-        assertThatThrownBy(() -> hierarchy.setChildren(1L, Set.of(2L))).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(this::writeChildren).isInstanceOf(IllegalStateException.class);
         failWith(RelationLinkException.Reason.LINK_NOT_FOUND);
-        assertThatThrownBy(() -> hierarchy.setChildren(1L, Set.of(2L))).isInstanceOf(RelationLinkException.class);
+        assertThatThrownBy(this::writeChildren).isInstanceOf(RelationLinkException.class);
+    }
+
+    private void writeChildren() {
+        hierarchy.setChildren(1L, Set.of(2L));
     }
 
     private void failWith(RelationLinkException.Reason reason) {

@@ -433,6 +433,9 @@ public class SpecimenService implements ArkEntityService {
             return Optional.empty();
         }
         SpecimenDTO dto = toDto(specimenEntity);
+        if (dto == null) {
+            return Optional.empty();
+        }
         InstitutionDTO inst = dto.getCreatedByInstitution();
         if (inst == null || inst.getId() == null || !accessibleInstitutionIds.contains(inst.getId())) {
             return Optional.empty();
