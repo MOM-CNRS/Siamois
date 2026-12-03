@@ -20,9 +20,10 @@ public class RelationFieldRepository {
     private static final String OWNER_PARAM = "owner";
 
     /** The hierarchy and stratigraphic relations that join two of the units bound to {@code :ids}, from the more recent (or parent) to the older. */
-    private static final String LINKS_AMONG_SQL = "SELECT 'hierarchy' AS kind, h.fk_parent_id AS from_id, h.fk_child_id AS to_id, "
+    private static final String LINKS_AMONG_SQL = "SELECT 'hierarchy' AS kind, h.source_id AS from_id, h.target_id AS to_id, "
             + "CAST(NULL AS BIGINT) AS concept_id, CAST(NULL AS VARCHAR) AS concept_external_id, CAST(NULL AS BOOLEAN) AS uncertain "
-            + "FROM recording_unit_hierarchy h WHERE h.fk_parent_id IN (:ids) AND h.fk_child_id IN (:ids) "
+            + "FROM relation_link h WHERE h.fk_relation_definition_id IN " + RelationField.HIERARCHICAL_DEFINITIONS + " "
+            + "AND h.source_kind = 'RECORDING_UNIT' AND h.target_kind = 'RECORDING_UNIT' AND h.source_id IN (:ids) AND h.target_id IN (:ids) "
             + "UNION ALL "
             + "SELECT CASE WHEN d.fk_source_field_id = " + RelationField.Stratigraphy.SYNCHRONY_FIELD
             + " THEN 'synchronous' ELSE 'stratigraphy' END, l.source_id, l.target_id, "

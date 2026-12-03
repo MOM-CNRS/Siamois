@@ -422,28 +422,52 @@ public class RelationLinkService {
      * Adding source → target closes a cycle when the target already leads to the source. Refused when the new link
      * and a path back are all certain; a warning when only uncertain links close it.
      */
+    private boolean closesLoop(Set<Long> hierarchy, long definitionId, RelationEndpoint source, RelationEndpoint target,
+                               boolean certainOnly) {
+        return !hierarchy.isEmpty()
+                ? linkQueries.reachedFromUpward(hierarchy, source.kind(), source.id(), target.kind(), target.id(), certainOnly)
+                : linkQueries.reaches(definitionId, target.kind(), target.id(), source.kind(), source.id(), certainOnly);
+    }
+
+    /** Every simple hierarchical definition when this one is hierarchical (itself included), else none. */
+    private Set<Long> hierarchicalDefinitions(RelationRuleSet rules) {
+        if (!rules.definition().isHierarchical()) return Set.of();
+        Set<Long> ids = new HashSet<>();
+        ids.add(rules.definition().getId());
+        for (RelationDefinition other : definitionRepository.findAll()) {
+            if (other.isHierarchical() && other.isSimple()) ids.add(other.getId());
+        }
+        return ids;
+    }
+
     private List<RuleViolation> cycleCheck(RelationRuleSet rules, Placement place, RelationEndpoint source,
                                            RelationEndpoint target, boolean uncertain) {
         long definitionId = rules.definition().getId();
-        if (!uncertain && linkQueries.reaches(definitionId, target.kind(), target.id(), source.kind(), source.id(), true)) {
+        // A hierarchy has few parents and possibly thousands of descendants: ask the loop question upward.
+        // The hierarchy is one, whichever fields declare it: a loop through any hierarchical definition is a loop.
+        Set<Long> hierarchy = hierarchicalDefinitions(rules);
+        Set<Long> walked = hierarchy.isEmpty() ? Set.of(definitionId) : hierarchy;
+        if (!uncertain && closesLoop(hierarchy, definitionId, source, target, true)) {
             throw refused(new RuleViolation(RuleViolation.Rule.NO_CYCLE, true, "Ce lien créerait une boucle",
-                    pathBetween(definitionId, place, target, source, true)));
+                    pathBetween(walked, place, target, source, true)));
         }
-        if (linkQueries.reaches(definitionId, target.kind(), target.id(), source.kind(), source.id(), false)) {
+        if (closesLoop(hierarchy, definitionId, source, target, false)) {
             return List.of(new RuleViolation(RuleViolation.Rule.NO_CYCLE, false,
                     "Ce lien crée une boucle, qui passe par un lien incertain",
-                    pathBetween(definitionId, place, target, source, false)));
+                    pathBetween(walked, place, target, source, false)));
         }
         return List.of();
     }
 
     /** One shortest path of links from one record to another, for the message of a cycle (breadth first). */
-    private List<Long> pathBetween(long definitionId, Placement place, RelationEndpoint from, RelationEndpoint to,
+    private List<Long> pathBetween(Set<Long> definitionIds, Placement place, RelationEndpoint from, RelationEndpoint to,
                                    boolean certainOnly) {
         Map<String, List<RelationLink>> outgoing = new HashMap<>();
-        for (RelationLink link : linkRepository.findOfInstitution(definitionId, place.institutionId())) {
-            if (certainOnly && link.isUncertain()) continue;
-            outgoing.computeIfAbsent(key(link.getSourceKind(), link.getSourceId()), k -> new ArrayList<>()).add(link);
+        for (Long definitionId : definitionIds) {
+            for (RelationLink link : linkRepository.findOfInstitution(definitionId, place.institutionId())) {
+                if (certainOnly && link.isUncertain()) continue;
+                outgoing.computeIfAbsent(key(link.getSourceKind(), link.getSourceId()), k -> new ArrayList<>()).add(link);
+            }
         }
         String goal = key(to.kind(), to.id());
         Map<String, RelationLink> reachedBy = new HashMap<>();

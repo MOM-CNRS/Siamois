@@ -34,10 +34,17 @@ public class RelationFieldIndex {
     private final Clock clock = Clock.systemUTC();
 
     /** The loaded sides and when they were loaded, replaced as a whole. */
-    private record Snapshot(Map<Long, Side> sides, Instant loadedAt) {
+    private record Snapshot(Map<Long, Side> sides, java.util.Set<Long> hierarchical, Instant loadedAt) {
     }
 
     private final AtomicReference<Snapshot> snapshot = new AtomicReference<>();
+
+    /** The simple relations declared hierarchical (source = parent), the system ones and the additional fields. */
+    @Transactional(readOnly = true)
+    public java.util.Set<Long> hierarchicalDefinitionIds() {
+        sides();
+        return snapshot.get().hierarchical();
+    }
 
     /** The fields that are a side of a definition, by field id. */
     @Transactional(readOnly = true)
@@ -45,7 +52,7 @@ public class RelationFieldIndex {
         Snapshot current = snapshot.get();
         Instant now = Instant.now(clock);
         if (current == null || now.isAfter(current.loadedAt().plus(TTL))) {
-            current = new Snapshot(load(), now);
+            current = load(now);
             snapshot.set(current);
         }
         return current.sides();
@@ -55,9 +62,11 @@ public class RelationFieldIndex {
         snapshot.set(null);
     }
 
-    private Map<Long, Side> load() {
+    private Snapshot load(Instant now) {
         Map<Long, Side> out = new HashMap<>();
+        java.util.Set<Long> hierarchical = new java.util.HashSet<>();
         for (RelationDefinition definition : definitionRepository.findAll()) {
+            if (definition.isHierarchical() && definition.isSimple()) hierarchical.add(definition.getId());
             boolean complex = !definition.isSimple();
             out.put(definition.getSourceField().getId(), new Side(definition.getId(), RelationSide.SOURCE,
                     definition.isSymmetric(), complex));
@@ -66,6 +75,6 @@ public class RelationFieldIndex {
                         false, complex));
             }
         }
-        return Map.copyOf(out);
+        return new Snapshot(Map.copyOf(out), java.util.Set.copyOf(hierarchical), now);
     }
 }

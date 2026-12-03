@@ -134,7 +134,9 @@ class ProjectStratigraphyQueriesPostgresTest {
     }
 
     private void parent(long parent, long child) {
-        jdbc.update("INSERT INTO recording_unit_hierarchy (fk_parent_id, fk_child_id) VALUES (?, ?)", parent, child);
+        // the hierarchy lives on relation_link (system definition, source field -320): the parent is the source
+        long hierarchy = id("SELECT relation_definition_id FROM relation_definition WHERE fk_source_field_id = -320");
+        link(project, hierarchy, parent, child, false);
     }
 
     private void link(long inProject, long definition, long sourceId, long targetId, boolean uncertain) {

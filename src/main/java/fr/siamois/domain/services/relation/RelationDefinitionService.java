@@ -44,10 +44,19 @@ public class RelationDefinitionService {
      * @param targetFieldLabel the label of the field to create for the other side
      * @param qualifierFieldId for a complex relation, the concept field whose value qualifies a link, or null
      * @param defaultRules     the platform default rules the definition starts with
+     * @param ownerIsChild     for a hierarchical relation: the {@code sourceFieldId} field lists its parent, so it is
+     *                         the target of the definition (the source is the parent, always)
      */
     public record CreateRequest(Long sourceFieldId, @Nullable Long targetFieldId, @Nullable String targetFieldLabel,
                                 RelationKind kind, boolean symmetric, boolean hierarchical,
-                                @Nullable Long qualifierFieldId, RelationRuleService.RuleSpec defaultRules) {
+                                @Nullable Long qualifierFieldId, RelationRuleService.RuleSpec defaultRules,
+                                boolean ownerIsChild) {
+        public CreateRequest(Long sourceFieldId, @Nullable Long targetFieldId, @Nullable String targetFieldLabel,
+                             RelationKind kind, boolean symmetric, boolean hierarchical,
+                             @Nullable Long qualifierFieldId, RelationRuleService.RuleSpec defaultRules) {
+            this(sourceFieldId, targetFieldId, targetFieldLabel, kind, symmetric, hierarchical, qualifierFieldId,
+                    defaultRules, false);
+        }
     }
 
     /** The identity's options that can change while the definition has no link. */
@@ -73,6 +82,11 @@ public class RelationDefinitionService {
             throw invalid("Une relation symétrique ne peut pas être hiérarchique");
         }
 
+        if (request.hierarchical() && request.ownerIsChild() && !request.symmetric()) {
+            CustomFieldRelation parent = target;
+            target = source;
+            source = parent;
+        }
         RelationDefinition definition = new RelationDefinition();
         definition.setSourceField(source);
         definition.setTargetField(target);

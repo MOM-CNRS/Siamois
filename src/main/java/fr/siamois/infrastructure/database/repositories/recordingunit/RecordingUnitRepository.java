@@ -89,6 +89,8 @@ public interface RecordingUnitRepository extends CrudRepository<RecordingUnit, L
         """, nativeQuery = true)
     List<Object[]> countRelationshipsByIds(@Param("ids") List<Long> ids);
 
+    long countByIdIn(Collection<Long> ids);
+
     /**
      * Parent/child edges of a whole page of units in a single query, for in-memory grouping — avoids
      * one {@link #findParentsOf} call per row.

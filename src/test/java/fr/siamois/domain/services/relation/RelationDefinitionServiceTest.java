@@ -67,6 +67,24 @@ class RelationDefinitionServiceTest {
     }
 
     @Test
+    void aHierarchicalFieldThatListsItsParentIsTheTargetAndItsMirrorTheSource() {
+        RelationDefinition definition = service.create(new CreateRequest(-329L, null, "Contient",
+                RelationKind.SIMPLE, false, true, null, NO_RULES, true), null, caller);
+
+        assertThat(definition.getTargetField().getId()).isEqualTo(-329L);
+        assertThat(definition.getSourceField().getLabel()).isEqualTo("Contient");
+        assertThat(definition.isHierarchical()).isTrue();
+    }
+
+    @Test
+    void theParentRoleIsIgnoredWhenTheRelationIsNotHierarchical() {
+        RelationDefinition definition = service.create(new CreateRequest(-329L, null, "Autre",
+                RelationKind.SIMPLE, false, false, null, NO_RULES, true), null, caller);
+
+        assertThat(definition.getSourceField().getId()).isEqualTo(-329L);
+    }
+
+    @Test
     void aSymmetricRelationUsesItsFieldForBothSides() {
         RelationDefinition definition = service.create(new CreateRequest(-329L, null, null,
                 RelationKind.SIMPLE, true, false, null, NO_RULES), null, caller);

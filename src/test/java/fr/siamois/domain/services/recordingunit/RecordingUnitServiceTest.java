@@ -119,7 +119,7 @@ class RecordingUnitServiceTest {
     private fr.siamois.domain.services.EntityLinkGuard entityLinkGuard;
 
     @Mock
-    private fr.siamois.domain.services.HierarchyCycleGuard hierarchyCycleGuard;
+    private fr.siamois.domain.services.recordingunit.RecordingUnitHierarchy hierarchy;
 
     @Mock
     private fr.siamois.domain.services.measurement.UnitDefinitionService unitDefinitionService;
@@ -140,7 +140,7 @@ class RecordingUnitServiceTest {
         // tests below assert on the real closure behaviour (which repository calls it makes, and
         // when). Route the collaborator through a real instance backed by the same repository mock
         // rather than stubbing a specification per test.
-        RecordingUnitSortFilterService realSortFilter = new RecordingUnitSortFilterService(recordingUnitRepository);
+        RecordingUnitSortFilterService realSortFilter = new RecordingUnitSortFilterService(recordingUnitRepository, hierarchy);
         lenient().when(recordingUnitSortFilterService.prepareSpecs(any(), any()))
                 .thenAnswer(invocation -> realSortFilter.prepareSpecs(invocation.getArgument(0), invocation.getArgument(1)));
         lenient().when(recordingUnitSortFilterService.applySyntheticSort(any(), any()))
@@ -534,13 +534,8 @@ class RecordingUnitServiceTest {
         // Mocks
         when(recordingUnitMapper.invertConvert(inputDto)).thenReturn(sourceEntity);
         when(recordingUnitRepository.findById(1L)).thenReturn(Optional.of(managedEntity));
-        when(recordingUnitRepository.findAllById(argThat(ids -> {
-            List<Long> collected = new ArrayList<>();
-            ids.forEach(collected::add);
-            return collected.size() == 1 && collected.get(0).equals(2L);
-        }))).thenReturn(List.of(managedParentEntity));
+        when(recordingUnitRepository.countByIdIn(any())).thenReturn(1L);
         when(recordingUnitRepository.save(any(RecordingUnit.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(recordingUnitRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
         when(recordingUnitMapper.convert(any(RecordingUnit.class))).thenReturn(new RecordingUnitDTO());
 
         // Act
@@ -548,7 +543,7 @@ class RecordingUnitServiceTest {
 
         // Assert
         verify(recordingUnitRepository, times(1)).save(any(RecordingUnit.class));
-        verify(recordingUnitRepository, times(1)).saveAll(anyList());
+        verify(hierarchy).setParents(1L, Set.of(2L));
 
         assertEquals("Nouvelle Description", managedEntity.getDescription());
     }
@@ -785,7 +780,7 @@ class RecordingUnitServiceTest {
             ru.setId(42L);
             when(recordingUnitRepository.findAll(any(Specification.class)))
                     .thenReturn(List.of(ru));
-            when(recordingUnitRepository.findAncestorClosure(new Long[]{42L}))
+            when(hierarchy.ancestorClosure(any()))
                     .thenReturn(List.of(42L, 1L));
             when(recordingUnitRepository.count(any(Specification.class))).thenReturn(1L);
 
@@ -794,7 +789,7 @@ class RecordingUnitServiceTest {
 
             assertThat(result).isEqualTo(1);
             verify(recordingUnitRepository).findAll(any(Specification.class));
-            verify(recordingUnitRepository).findAncestorClosure(new Long[]{42L});
+            verify(hierarchy).ancestorClosure(any());
         }
 
         @Test
@@ -810,7 +805,7 @@ class RecordingUnitServiceTest {
                     institution, recordingUnitDTO, filters);
 
             assertThat(result).isZero();
-            verify(recordingUnitRepository, never()).findAncestorClosure(any());
+            verify(hierarchy, never()).ancestorClosure(any());
         }
 
         @Test
@@ -825,7 +820,7 @@ class RecordingUnitServiceTest {
                     institution, recordingUnitDTO, filters);
 
             verify(recordingUnitRepository, never()).findAll(any(Specification.class));
-            verify(recordingUnitRepository, never()).findAncestorClosure(any());
+            verify(hierarchy, never()).ancestorClosure(any());
         }
     }
 
@@ -927,17 +922,13 @@ class RecordingUnitServiceTest {
 
             when(recordingUnitMapper.invertConvert(any(RecordingUnitDTO.class))).thenReturn(source);
             when(recordingUnitRepository.findById(1L)).thenReturn(Optional.of(managed));
-            when(recordingUnitRepository.findAllById(argThat(ids -> {
-                List<Long> collected = new ArrayList<>();
-                ids.forEach(collected::add);
-                return collected.equals(List.of(5L));
-            }))).thenReturn(List.of(child5));
+            when(recordingUnitRepository.countByIdIn(any())).thenReturn(1L);
             when(recordingUnitRepository.save(any(RecordingUnit.class))).thenAnswer(inv -> inv.getArgument(0));
             when(recordingUnitMapper.convert(any(RecordingUnit.class))).thenReturn(new RecordingUnitDTO());
 
             recordingUnitService.save(new RecordingUnitDTO());
 
-            assertEquals(Set.of(child5), managed.getChildren());
+            verify(hierarchy).setChildren(1L, Set.of(5L));
         }
 
         @Test
@@ -963,7 +954,7 @@ class RecordingUnitServiceTest {
 
             recordingUnitService.save(new RecordingUnitDTO());
 
-            assertEquals(Set.of(existingChild), managed.getChildren());
+            verify(hierarchy, never()).setChildren(anyLong(), any());
         }
 
         @Test
@@ -984,7 +975,7 @@ class RecordingUnitServiceTest {
 
             when(recordingUnitMapper.invertConvert(any(RecordingUnitDTO.class))).thenReturn(source);
             when(recordingUnitRepository.findById(1L)).thenReturn(Optional.of(managed));
-            when(recordingUnitRepository.findAllById(any())).thenReturn(List.of());
+            when(recordingUnitRepository.countByIdIn(any())).thenReturn(0L);
             when(recordingUnitRepository.save(any(RecordingUnit.class))).thenAnswer(inv -> inv.getArgument(0));
 
             RecordingUnitDTO toSave = new RecordingUnitDTO();
@@ -1022,20 +1013,13 @@ class RecordingUnitServiceTest {
 
             when(recordingUnitMapper.invertConvert(any(RecordingUnitDTO.class))).thenReturn(source);
             when(recordingUnitRepository.findById(1L)).thenReturn(Optional.of(managed));
-            when(recordingUnitRepository.findAllById(argThat(ids -> {
-                List<Long> collected = new ArrayList<>();
-                ids.forEach(collected::add);
-                return collected.equals(List.of(2L));
-            }))).thenReturn(List.of(newParent));
+            when(recordingUnitRepository.countByIdIn(any())).thenReturn(1L);
             when(recordingUnitRepository.save(any(RecordingUnit.class))).thenAnswer(inv -> inv.getArgument(0));
-            when(recordingUnitRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
             when(recordingUnitMapper.convert(any(RecordingUnit.class))).thenReturn(new RecordingUnitDTO());
 
             recordingUnitService.save(new RecordingUnitDTO());
 
-            assertEquals(Set.of(newParent), managed.getParents());
-            assertTrue(newParent.getChildren().contains(managed));
-            assertFalse(staleParent.getChildren().contains(managed));
+            verify(hierarchy).setParents(1L, Set.of(2L));
         }
 
         @Test
@@ -1057,7 +1041,7 @@ class RecordingUnitServiceTest {
 
             recordingUnitService.save(new RecordingUnitDTO());
 
-            verify(recordingUnitRepository, never()).saveAll(anyList());
+            verify(hierarchy, never()).setParents(anyLong(), any());
         }
 
         @Test
@@ -1077,7 +1061,7 @@ class RecordingUnitServiceTest {
 
             when(recordingUnitMapper.invertConvert(any(RecordingUnitDTO.class))).thenReturn(source);
             when(recordingUnitRepository.findById(1L)).thenReturn(Optional.of(managed));
-            when(recordingUnitRepository.findAllById(any())).thenReturn(List.of());
+            when(recordingUnitRepository.countByIdIn(any())).thenReturn(0L);
             when(recordingUnitRepository.save(any(RecordingUnit.class))).thenAnswer(inv -> inv.getArgument(0));
 
             RecordingUnitDTO toSave = new RecordingUnitDTO();
@@ -1238,76 +1222,21 @@ class RecordingUnitServiceTest {
         }
 
         @Test
-        void addHierarchyChild_relationAlreadyExists_throwsIllegalState() {
+        void addHierarchyChild_success_writesTheLinkThroughTheHierarchyRelation() {
             ActionUnit a1 = new ActionUnit();
             a1.setId(10L);
-
             RecordingUnit parent = new RecordingUnit();
             parent.setId(1L);
-            parent.setFullIdentifier("P");
             parent.setActionUnit(a1);
             RecordingUnit child = new RecordingUnit();
             child.setId(2L);
-            child.setFullIdentifier("C");
             child.setActionUnit(a1);
-            parent.setChildren(new HashSet<>(Set.of(child)));
-
             when(recordingUnitRepository.findById(1L)).thenReturn(Optional.of(parent));
             when(recordingUnitRepository.findById(2L)).thenReturn(Optional.of(child));
-
-            assertThrows(IllegalStateException.class,
-                    () -> recordingUnitService.addHierarchyChild(1L, 2L));
-        }
-
-        @Test
-        void addHierarchyChild_wouldCreateCycle_throwsIllegalState() {
-            ActionUnit a1 = new ActionUnit();
-            a1.setId(10L);
-
-            RecordingUnit parent = new RecordingUnit();
-            parent.setId(1L);
-            parent.setFullIdentifier("P");
-            parent.setActionUnit(a1);
-            parent.setChildren(new HashSet<>());
-            RecordingUnit child = new RecordingUnit();
-            child.setId(2L);
-            child.setFullIdentifier("C");
-            child.setActionUnit(a1);
-
-            when(recordingUnitRepository.findById(1L)).thenReturn(Optional.of(parent));
-            when(recordingUnitRepository.findById(2L)).thenReturn(Optional.of(child));
-            when(recordingUnitRepository.findAncestorClosure(new Long[]{1L})).thenReturn(List.of(1L, 2L));
-
-            assertThrows(IllegalStateException.class,
-                    () -> recordingUnitService.addHierarchyChild(1L, 2L));
-        }
-
-        @Test
-        void addHierarchyChild_success_addsRelationAndSavesParent() {
-            ActionUnit a1 = new ActionUnit();
-            a1.setId(10L);
-
-            RecordingUnit parent = new RecordingUnit();
-            parent.setId(1L);
-            parent.setFullIdentifier("P");
-            parent.setActionUnit(a1);
-            parent.setChildren(new HashSet<>());
-            RecordingUnit child = new RecordingUnit();
-            child.setId(2L);
-            child.setFullIdentifier("C");
-            child.setActionUnit(a1);
-            child.setParents(new HashSet<>());
-
-            when(recordingUnitRepository.findById(1L)).thenReturn(Optional.of(parent));
-            when(recordingUnitRepository.findById(2L)).thenReturn(Optional.of(child));
-            when(recordingUnitRepository.findAncestorClosure(new Long[]{1L})).thenReturn(List.of(1L));
-            when(recordingUnitRepository.save(parent)).thenReturn(parent);
 
             recordingUnitService.addHierarchyChild(1L, 2L);
 
-            assertTrue(parent.getChildren().contains(child));
-            assertTrue(child.getParents().contains(parent));
-            verify(recordingUnitRepository).save(parent);
+            verify(hierarchy).addChild(1L, 2L);
         }
 
         @Test
@@ -1332,43 +1261,20 @@ class RecordingUnitServiceTest {
         }
 
         @Test
-        void removeHierarchyChild_noExistingRelation_throwsIllegalState() {
+        void removeHierarchyChild_success_removesTheLinkThroughTheHierarchyRelation() {
             RecordingUnit parent = new RecordingUnit();
             parent.setId(1L);
-            parent.setFullIdentifier("P");
-            parent.setChildren(new HashSet<>());
             RecordingUnit child = new RecordingUnit();
             child.setId(2L);
-            child.setFullIdentifier("C");
-
             when(recordingUnitRepository.findById(1L)).thenReturn(Optional.of(parent));
             when(recordingUnitRepository.findById(2L)).thenReturn(Optional.of(child));
-
-            assertThrows(IllegalStateException.class,
-                    () -> recordingUnitService.removeHierarchyChild(1L, 2L));
-        }
-
-        @Test
-        void removeHierarchyChild_success_removesRelationAndSavesParent() {
-            RecordingUnit parent = new RecordingUnit();
-            parent.setId(1L);
-            parent.setFullIdentifier("P");
-            RecordingUnit child = new RecordingUnit();
-            child.setId(2L);
-            child.setFullIdentifier("C");
-            parent.setChildren(new HashSet<>(Set.of(child)));
-            child.setParents(new HashSet<>(Set.of(parent)));
-
-            when(recordingUnitRepository.findById(1L)).thenReturn(Optional.of(parent));
-            when(recordingUnitRepository.findById(2L)).thenReturn(Optional.of(child));
-            when(recordingUnitRepository.save(parent)).thenReturn(parent);
 
             recordingUnitService.removeHierarchyChild(1L, 2L);
 
-            assertFalse(parent.getChildren().contains(child));
-            assertFalse(child.getParents().contains(parent));
-            verify(recordingUnitRepository).save(parent);
+            verify(hierarchy).removeChild(1L, 2L);
         }
+
+
     }
 
     // =====================================================================
@@ -1768,9 +1674,9 @@ class RecordingUnitServiceTest {
             when(recordingUnitRepository.findAll(any(Specification.class), eq(pageable)))
                     .thenReturn(new PageImpl<>(List.of(ru)));
             when(recordingUnitMapper.toLightDto(ru)).thenReturn(ruDto);
-            when(recordingUnitRepository.findParentEdges(List.of(7L)))
+            when(hierarchy.systemParentEdges(List.of(7L)))
                     .thenReturn(List.<Object[]>of(new Object[]{7L, 8L}));
-            when(recordingUnitRepository.findChildEdges(List.of(7L)))
+            when(hierarchy.systemChildEdges(List.of(7L)))
                     .thenReturn(List.<Object[]>of(new Object[]{7L, 9L}));
             when(phaseRepository.findPhaseEdges(List.of(7L)))
                     .thenReturn(List.<Object[]>of(new Object[]{7L, 11L}));
@@ -1854,7 +1760,7 @@ class RecordingUnitServiceTest {
             RecordingUnit match = unit(5L);
             // 5 matches; its closure is 5 and its ancestor 1, the only root.
             when(recordingUnitRepository.findAll(any(Specification.class))).thenReturn(List.of(match));
-            when(recordingUnitRepository.findAncestorClosure(new Long[]{5L})).thenReturn(List.of(5L, 1L));
+            when(hierarchy.ancestorClosure(any())).thenReturn(List.of(5L, 1L));
             when(recordingUnitRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(new PageImpl<>(List.of(root)));
             when(recordingUnitMapper.toLightDto(root)).thenReturn(dto(1L));
             when(recordingUnitRepository.findParentIdsHavingChildrenAmong(eq(List.of(1L)), any())).thenReturn(List.of(1L));
@@ -1882,7 +1788,7 @@ class RecordingUnitServiceTest {
             when(recordingUnitMapper.toLightDto(a)).thenReturn(dto(1L));
             when(recordingUnitMapper.toLightDto(b)).thenReturn(dto(2L));
             // 1 has child 10 (in the context); 2 has child 20 (in another project: not in the context).
-            when(recordingUnitRepository.findChildEdges(List.of(1L, 2L)))
+            when(hierarchy.childEdges(List.of(1L, 2L)))
                     .thenReturn(List.<Object[]>of(new Object[]{1L, 10L}, new Object[]{2L, 20L}));
             when(recordingUnitRepository.findAll(any(Specification.class))).thenReturn(List.of(unit(10L)));
             when(recordingUnitRepository.count(any(Specification.class))).thenReturn(40L);
@@ -1906,11 +1812,11 @@ class RecordingUnitServiceTest {
             // (none); the children of 3 that are in the closure and the context ({5}).
             when(recordingUnitRepository.findAll(any(Specification.class)))
                     .thenReturn(List.of(match), List.of(parentInContext), List.of(), List.of(match));
-            when(recordingUnitRepository.findParentEdges(List.of(5L))).thenReturn(List.<Object[]>of(new Object[]{5L, 3L}));
-            when(recordingUnitRepository.findParentEdges(List.of(3L))).thenReturn(List.<Object[]>of(new Object[]{3L, 1L}));
+            when(hierarchy.parentEdges(List.of(5L))).thenReturn(List.<Object[]>of(new Object[]{5L, 3L}));
+            when(hierarchy.parentEdges(List.of(3L))).thenReturn(List.<Object[]>of(new Object[]{3L, 1L}));
             when(recordingUnitRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(parentInContext)));
             when(recordingUnitMapper.toLightDto(parentInContext)).thenReturn(dto(3L));
-            when(recordingUnitRepository.findChildEdges(List.of(3L))).thenReturn(List.<Object[]>of(new Object[]{3L, 5L}, new Object[]{3L, 6L}));
+            when(hierarchy.childEdges(List.of(3L))).thenReturn(List.<Object[]>of(new Object[]{3L, 5L}, new Object[]{3L, 6L}));
 
             var page = recordingUnitService.findTreeInScope(scope, 10, 0, Sort.unsorted(), filters, null);
 
@@ -1919,7 +1825,7 @@ class RecordingUnitServiceTest {
             assertEquals(false, row.getTreeMatch());
             assertEquals(1L, page.getMatchCount());
             verify(recordingUnitRepository, never()).count(any(Specification.class));
-            verify(recordingUnitRepository, never()).findAncestorClosure(any());
+            verify(hierarchy, never()).ancestorClosure(any());
         }
 
         @Test
@@ -1965,7 +1871,7 @@ class RecordingUnitServiceTest {
             assertEquals(1, result.getTotalElements());
             assertEquals(false, result.getContent().get(0).getTreeHasChildren());
             assertEquals(true, result.getContent().get(0).getTreeMatch());
-            verify(recordingUnitRepository, never()).findAncestorClosure(any());
+            verify(hierarchy, never()).ancestorClosure(any());
         }
 
         @Test
@@ -1975,7 +1881,7 @@ class RecordingUnitServiceTest {
             RecordingUnit child = unit(10L);
             when(recordingUnitRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(child)));
             when(recordingUnitMapper.toLightDto(child)).thenReturn(dto(10L));
-            when(recordingUnitRepository.countDescendants(1L)).thenReturn(12L);
+            when(hierarchy.countDescendants(1L)).thenReturn(12L);
 
             Page<RecordingUnitDTO> result = recordingUnitService.findChildrenOfTree(institution, 1L, 200, 0, Sort.unsorted(), new FilterDTO(true), true);
 
@@ -1998,7 +1904,7 @@ class RecordingUnitServiceTest {
             when(recordingUnitRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(child)));
             when(recordingUnitMapper.toLightDto(child)).thenReturn(dto(10L));
             // 50 matches but is not below unit 1: only the matches the database finds below it count.
-            when(recordingUnitRepository.countDescendantsAmong(1L, Set.of(11L, 50L))).thenReturn(1L);
+            when(hierarchy.countDescendantsAmong(1L, Set.of(11L, 50L))).thenReturn(1L);
 
             Page<RecordingUnitDTO> result = recordingUnitService.findChildrenOfTree(institution, 1L, 200, 0, Sort.unsorted(), filters, true);
 
@@ -2016,7 +1922,7 @@ class RecordingUnitServiceTest {
             Page<RecordingUnitDTO> result = recordingUnitService.findChildrenOfTree(institution, 1L, 200, 0, Sort.unsorted(), new FilterDTO(true));
 
             assertEquals(false, result instanceof fr.siamois.dto.TreePage);
-            verify(recordingUnitRepository, never()).countDescendants(any());
+            verify(hierarchy, never()).countDescendants(anyLong());
         }
 
         @Test
@@ -2135,9 +2041,9 @@ class RecordingUnitServiceTest {
             when(recordingUnitRepository.findAll(any(Specification.class), eq(pageable)))
                     .thenReturn(new PageImpl<>(List.of(ru)));
             when(recordingUnitMapper.toLightDto(ru)).thenReturn(ruDto);
-            when(recordingUnitRepository.countParentsByIds(List.of(7L)))
+            when(hierarchy.countParents(List.of(7L)))
                     .thenReturn(List.<Object[]>of(new Object[]{7L, 2L}));
-            when(recordingUnitRepository.countChildrenByIds(List.of(7L)))
+            when(hierarchy.countChildren(List.of(7L)))
                     .thenReturn(List.<Object[]>of(new Object[]{7L, 3L}));
             when(recordingUnitRepository.countSpecimensByIds(List.of(7L)))
                     .thenReturn(List.<Object[]>of(new Object[]{7L, 4L}));
@@ -2155,8 +2061,8 @@ class RecordingUnitServiceTest {
             assertNull(dto.getChildren());
             // Phases are not a relation field of the REST list: they are loaded (empty here) for its "phases" column.
             assertTrue(dto.getPhases().isEmpty());
-            verify(recordingUnitRepository, never()).findParentEdges(any());
-            verify(recordingUnitRepository, never()).findChildEdges(any());
+            verify(hierarchy, never()).parentEdges(any());
+            verify(hierarchy, never()).childEdges(any());
             verify(phaseRepository).findPhaseEdges(any());
         }
 
@@ -2170,9 +2076,9 @@ class RecordingUnitServiceTest {
             when(recordingUnitRepository.findAll(any(Specification.class), any(Pageable.class)))
                     .thenReturn(new PageImpl<>(List.of(ru)));
             when(recordingUnitMapper.toLightDto(ru)).thenReturn(ruDto);
-            when(recordingUnitRepository.countParentsByIds(List.of(7L)))
+            when(hierarchy.countParents(List.of(7L)))
                     .thenReturn(List.<Object[]>of(new Object[]{7L, 1L}));
-            when(recordingUnitRepository.countChildrenByIds(List.of(7L)))
+            when(hierarchy.countChildren(List.of(7L)))
                     .thenReturn(List.<Object[]>of(new Object[]{7L, 0L}));
             when(recordingUnitRepository.countSpecimensByIds(List.of(7L)))
                     .thenReturn(List.<Object[]>of(new Object[]{7L, 5L}));
@@ -2500,9 +2406,7 @@ class RecordingUnitServiceTest {
 
             recordingUnitService.copyRelations(1L, 2L);
 
-            assertThat(copy.getParents()).containsExactly(parent);
-            assertThat(parent.getChildren()).contains(source, copy);
-            assertThat(copy.getChildren()).isEmpty();
+            verify(hierarchy).setParents(2L, hierarchy.parentIdsOf(1L));
             assertThat(copy.getPhases()).containsExactly(phase);
             ArgumentCaptor<RelationLink> saved = ArgumentCaptor.forClass(RelationLink.class);
             verify(relationLinkRepository).save(saved.capture());
