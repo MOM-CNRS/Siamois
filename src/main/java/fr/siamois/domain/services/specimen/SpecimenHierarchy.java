@@ -1,18 +1,15 @@
 package fr.siamois.domain.services.specimen;
 
 import fr.siamois.domain.models.relation.RelationEndKind;
-import fr.siamois.domain.models.relation.RelationSide;
-import fr.siamois.domain.services.relation.HierarchyWriter;
 import fr.siamois.domain.services.relation.RelationFieldIndex;
+import fr.siamois.domain.services.relation.RelationHierarchy;
 import fr.siamois.domain.services.relation.RelationLinkService;
 import fr.siamois.infrastructure.database.repositories.relation.RelationTreeQueries;
 import jakarta.annotation.PostConstruct;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -25,8 +22,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * table {@code specimen_hierarchy} is neither read nor written any more.
  */
 @Component
-@RequiredArgsConstructor
-public class SpecimenHierarchy {
+public class SpecimenHierarchy extends RelationHierarchy {
 
     /** The system field "contient": its owner is the parent (source of the link). */
     public static final long CHILDREN_FIELD_ID = -403L;
@@ -35,9 +31,11 @@ public class SpecimenHierarchy {
 
     private static final AtomicReference<SpecimenHierarchy> INSTANCE = new AtomicReference<>();
 
-    private final RelationFieldIndex fieldIndex;
-    private final RelationTreeQueries treeQueries;
-    private final RelationLinkService linkService;
+    public SpecimenHierarchy(RelationFieldIndex fieldIndex, RelationTreeQueries treeQueries, RelationLinkService linkService) {
+        super(fieldIndex, treeQueries, linkService, KIND, CHILDREN_FIELD_ID,
+                "The finds hierarchy is not defined (changelog 2026-12-05-1)",
+                "Les mobiliers doivent appartenir au même projet");
+    }
 
     @PostConstruct
     void register() {
@@ -54,68 +52,10 @@ public class SpecimenHierarchy {
         return INSTANCE.get().definitionIds();
     }
 
-    /** The system definition and every additional hierarchical field: the tree reads all of them, the source being the parent. */
-    public Collection<Long> definitionIds() {
-        Set<Long> ids = new HashSet<>(fieldIndex.hierarchicalDefinitionIds());
-        ids.add(definitionId());
-        return ids;
-    }
-
-    /** The system definition ("contient" / "fait partie de"): the one written, copied and shown in the system fields. */
-    public long definitionId() {
-        RelationFieldIndex.Side side = fieldIndex.sides().get(CHILDREN_FIELD_ID);
-        if (side == null) {
-            throw new IllegalStateException("The finds hierarchy is not defined (changelog 2026-12-05-1)");
-        }
-        return side.definitionId();
-    }
-
-    /** {@code [childId, parentId]} of the system field only: the "parents" column of a find. */
-    public List<Object[]> systemParentEdges(Collection<Long> childIds) {
-        return treeQueries.parentEdges(List.of(definitionId()), KIND, childIds);
-    }
-
-    /** {@code [parentId, childId]} of the system field only. */
-    public List<Object[]> systemChildEdges(Collection<Long> parentIds) {
-        return treeQueries.childEdges(List.of(definitionId()), KIND, parentIds);
-    }
-
-    /** {@code [childId, parentId]} over every hierarchical definition: what the tree shows. */
-    public List<Object[]> parentEdges(Collection<Long> childIds) {
-        return treeQueries.parentEdges(definitionIds(), KIND, childIds);
-    }
-
-    /** The seeds and all their ancestors, each once, level by level (one indexed edge query per level). */
-    public List<Long> ancestorClosure(Collection<Long> seeds) {
-        Set<Long> closure = new LinkedHashSet<>(seeds);
-        Set<Long> frontier = new HashSet<>(seeds);
-        while (!frontier.isEmpty()) {
-            Set<Long> parents = new HashSet<>();
-            for (Object[] edge : parentEdges(frontier)) parents.add(((Number) edge[1]).longValue());
-            parents.removeAll(closure);
-            closure.addAll(parents);
-            frontier = parents;
-        }
-        return List.copyOf(closure);
-    }
-
     public Set<Long> parentIdsOf(long childId) {
         Set<Long> out = new HashSet<>();
         for (Object[] e : systemParentEdges(List.of(childId))) out.add(((Number) e[1]).longValue());
         return out;
     }
 
-    /** Makes the parents of {@code childId} exactly {@code parentIds}. */
-    public void setParents(long childId, Set<Long> parentIds) {
-        writer().replace(definitionId(), childId, RelationSide.TARGET, parentIds, true);
-    }
-
-    /** Makes the children of {@code parentId} exactly {@code childIds}. */
-    public void setChildren(long parentId, Set<Long> childIds) {
-        writer().replace(definitionId(), parentId, RelationSide.SOURCE, childIds, false);
-    }
-
-    private HierarchyWriter writer() {
-        return new HierarchyWriter(treeQueries, linkService, KIND, "Les mobiliers doivent appartenir au même projet");
-    }
 }

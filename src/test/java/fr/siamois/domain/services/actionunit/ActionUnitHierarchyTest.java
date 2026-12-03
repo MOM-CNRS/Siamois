@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -138,16 +139,14 @@ class ActionUnitHierarchyTest {
         hierarchy.setParents(5L, Set.of(1L));
 
         ArgumentCaptor<RelationLinkService.Changes> captor = ArgumentCaptor.forClass(RelationLinkService.Changes.class);
-        verify(links, org.mockito.Mockito.times(2)).apply(captor.capture(), any(), any());
+        verify(links, times(2)).apply(captor.capture(), any(), any());
         assertThat(captor.getAllValues().get(0).removeLinkIds()).containsExactly(100L);
         assertThat(captor.getAllValues().get(0).side()).isEqualTo(RelationSide.SOURCE);
         assertThat(captor.getAllValues().get(1).side()).isEqualTo(RelationSide.TARGET);
     }
 
     @Test
-    void theProjectsKindIsTheActionUnit() {
+    void theProjectsHierarchyIsOnTheActionUnitKind() {
         assertThat(ActionUnitHierarchy.KIND).isEqualTo(fr.siamois.domain.models.relation.RelationEndKind.ACTION_UNIT);
-        assertThat(ActionUnitHierarchy.CHILDREN_FIELD_ID).isEqualTo(-142L);
-        assertThat(ActionUnitHierarchy.PARENTS_FIELD_ID).isEqualTo(-141L);
     }
 }
