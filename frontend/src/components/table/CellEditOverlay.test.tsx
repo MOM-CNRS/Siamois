@@ -625,7 +625,7 @@ describe("CellEditOverlay", () => {
       id: "-329",
       resourceType: "fields",
       label: "Postérieur",
-      answerType: "SELECT_MULTIPLE_STRATIGRAPHY",
+      answerType: "RELATION", relation: { targetTypes: ["recording-units"], qualified: true, configurable: false },
       isSystemField: true,
       valueBinding: "posteriorRelationships",
       readOnly: true,

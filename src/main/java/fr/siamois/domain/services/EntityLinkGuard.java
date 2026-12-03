@@ -88,7 +88,6 @@ public class EntityLinkGuard {
                     new Link("des mobiliers enfants", PREFIX + "specimen_hierarchy WHERE fk_parent_id = :id",
                             CHILD_ALONGSIDE),
                     new Link("des mouvements", PREFIX + "specimen_movement WHERE fk_specimen_id = :id"),
-                    new Link("des groupes", PREFIX + "specimen_group_attribution WHERE fk_specimen_id = :id"),
                     new Link(L_DOCUMENTS, PREFIX + "specimen_document WHERE fk_specimen_id = :id"),
                     new Link(L_CONTAINERS, PREFIX + "specimen_container WHERE fk_specimen_id = :id"),
                     new Link(L_PHASES, PREFIX + "specimen_phase WHERE fk_specimen_id = :id"),

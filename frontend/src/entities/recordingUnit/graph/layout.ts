@@ -109,8 +109,8 @@ export interface LayoutOptions {
 }
 
 export function edgeLabel(ref: GraphUnitRef): string | undefined {
-  const concept = ref.qualifier?.concept?.label ?? undefined;
-  const uncertain = ref.qualifier?.uncertain ? "?" : "";
+  const concept = ref.link?.qualifier?.label ?? undefined;
+  const uncertain = ref.link?.uncertain ? "?" : "";
   const text = [concept, uncertain].filter(Boolean).join(" ");
   return text || undefined;
 }
@@ -154,7 +154,7 @@ export function layoutGraph(graph: RelationGraph, labels: LayoutLabels, options:
       nodes.push({ id, kind: "unit", unitId: item.resourceId, ref: item, x, y, width: NODE_WIDTH, height: NODE_HEIGHT, label: item.label ?? item.resourceId, zone: zoneKey });
       // A wrapped hierarchy zone links only its first row: an edge to a unit behind another would cross it.
       const behindARow = (zoneKey === "parents" || zoneKey === "children") && index >= PER_ROW;
-      if (!behindARow) edges.push({ id: `edge:${id}`, source: centerId, target: id, label: edgeLabel(item) ?? labels.zone[zoneKey], dashed: !!item.qualifier?.uncertain, zone: zoneKey });
+      if (!behindARow) edges.push({ id: `edge:${id}`, source: centerId, target: id, label: edgeLabel(item) ?? labels.zone[zoneKey], dashed: !!item.link?.uncertain, zone: zoneKey });
     });
   };
 
@@ -256,7 +256,7 @@ function resolveLinks(graph: RelationGraph, nodes: LayoutNode[], labels: LayoutL
   const links: LayoutLink[] = center ? units.map((node) => {
     return {
       id: `link:${center.id}>${node.id}`, source: center.id, target: node.id, kind: kindOfZone(node.zone!),
-      label: edgeLabel(node.ref!), phrase: labels.zone[node.zone!], uncertain: !!node.ref!.qualifier?.uncertain,
+      label: edgeLabel(node.ref!), phrase: labels.zone[node.zone!], uncertain: !!node.ref!.link?.uncertain,
     };
   }) : [];
   const nodeOfUnit = new Map<string, string>();

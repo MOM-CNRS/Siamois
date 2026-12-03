@@ -33,6 +33,7 @@ const stratigraphicField = (zone: StratigraphyZone, id: string): FieldResource =
   answerType: STRATIGRAPHY_ANSWER_TYPE,
   isSystemField: true,
   valueBinding: `${zone}Relationships`,
+  relation: { targetTypes: ["recording-units"], qualified: true, configurable: false },
 });
 
 type OverlayState = { mode: "add"; zone: ZoneKey; anchor: HTMLElement } | { mode: "edit"; zone: ZoneKey; ref: GraphUnitRef; anchor: HTMLElement };

@@ -1,5 +1,6 @@
 package fr.siamois.ui.api.openapi.v1.response.relation;
 
+import fr.siamois.ui.api.openapi.v1.resource.form.FieldResource;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
@@ -18,7 +19,16 @@ public record RelationFieldResponse(
                 + "lien enregistre. Vide quand la relation n'a pas de paire : le champ qualificatif propose alors ses "
                 + "concepts tels quels")
         List<Qualifier> qualifiers,
-        @Schema(description = "Le projet interdit les boucles") boolean noCycle) {
+        @Schema(description = "Le projet interdit les boucles") boolean noCycle,
+        @Schema(description = "Nombre de liens d'une fiche par ce champ, de min à max (max absent : sans limite)")
+        FieldResource.Cardinality cardinality) {
+
+    public RelationFieldResponse(Long field, RelationDefinitionResponse definition, String side, Long mirrorField,
+                                 boolean singleChoice, List<AcceptedEnd> accepts, List<Qualifier> qualifiers,
+                                 boolean noCycle) {
+        this(field, definition, side, mirrorField, singleChoice, accepts, qualifiers, noCycle,
+                new FieldResource.Cardinality(0, singleChoice ? 1 : null));
+    }
 
     public record AcceptedEnd(String resourceType, Long subtype) {
     }

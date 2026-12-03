@@ -615,6 +615,7 @@ public class RecordingUnitService implements ArkEntityService {
             RelationLink copied = new RelationLink();
             copied.setDefinition(link.getDefinition());
             copied.setProjectId(link.getProjectId());
+            copied.setInstitutionId(link.getInstitutionId());
             copied.setSourceKind(link.getSourceKind());
             copied.setSourceId(isSource(link, sourceId) ? copyId : link.getSourceId());
             copied.setTargetKind(link.getTargetKind());

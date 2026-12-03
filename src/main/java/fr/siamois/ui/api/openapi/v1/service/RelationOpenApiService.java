@@ -21,6 +21,7 @@ import fr.siamois.ui.api.openapi.v1.request.relation.RelationEndRequest;
 import fr.siamois.ui.api.openapi.v1.request.relation.RelationLinkCreateRequest;
 import fr.siamois.ui.api.openapi.v1.request.relation.RelationLinkUpdateRequest;
 import fr.siamois.ui.api.openapi.v1.request.relation.RelationRulesRequest;
+import fr.siamois.ui.api.openapi.v1.resource.form.FieldResource;
 import fr.siamois.ui.api.openapi.v1.response.relation.RelationDefinitionResponse;
 import fr.siamois.ui.api.openapi.v1.response.relation.RelationEndResponse;
 import fr.siamois.ui.api.openapi.v1.response.relation.RelationFieldResponse;
@@ -116,11 +117,7 @@ public class RelationOpenApiService {
         RelationSide side = isSource ? RelationSide.SOURCE : RelationSide.TARGET;
         RelationSide other = isSource ? RelationSide.TARGET : RelationSide.SOURCE;
         boolean singleChoice;
-        if (definition.isSymmetric()) {
-            singleChoice = rules.sourceUnique() || rules.targetUnique();
-        } else {
-            singleChoice = isSource ? rules.sourceUnique() : rules.targetUnique();
-        }
+        singleChoice = rules.limitsOf(side).max() != null && rules.limitsOf(side).max() == 1;
         List<RelationFieldResponse.AcceptedEnd> accepts = rules.kindsOf(definition.isSymmetric() ? side : other).stream()
                 .map(k -> new RelationFieldResponse.AcceptedEnd(typeOf(k.kind()), k.subtypeId()))
                 .toList();
@@ -131,7 +128,7 @@ public class RelationOpenApiService {
         qualifiers.sort((a, b) -> Long.compare(a.stored(), b.stored()));
         Long mirrorField = isSource ? definition.getTargetField().getId() : definition.getSourceField().getId();
         return new RelationFieldResponse(fieldId, definitionOf(definition), nameOf(side), mirrorField, singleChoice,
-                accepts, qualifiers, rules.forbidsCycles());
+                accepts, qualifiers, rules.forbidsCycles(), cardinalityOf(rules.limitsOf(side)));
     }
 
     // ---- definitions ----
@@ -211,13 +208,20 @@ public class RelationOpenApiService {
         RelationLink link = result.link();
         Long qualifier = link.getQualifier() != null ? link.getQualifier().getId() : null;
         Long mirror = qualifier != null
-                ? ruleService.rulesFor(link.getDefinition().getId(), link.getProjectId()).mirrorOf(qualifier)
+                ? rulesOfLink(link).mirrorOf(qualifier)
                 : null;
         return new RelationLinkResponse(link.getId(), link.getDefinition().getId(),
                 new RelationEndResponse(typeOf(link.getSourceKind()), link.getSourceId()),
                 new RelationEndResponse(typeOf(link.getTargetKind()), link.getTargetId()),
                 qualifier, mirror, link.isUncertain(),
                 result.warnings().stream().map(RelationOpenApiService::violationOf).toList());
+    }
+
+    /** The rules a link obeys: those of its project, or of its institution when it belongs to none. */
+    private RelationRuleSet rulesOfLink(RelationLink link) {
+        return link.getProjectId() != null
+                ? ruleService.rulesFor(link.getDefinition().getId(), link.getProjectId())
+                : ruleService.rulesForInstitution(link.getDefinition().getId(), link.getInstitutionId());
     }
 
     public static RuleViolationResponse violationOf(RuleViolation violation) {
@@ -253,7 +257,21 @@ public class RelationOpenApiService {
                 rules.kinds().stream().map(k -> new RelationRulesRequest.AcceptedKind(nameOf(k.side()), typeOf(k.kind()),
                         k.subtypeId())).toList(),
                 sorted.entrySet().stream().map(e -> new RelationRulesRequest.MirrorPair(e.getKey(), e.getValue())).toList(),
-                rules.excludedDefinitionIds());
+                rules.excludedDefinitionIds(), rules.crossProject(), cardinalityOf(rules.source()),
+                cardinalityOf(rules.target()));
+    }
+
+    private static FieldResource.Cardinality cardinalityOf(RelationRuleSet.Limits limits) {
+        return new FieldResource.Cardinality(limits.min(), limits.max());
+    }
+
+    private static RelationRuleSet.Limits limitsOf(@Nullable FieldResource.Cardinality given, @Nullable Boolean unique) {
+        if (given == null) return RelationRuleSet.Limits.unique(Boolean.TRUE.equals(unique));
+        try {
+            return new RelationRuleSet.Limits(given.min(), given.max());
+        } catch (IllegalArgumentException e) {
+            throw badRequest("Nombre de liens invalide : le maximum doit être d'au moins 1 et du minimum");
+        }
     }
 
     private static RelationRuleService.RuleSpec specOf(@Nullable RelationRulesRequest body) {
@@ -270,8 +288,8 @@ public class RelationOpenApiService {
             }
         }
         return new RelationRuleService.RuleSpec(Boolean.TRUE.equals(body.noCycle()),
-                Boolean.TRUE.equals(body.sourceUnique()), Boolean.TRUE.equals(body.targetUnique()), kinds, mirrors,
-                body.exclusions() == null ? List.of() : body.exclusions());
+                limitsOf(body.source(), body.sourceUnique()), limitsOf(body.target(), body.targetUnique()), kinds, mirrors,
+                body.exclusions() == null ? List.of() : body.exclusions(), Boolean.TRUE.equals(body.crossProject()));
     }
 
     /** A project names its own institution; an institution must be one the caller belongs to. */

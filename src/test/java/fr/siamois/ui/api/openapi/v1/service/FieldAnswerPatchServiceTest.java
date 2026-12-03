@@ -91,7 +91,7 @@ class FieldAnswerPatchServiceTest {
                 mock(ActionUnitSummaryMapper.class),                 mock(SpatialUnitRepository.class), mock(SpatialUnitSummaryMapper.class),
                 mock(RecordingUnitRepository.class), mock(RecordingUnitSummaryMapper.class),
                 phaseRepository, phaseMapper, mock(ContainerRepository.class), mock(ContainerMapper.class),
-                mock(SpecimenRepository.class), mock(SpecimenSummaryMapper.class), unitDefinitionMapper, unitDefinitionRepository, defaultResolver, fieldConfigurationService);
+                mock(SpecimenRepository.class), mock(SpecimenSummaryMapper.class), unitDefinitionMapper, unitDefinitionRepository, defaultResolver, fieldConfigurationService, null);
     }
 
     @Test

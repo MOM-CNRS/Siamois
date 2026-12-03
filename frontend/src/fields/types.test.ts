@@ -147,7 +147,7 @@ describe("multi-valued answers", () => {
   });
 
   it("writes a multi-valued field as add/remove when given what the editor started from", () => {
-    const multi = field({ answerType: "SELECT_MULTIPLE_RECORDING_UNIT" });
+    const multi = field({ answerType: "RELATION", relation: { targetTypes: ["recording-units"], qualified: false, configurable: false } });
     const before = [{ resourceId: "1" }, { resourceId: "2" }];
     const after = [{ resourceId: "2" }, { resourceId: "3" }];
     expect(toAnswerInput(multi, after, before)).toEqual({ add: ["3"], remove: ["1"] });

@@ -25,14 +25,14 @@ interface RelationRef {
   resourceId: string;
   resourceType?: string | null;
   label?: string | null;
-  qualifier?: { concept?: { resourceId?: string; label?: string | null } | null; uncertain?: boolean | null; linkId?: number | null } | null;
+  link?: { id?: number | null; qualifier?: { resourceId?: string; label?: string | null } | null; uncertain?: boolean | null } | null;
 }
 
 type Form = { kind: "add"; unit: PickerOption | null; qualifier: Qualifier } | { kind: "edit"; ref: RelationRef; qualifier: Qualifier };
 
 const qualifierOf = (ref: RelationRef): Qualifier => {
-  const concept = ref.qualifier?.concept;
-  return { type: concept?.resourceId ? { id: concept.resourceId, label: concept.label ?? concept.resourceId } : null, uncertain: !!ref.qualifier?.uncertain };
+  const concept = ref.link?.qualifier;
+  return { type: concept?.resourceId ? { id: concept.resourceId, label: concept.label ?? concept.resourceId } : null, uncertain: !!ref.link?.uncertain };
 };
 
 export interface RelationLinkEditorProps {
@@ -45,6 +45,10 @@ export interface RelationLinkEditorProps {
   accepts: string[];
   // A record has only one link through this field: no picker once it has one.
   singleChoice?: boolean;
+  // The most links a record has through this field (the cardinality's max); no picker once it has them all.
+  maxLinks?: number | null;
+  // The links carry a qualifier and an uncertainty (a complex relation). Without: a plain picker, a pick is the link.
+  qualified?: boolean;
   projectId?: string | null;
   organizationId?: number;
   // The record's type, which can narrow the field's list of qualifiers.
@@ -73,6 +77,17 @@ const collectionLabel = (collection: string): string => {
   return key ? t(key) : collection;
 };
 
+// A picked option names its kind when the field links several ("finds:12"), else the field's one kind.
+const endOfPicked = (picked: PickerOption, accepts: string[], recordCollection: string): [string, string] => {
+  const at = picked.id.indexOf(SEPARATOR);
+  return at > 0 ? [picked.id.slice(0, at), picked.id.slice(at + 1)] : [accepts[0] ?? recordCollection, picked.id];
+};
+
+// An option of a field that links several kinds carries its kind, in its id and its label.
+const withKind = (option: PickerOption, collection: string, several: boolean): PickerOption => (several
+  ? { id: `${collection}${SEPARATOR}${option.id}`, label: `${option.label} · ${collectionLabel(collection)}` }
+  : option);
+
 /**
  * The value of one relation field, edited the way every multi-valued reference field is: its chips —
  * the label opens the linked record's fiche, the cross removes the link — plus, as the only addition,
@@ -80,7 +95,7 @@ const collectionLabel = (collection: string): string => {
  * else: no header, no footer, it is the content of a cell's editing overlay, not a form of its own.
  * Each change is written at once, through /relation-links by this field.
  */
-export function RelationLinkEditor({ fieldId, recordCollection, recordId, accepts, singleChoice, projectId, organizationId, typeConceptId, onChanged, onClose }: Readonly<RelationLinkEditorProps>) {
+export function RelationLinkEditor({ fieldId, recordCollection, recordId, accepts, singleChoice, maxLinks, qualified = true, projectId, organizationId, typeConceptId, onChanged, onClose }: Readonly<RelationLinkEditorProps>) {
   // The stratigraphy keeps the key the unit's graph and list refresh; any other record has its own.
   const valuesKey = recordCollection === "recording-units"
     ? queryKeys.stratigraphyValues(recordId, fieldId)
@@ -121,11 +136,7 @@ export function RelationLinkEditor({ fieldId, recordCollection, recordId, accept
     const [collection, id] = endOf(picked);
     return run(() => addRelationLink(fieldId, { collection: recordCollection, id: recordId }, { collection, id }, body(q)));
   };
-  // A picked option names its kind when the field links several ("finds:12"), else the field's one kind.
-  const endOf = (picked: PickerOption): [string, string] => {
-    const at = picked.id.indexOf(SEPARATOR);
-    return at > 0 ? [picked.id.slice(0, at), picked.id.slice(at + 1)] : [accepts[0] ?? recordCollection, picked.id];
-  };
+  const endOf = (picked: PickerOption) => endOfPicked(picked, accepts, recordCollection);
   const remove = (ref: RelationRef) => run(() => removeStratigraphyLink(fieldId, linkIdOf(ref)));
   const save = () => {
     if (!form) return;
@@ -140,9 +151,7 @@ export function RelationLinkEditor({ fieldId, recordCollection, recordId, accept
       const found = await searchProjectRecords(collection, projectId, query);
       return found
         .filter((option) => !(collection === recordCollection && option.id === String(recordId)))
-        .map((option) => (several
-          ? { id: `${collection}${SEPARATOR}${option.id}`, label: `${option.label} · ${collectionLabel(collection)}` }
-          : option));
+        .map((option) => withKind(option, collection, several));
     }));
     return pages.flat();
   };
@@ -176,7 +185,7 @@ export function RelationLinkEditor({ fieldId, recordCollection, recordId, accept
       <div className={`sia-strati-editor${busy ? " sia-strati-editor-busy" : ""}`}>
         <div className="sia-strati-chips">
           {rows.map((ref) => {
-            const text = qualifiedLabel(ref.label ?? ref.resourceId, ref.qualifier);
+            const text = qualifiedLabel(ref.label ?? ref.resourceId, ref.link);
             return (
               <span key={`${ref.resourceType ?? ""}${ref.resourceId}`} className={`ref-chip sia-strati-chip${editedId === ref.resourceId ? " sia-strati-chip-edited" : ""}`} style={refChipStyle(ref.resourceType ?? accepts[0] ?? recordCollection)}>
                 <span
@@ -189,9 +198,11 @@ export function RelationLinkEditor({ fieldId, recordCollection, recordId, accept
                 >
                   {text}
                 </span>
-                <button type="button" className="sia-strati-chip-button" aria-label={t("recordingUnit.graph.edit")} disabled={busy} onClick={() => setForm({ kind: "edit", ref, qualifier: qualifierOf(ref) })}>
-                  <i className="pi pi-pencil" aria-hidden="true" />
-                </button>
+                {qualified && (
+                  <button type="button" className="sia-strati-chip-button" aria-label={t("recordingUnit.graph.edit")} disabled={busy} onClick={() => setForm({ kind: "edit", ref, qualifier: qualifierOf(ref) })}>
+                    <i className="pi pi-pencil" aria-hidden="true" />
+                  </button>
+                )}
                 <button type="button" className="sia-strati-chip-button" aria-label={t("recordingUnit.graph.delete")} disabled={busy} onClick={() => void remove(ref)}>
                   <i className="pi pi-times" aria-hidden="true" />
                 </button>
@@ -199,16 +210,23 @@ export function RelationLinkEditor({ fieldId, recordCollection, recordId, accept
             );
           })}
         </div>
-        {form?.kind === "edit" || (singleChoice && rows.length > 0) ? null : (
+        {form?.kind === "edit" || (singleChoice && rows.length > 0) || (maxLinks != null && rows.length >= maxLinks) ? null : (
           <InlinePicker
             value={form?.kind === "add" ? form.unit : null}
-            onChange={(unit) => setForm({ kind: "add", unit, qualifier: form?.kind === "add" ? form.qualifier : { type: null, uncertain: false } })}
+            onChange={(unit) => {
+              // A plain relation has nothing to qualify: the pick is the link.
+              if (!qualified) {
+                if (unit) void link(unit, { type: null, uncertain: false });
+                return;
+              }
+              setForm({ kind: "add", unit, qualifier: form?.kind === "add" ? form.qualifier : { type: null, uncertain: false } });
+            }}
             load={loadUnits}
             placeholder={unitsOnly ? t("recordingUnit.graph.dialog.unitPlaceholder") : t("relation.picker.placeholder")}
             footer={unitsOnly && canCreateUnit(projectId) ? <NewUnitItem onClick={() => setCreating(true)} /> : undefined}
           />
         )}
-        {form && (form.kind === "edit" || form.unit) && (
+        {qualified && form && (form.kind === "edit" || form.unit) && (
           <div className="sia-strati-form">
             <QualifierFields
               vocabulary={vocabulary}

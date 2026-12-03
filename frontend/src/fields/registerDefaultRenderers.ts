@@ -32,10 +32,8 @@ const MULTIPLE_REFERENCES = [
   "SELECT_MULTIPLE_SPATIAL_UNIT_TREE",
   "SELECT_MULTIPLE_SPATIAL_UNIT",
   "SELECT_MULTIPLE_PERSON",
-  "SELECT_MULTIPLE_RECORDING_UNIT",
-  "SELECT_MULTIPLE_SPECIMEN",
-  "SELECT_MULTIPLE_PHASE",
-  "SELECT_MULTIPLE_CONTAINER",
+  // A relation to records (not a configurable one, which its own editor takes: see isRelationField).
+  "RELATION",
 ];
 
 export function registerDefaultFieldRenderers(): void {

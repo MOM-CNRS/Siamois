@@ -107,6 +107,7 @@ public class RecordingUnitOpenApiService {
     private final EffectiveFormResolver effectiveFormResolver;
     private final FieldAnswerPatchService fieldAnswerPatchService;
     private final FieldAnswerWireService fieldAnswerWireService;
+    private final RelationFieldDescriber relationFieldDescriber;
     private final FieldQueryService fieldQueryService;
     private final CustomFieldAnswerService customFieldAnswerService;
     private final ConceptMapper conceptMapper;
@@ -822,6 +823,11 @@ public class RecordingUnitOpenApiService {
         }
         Map<Long, FieldVocabularyConfig> vocabularies =
                 fieldConfigurationService.describeVocabularies(conceptFields, projectId, typeConceptId);
+        for (CustomField field : fieldSource.getAllFields()) {
+            if (field == null || field.getId() == null) continue;
+            fields.computeIfPresent(String.valueOf(field.getId()),
+                    (id, resource) -> relationFieldDescriber.resolve(resource, field, projectId));
+        }
         for (CustomFieldConcept conceptField : conceptFields) {
             FieldVocabularyConfig vocabulary = vocabularies.get(conceptField.getId());
             fields.computeIfPresent(String.valueOf(conceptField.getId()),

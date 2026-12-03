@@ -98,7 +98,9 @@ class RelationRuleResolverTest {
     void loadReadsTheKindsMirrorPairsAndExclusionsOfARuleSet() {
         RelationRule rule = rule(4L);
         rule.setNoCycle(true);
-        rule.setSourceUnique(true);
+        rule.setSourceMax(1);
+        rule.setTargetMin(1);
+        rule.setTargetMax(3);
         RelationRuleKind kind = new RelationRuleKind();
         kind.setSide(RelationSide.SOURCE);
         kind.setKind(RelationEndKind.RECORDING_UNIT);
@@ -120,6 +122,7 @@ class RelationRuleResolverTest {
         assertThat(rules.noCycle()).isTrue();
         assertThat(rules.sourceUnique()).isTrue();
         assertThat(rules.targetUnique()).isFalse();
+        assertThat(rules.target()).isEqualTo(new RelationRuleSet.Limits(1, 3));
         assertThat(rules.kinds()).containsExactly(
                 new RelationRuleSet.AcceptedKind(RelationSide.SOURCE, RelationEndKind.RECORDING_UNIT, 900L),
                 new RelationRuleSet.AcceptedKind(RelationSide.TARGET, RelationEndKind.SPECIMEN, null));

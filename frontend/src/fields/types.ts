@@ -35,6 +35,27 @@ export interface FieldResource {
   // The conditional rules of the field's column in its entity's details form (FieldQueryService):
   // what a list, having no layout, evaluates to grey a cell out, bound it or flag its value.
   rules?: FieldRules | null;
+  // What a RELATION field links (FieldResource.Relation): the kinds of record at the other end, whether
+  // the values are qualified, whether the field is a configurable one (its values are links).
+  relation?: FieldRelation | null;
+}
+
+export interface FieldRelation {
+  targetTypes: string[];
+  qualified: boolean;
+  configurable: boolean;
+  // How many values the field takes, by the rules of the fiche's project; max absent = no limit. Only on a field
+  // that is a side of a configured relation.
+  cardinality?: { min: number; max?: number | null } | null;
+  // The relation is a tree (no cycle).
+  hierarchical?: boolean;
+  // The field of the other side of the relation, when it has one.
+  mirrorField?: string | null;
+}
+
+/** Whether an answerType holds a list of values: a SELECT_MULTIPLE_* or a RELATION. */
+export function isMultipleAnswerType(answerType: string): boolean {
+  return answerType.startsWith("SELECT_MULTIPLE") || answerType === "RELATION";
 }
 
 /** The field holding the project an entity belongs to: set at creation, never edited, and — as a
@@ -205,7 +226,7 @@ function toId(value: unknown): unknown {
  * and a whole list would drop every value it never showed.</p>
  */
 export function toAnswerInput(field: FieldResource, value: unknown, previous?: unknown): AnswerInputBody {
-  if (field.answerType.startsWith("SELECT_MULTIPLE")) {
+  if (isMultipleAnswerType(field.answerType)) {
     const next = Array.isArray(value) ? value.map(toId) : [];
     if (previous === undefined) return { values: next };
     const before = Array.isArray(previous) ? previous.map(toId) : [];

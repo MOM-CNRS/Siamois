@@ -51,12 +51,10 @@ class RelationFieldServiceTest {
         assertThat(page.total()).isEqualTo(3);
         ResourceRef first = page.values().get(0);
         assertThat(first.resourceType()).isEqualTo("recording-units");
-        assertThat(first.qualifier().concept().label()).isEqualTo("coupe");
-        assertThat(first.qualifier().role()).isEqualTo("unit1");
-        assertThat(first.qualifier().position()).isEqualTo("posterior");
-        assertThat(page.values().get(1).qualifier().position()).isEqualTo("anterior");
-        assertThat(page.values().get(1).qualifier().concept()).isNull();
-        assertThat(page.values().get(2).qualifier().position()).isEqualTo("synchronous");
+        assertThat(first.link().id()).isEqualTo(1002L);
+        assertThat(first.link().qualifier().label()).isEqualTo("coupe");
+        assertThat(first.link().uncertain()).isFalse();
+        assertThat(page.values().get(1).link().qualifier()).isNull();
     }
 
     @Test
@@ -74,9 +72,8 @@ class RelationFieldServiceTest {
 
         assertThat(page.total()).isEqualTo(2);
         assertThat(page.values()).extracting(RelationFieldService.KindedValue::kind).containsExactly("parents", "anterior");
-        assertThat(page.values().get(0).value().qualifier()).isNull();
-        assertThat(page.values().get(1).value().qualifier().position()).isEqualTo("anterior");
-        assertThat(page.values().get(1).value().qualifier().concept().label()).isEqualTo("coupe");
+        assertThat(page.values().get(0).value().link()).isNull();
+        assertThat(page.values().get(1).value().link().qualifier().label()).isEqualTo("coupe");
     }
 
     @Test
@@ -91,8 +88,8 @@ class RelationFieldServiceTest {
         ResourceRef fromReader = service.page(RelationField.RECORDING_UNIT_ANTERIOR, 8L, 0, 50, null, true, "fr").values().get(0);
         ResourceRef fromOther = service.page(RelationField.RECORDING_UNIT_POSTERIOR, 6L, 0, 50, null, true, "fr").values().get(0);
 
-        assertThat(fromReader.qualifier().concept().label()).isEqualTo("recouvre");
-        assertThat(fromOther.qualifier().concept()).isNull();
+        assertThat(fromReader.link().qualifier().label()).isEqualTo("recouvre");
+        assertThat(fromOther.link().qualifier()).isNull();
     }
 
     @Test
@@ -104,7 +101,7 @@ class RelationFieldServiceTest {
 
         List<ResourceRef> values = service.page(RelationField.RECORDING_UNIT_SYNCHRONOUS, 1L, 0, 50, null, true, "fr").values();
 
-        assertThat(values).extracting(v -> v.qualifier().concept().label()).containsOnly("même niveau");
+        assertThat(values).extracting(v -> v.link().qualifier().label()).containsOnly("même niveau");
     }
 
     private static Row row(long owner, long target, String label, String role, Boolean asynchronous, Long conceptId) {
@@ -113,7 +110,7 @@ class RelationFieldServiceTest {
 
     private static Row row(long owner, long target, String label, String role, Boolean asynchronous, Long conceptId, Boolean conceptDirection) {
         return new Row(owner, target, label, role, conceptId, conceptId == null ? null : "ext" + conceptId,
-                asynchronous, conceptDirection, false);
+                asynchronous, conceptDirection, false, 1000 + target);
     }
 
     @Test

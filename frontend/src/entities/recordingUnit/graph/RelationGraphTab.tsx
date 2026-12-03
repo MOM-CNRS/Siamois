@@ -208,7 +208,7 @@ export function OffGraphRelations({ label, relations }: Readonly<{ label: string
             <span className="sia-graph-off-graph-kind">{kindLabel(row.kind)}</span>
             <span>{row.unit.label ?? row.unit.resourceId}</span>
             {typeLabel(row, kindLabel(row.kind)) && <span className="sia-graph-off-graph-type">{typeLabel(row, kindLabel(row.kind))}</span>}
-            {row.unit.qualifier?.uncertain && <span className="sia-graph-off-graph-type">?</span>}
+            {row.unit.link?.uncertain && <span className="sia-graph-off-graph-type">?</span>}
           </li>
         ))}
       </ul>

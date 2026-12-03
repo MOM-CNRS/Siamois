@@ -32,7 +32,7 @@ const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g
 // A relation's type, unless it only says its kind again ("antérieur à" on an anterior one, "synchrone avec" on a
 // synchronous one): then it adds nothing.
 export function typeLabel(row: RelationRow, kind: string): string | undefined {
-  const label = row.unit.qualifier?.concept?.label?.trim();
+  const label = row.unit.link?.qualifier?.label?.trim();
   if (!label) return undefined;
   const word = plain(kind).split(/\s+/)[0];
   return word && plain(label).startsWith(word) ? undefined : label;
@@ -82,7 +82,7 @@ export function splitHoverRelations(
     const way = directed(row.kind, hoveredNode, node);
     links.push({
       id: `hover:${way.source}>${way.target}:${row.kind}`, ...way,
-      label: typeLabel(row, phrase(row.kind)), phrase: phrase(row.kind), uncertain: !!row.unit.qualifier?.uncertain,
+      label: typeLabel(row, phrase(row.kind)), phrase: phrase(row.kind), uncertain: !!row.unit.link?.uncertain,
     });
   }
   return { links, absent, unread: Math.max(0, list.meta.total - list.data.length) };

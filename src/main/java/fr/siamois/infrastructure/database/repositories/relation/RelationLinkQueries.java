@@ -20,6 +20,9 @@ public class RelationLinkQueries {
     /** "RELN" in the high bits, the project id in the low ones, apart from the other advisory locks of the code. */
     private static final long LOCK_NAMESPACE = 0x5245_4C4E_0000_0000L;
 
+    /** "INST" in the high bits, the institution id in the low ones. */
+    private static final long INSTITUTION_LOCK_NAMESPACE = 0x494E_5354_0000_0000L;
+
     private static final String DEFINITION = "definition";
     private static final String PROJECTS = "projects";
 
@@ -65,6 +68,13 @@ public class RelationLinkQueries {
     public void lockProject(long projectId) {
         entityManager.createNativeQuery("SELECT pg_advisory_xact_lock(:key) IS NOT NULL")
                 .setParameter("key", LOCK_NAMESPACE | (projectId & 0xFFFF_FFFFL))
+                .getSingleResult();
+    }
+
+    /** Same as {@link #lockProject}, for the links that belong to an institution rather than a project. */
+    public void lockInstitution(long institutionId) {
+        entityManager.createNativeQuery("SELECT pg_advisory_xact_lock(:key) IS NOT NULL")
+                .setParameter("key", INSTITUTION_LOCK_NAMESPACE | (institutionId & 0xFFFF_FFFFL))
                 .getSingleResult();
     }
 

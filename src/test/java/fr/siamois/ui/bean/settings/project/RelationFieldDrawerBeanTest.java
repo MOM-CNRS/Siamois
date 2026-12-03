@@ -102,8 +102,8 @@ class RelationFieldDrawerBeanTest {
 
         assertThat(bean.isOpen()).isTrue();
         assertThat(bean.isComplex()).isTrue();
-        assertThat(bean.isOwnUnique()).isTrue();
-        assertThat(bean.isOtherUnique()).isFalse();
+        assertThat(bean.getOwnMax()).isEqualTo(1);
+        assertThat(bean.getOtherMax()).isNull();
         assertThat(bean.getOtherKinds()).containsExactly("SPECIMEN");
         assertThat(bean.getExclusions()).containsExactly("11");
         assertThat(bean.getPairs()).extracting(RelationFieldDrawerBean.PairDraft::getConcept).containsExactly("201");
@@ -125,14 +125,14 @@ class RelationFieldDrawerBeanTest {
     @Test
     void changedRulesAreSavedForTheProjectKeepingTheSubtypeAndTheOwnSide() {
         open(RelationSide.SOURCE, true, 0);
-        bean.setOtherUnique(true);
+        bean.setOtherMax(1);
         bean.setNoCycle(true);
 
         bean.saveIfOpen();
 
         ArgumentCaptor<RelationRuleService.RuleSpec> spec = ArgumentCaptor.forClass(RelationRuleService.RuleSpec.class);
         verify(settings).saveRules(eq(10L), eq(PROJECT), spec.capture(), eq(caller));
-        assertThat(spec.getValue().targetUnique()).isTrue();
+        assertThat(spec.getValue().target().max()).isEqualTo(1);
         assertThat(spec.getValue().noCycle()).isTrue();
         assertThat(spec.getValue().kinds()).containsExactlyInAnyOrder(
                 new RelationRuleSet.AcceptedKind(RelationSide.SOURCE, RelationEndKind.RECORDING_UNIT, null),
@@ -145,10 +145,10 @@ class RelationFieldDrawerBeanTest {
         open(RelationSide.TARGET, false, 3);
 
         assertThat(bean.getPairs().get(0).getConcept()).isEqualTo("201");
-        bean.setOwnUnique(true);
+        bean.setOwnMax(1);
         RelationRuleService.RuleSpec spec = bean.draftSpec();
 
-        assertThat(spec.targetUnique()).isTrue();
+        assertThat(spec.target().max()).isEqualTo(1);
         assertThat(spec.mirrorByConcept()).containsEntry(301L, 201L);
         assertThat(bean.isIdentityEditable()).isFalse();
         assertThat(bean.getIdentityHint()).isEqualTo("relation.identityFrozen");
@@ -166,9 +166,42 @@ class RelationFieldDrawerBeanTest {
     }
 
     @Test
+    void theLimitsTypedAreSavedAsAMinimumAndAMaximum() {
+        open(RelationSide.SOURCE, true, 0);
+        bean.setOwnMin(1);
+        bean.setOwnMax(3);
+        bean.setOtherMin(null);
+        bean.setOtherMax(0);
+
+        RelationRuleService.RuleSpec spec = bean.draftSpec();
+
+        assertThat(spec.source()).isEqualTo(new RelationRuleSet.Limits(1, 3));
+        // an empty minimum is none, a maximum under one is no maximum
+        assertThat(spec.target()).isEqualTo(RelationRuleSet.Limits.NONE);
+    }
+
+    @Test
+    void aMaximumBelowTheMinimumIsRaisedToIt() {
+        open(RelationSide.SOURCE, true, 0);
+        bean.setOwnMin(4);
+        bean.setOwnMax(2);
+
+        assertThat(bean.draftSpec().source()).isEqualTo(new RelationRuleSet.Limits(4, 4));
+    }
+
+    @Test
+    void theOneTableOfTheFieldIsTheFirstOfItsKinds() {
+        bean.setDraftOtherKind("SPECIMEN");
+        assertThat(bean.getDraftOtherKinds()).containsExactly("SPECIMEN");
+        bean.setDraftOtherKind("");
+        assertThat(bean.getDraftOtherKinds()).isEmpty();
+        assertThat(bean.getDraftOtherKind()).isNull();
+    }
+
+    @Test
     void aRefusalShowsTheBrokenRulesAndTheirLinks() {
         open(RelationSide.SOURCE, true, 0);
-        bean.setOtherUnique(true);
+        bean.setOtherMax(1);
         List<Long> many = java.util.stream.LongStream.rangeClosed(1, 25).boxed().toList();
         when(settings.saveRules(anyLong(), anyLong(), any(), any())).thenThrow(new RelationLinkException(
                 RelationLinkException.Reason.INVALID_CONFIGURATION, "refusé",
@@ -207,7 +240,7 @@ class RelationFieldDrawerBeanTest {
         assertThat(draft.getValue().mirrorLabel()).isEqualTo("Contient relation.mirror.suffix");
         assertThat(draft.getValue().otherKinds()).containsExactly(RelationEndKind.SPECIMEN);
         assertThat(bean.isComplex()).isTrue();
-        assertThat(bean.getKindOptions()).hasSize(RelationEndKind.values().length - 1);
+        assertThat(bean.getKindOptions()).hasSize(RelationEndKind.values().length);
     }
 
     @Test

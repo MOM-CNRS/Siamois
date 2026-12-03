@@ -114,6 +114,10 @@ public class FieldAnswerPatchService {
     private final FieldDefaultResolver fieldDefaultResolver;
     private final FieldConfigurationService fieldConfigurationService;
 
+    /** Writes the configurable relation fields; lazy, as it reaches back to the field catalog. */
+    @org.springframework.context.annotation.Lazy
+    private final RelationFieldWriter relationFieldWriter;
+
     /**
      * @param dto           the entity DTO to write system fields onto
      * @param effectiveForm the entity's effective form (system fields + the type's active additional
@@ -188,7 +192,8 @@ public class FieldAnswerPatchService {
         for (CustomField field : fieldSource.getAllFields()) {
             values.put(field.getId(), formService.readAnswerValueForApi(viewModelOf(response, field)));
         }
-        Patch patch = new Patch(fieldSource, effectiveForm, response, projectId, strict, values, typeConceptIdOf(dto));
+        Patch patch = new Patch(dto, fieldSource, effectiveForm, response, projectId, strict, values);
+        patch.typeConceptId = typeConceptIdOf(dto);
         if (answers != null) {
             for (Map.Entry<String, ?> entry : answers.entrySet()) {
                 applyEntry(entry, patch);
@@ -240,26 +245,27 @@ public class FieldAnswerPatchService {
 
     /** What one {@code apply} call carries from answer to answer. */
     private static final class Patch {
+        final Object dto;
         final FieldSource fieldSource;
         final FormUiDto effectiveForm;
         final CustomFormResponseViewModel response;
         final Long projectId;
         final boolean strict;
         final Map<Long, Object> values;
-        final Long typeConceptId;
+        Long typeConceptId;
         final List<CustomField> written = new ArrayList<>();
         final Map<CustomField, CustomFieldAnswerViewModel> touchedAdditional = new HashMap<>();
         final List<CustomField> clearedSystemFields = new ArrayList<>();
 
-        Patch(FieldSource fieldSource, FormUiDto effectiveForm, CustomFormResponseViewModel response, Long projectId,
-              boolean strict, Map<Long, Object> values, Long typeConceptId) {
+        Patch(Object dto, FieldSource fieldSource, FormUiDto effectiveForm, CustomFormResponseViewModel response,
+              Long projectId, boolean strict, Map<Long, Object> values) {
+            this.dto = dto;
             this.fieldSource = fieldSource;
             this.effectiveForm = effectiveForm;
             this.response = response;
             this.projectId = projectId;
             this.strict = strict;
             this.values = values;
-            this.typeConceptId = typeConceptId;
         }
     }
 
@@ -275,6 +281,12 @@ public class FieldAnswerPatchService {
             // an edit.
             if (isReadOnlyIn(patch.effectiveForm, field)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Champ non modifiable : " + field.getId());
+            }
+            if (relationFieldWriter != null && relationFieldWriter.handles(field)) {
+                // The links are written by their own service, whatever the form's view model holds.
+                relationFieldWriter.write(field, patch.dto, entry.getValue(), patch.projectId);
+                patch.written.add(field);
+                return;
             }
             viewModel = viewModelOf(patch.response, field);
             if (viewModel == null) {

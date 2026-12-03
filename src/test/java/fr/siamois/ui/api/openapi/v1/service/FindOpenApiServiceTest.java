@@ -118,7 +118,7 @@ class FindOpenApiServiceTest {
                 mock(PhaseRepository.class), mock(PhaseMapper.class),
                 mock(ContainerRepository.class), mock(ContainerMapper.class),
                 mock(SpecimenRepository.class), mock(SpecimenSummaryMapper.class),
-                mock(UnitDefinitionMapper.class), mock(fr.siamois.infrastructure.database.repositories.measurement.UnitDefinitionRepository.class), mock(FieldDefaultResolver.class), mock(fr.siamois.domain.services.vocabulary.FieldConfigurationService.class));
+                mock(UnitDefinitionMapper.class), mock(fr.siamois.infrastructure.database.repositories.measurement.UnitDefinitionRepository.class), mock(FieldDefaultResolver.class), mock(fr.siamois.domain.services.vocabulary.FieldConfigurationService.class), null);
         service = new FindOpenApiService(
                 specimenService,
                 recordingUnitService,

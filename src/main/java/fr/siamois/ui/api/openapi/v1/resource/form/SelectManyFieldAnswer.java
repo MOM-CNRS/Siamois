@@ -13,9 +13,8 @@ import java.util.List;
         + "doit alors passer par add/remove plutôt que par values.")
 public record SelectManyFieldAnswer(
         @Schema(description = "Discriminant — SELECT_MULTIPLE | SELECT_MULTIPLE_PERSON | "
-                + "SELECT_MULTIPLE_RECORDING_UNIT | SELECT_MULTIPLE_SPATIAL_UNIT_TREE | "
-                + "SELECT_MULTIPLE_SPECIMEN | SELECT_MULTIPLE_CONTAINER | SELECT_MULTIPLE_PHASE | "
-                + "SELECT_MULTIPLE_STRATIGRAPHY",
+                + "SELECT_MULTIPLE_SPATIAL_UNIT_TREE | SELECT_MULTIPLE_SPATIAL_UNIT | RELATION (tout champ qui "
+                + "relie des fiches : ses cibles sont à field.relation, ses liens à values[].link)",
                 example = "SELECT_MULTIPLE")
         String answerType,
 

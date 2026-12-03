@@ -216,6 +216,11 @@ const REFERENCE_TARGETS: [test: (answerType: string) => boolean, target: Referen
 ];
 
 export function referenceTargetOf(field: FieldResource): ReferenceTarget {
+  const kind = field.relation?.targetTypes?.[0];
+  if (field.answerType === "RELATION" && kind) {
+    const target = REFERENCE_TARGETS.map(([, t]) => t).find((t) => t.resourceType === kind);
+    if (target) return target;
+  }
   return REFERENCE_TARGETS.find(([test]) => test(field.answerType))?.[1] ?? { resourceType: "concepts" };
 }
 
@@ -423,10 +428,9 @@ export function optionSourceFor(
       return (q) => fetchEntityOptions({ projectPath: "", orgPath: "projects" }, organizationId, undefined, q);
     case "SELECT_ONE_RECORDING_UNIT":
     case "SELECT_ONE_DOCUMENT":
-    case "SELECT_MULTIPLE_RECORDING_UNIT":
-    case "SELECT_MULTIPLE_SPECIMEN":
-    case "SELECT_MULTIPLE_PHASE":
-    case "SELECT_MULTIPLE_CONTAINER": {
+    case "RELATION": {
+      // A configurable relation lists what its rules accept: its own editor, not an option list.
+      if (field.answerType === "RELATION" && (field.relation == null || field.relation.configurable)) return null;
       const segments = ENTITY_SEGMENTS[referenceTargetOf(field).resourceType];
       return (q) => fetchEntityOptions(segments, organizationId, projectId, q, scope.optionsContext);
     }

@@ -18,9 +18,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
         }),
         @JsonSubTypes.Type(value = SelectManyFieldAnswer.class, names = {
                 "SELECT_MULTIPLE_PERSON",
-                "SELECT_MULTIPLE_RECORDING_UNIT", "SELECT_MULTIPLE_SPATIAL_UNIT_TREE", "SELECT_MULTIPLE_SPATIAL_UNIT",
-                "SELECT_MULTIPLE_SPECIMEN", "SELECT_MULTIPLE_CONTAINER",
-                "SELECT_MULTIPLE_PHASE", "SELECT_MULTIPLE", "SELECT_MULTIPLE_STRATIGRAPHY"
+                "SELECT_MULTIPLE_SPATIAL_UNIT_TREE", "SELECT_MULTIPLE_SPATIAL_UNIT", "SELECT_MULTIPLE", "RELATION"
         }),
         @JsonSubTypes.Type(value = MeasurementFieldAnswer.class, names = {"MEASUREMENT"})
 })

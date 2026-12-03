@@ -46,7 +46,7 @@ describe("relation graph writes", () => {
   });
 
   it("refuses a value that does not say which link it stands for", () => {
-    expect(() => linkIdOf({ qualifier: {} })).toThrow();
-    expect(linkIdOf({ qualifier: { linkId: 900 } })).toBe("900");
+    expect(() => linkIdOf({ link: {} })).toThrow();
+    expect(linkIdOf({ link: { id: 900 } })).toBe("900");
   });
 });

@@ -121,6 +121,7 @@ public class RecordingUnitStratiRelSeeder {
 
             RelationLink link = new RelationLink();
             link.setProjectId(project);
+            link.setInstitutionId(institutionId);
             link.setSourceKind(RelationEndKind.RECORDING_UNIT);
             link.setTargetKind(RelationEndKind.RECORDING_UNIT);
             link.setUncertain(Boolean.TRUE.equals(s.isUncertain));

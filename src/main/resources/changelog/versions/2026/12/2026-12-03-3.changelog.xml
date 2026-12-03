@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!--
+    Cardinality of a relation (docs/modele-relations.md, §3.5 and §3.7): how many links a record has through each side
+    of the relation, from min to max, no upper limit when max is null. It replaces the two booleans source_unique and
+    target_unique, which were the case max = 1. The minimum is an indication (shown to the clients, never refused when
+    writing: a record is filled in step by step).
+    -->
+
+    <changeSet id="2026-12-03-3-relation-rule-cardinality" author="Gregory Bliault">
+        <sql>
+            ALTER TABLE public.relation_rule ADD COLUMN source_min integer NOT NULL DEFAULT 0;
+            ALTER TABLE public.relation_rule ADD COLUMN source_max integer;
+            ALTER TABLE public.relation_rule ADD COLUMN target_min integer NOT NULL DEFAULT 0;
+            ALTER TABLE public.relation_rule ADD COLUMN target_max integer;
+            UPDATE public.relation_rule SET source_max = 1 WHERE source_unique;
+            UPDATE public.relation_rule SET target_max = 1 WHERE target_unique;
+            ALTER TABLE public.relation_rule ADD CONSTRAINT chk_relation_rule_source_limits
+                CHECK (source_min >= 0 AND (source_max IS NULL OR (source_max >= 1 AND source_max >= source_min)));
+            ALTER TABLE public.relation_rule ADD CONSTRAINT chk_relation_rule_target_limits
+                CHECK (target_min >= 0 AND (target_max IS NULL OR (target_max >= 1 AND target_max >= target_min)));
+            ALTER TABLE public.relation_rule DROP COLUMN source_unique;
+            ALTER TABLE public.relation_rule DROP COLUMN target_unique;
+
+            ALTER TABLE public.relation_rule_aud ADD COLUMN source_min integer;
+            ALTER TABLE public.relation_rule_aud ADD COLUMN source_min_mod boolean;
+            ALTER TABLE public.relation_rule_aud ADD COLUMN source_max integer;
+            ALTER TABLE public.relation_rule_aud ADD COLUMN source_max_mod boolean;
+            ALTER TABLE public.relation_rule_aud ADD COLUMN target_min integer;
+            ALTER TABLE public.relation_rule_aud ADD COLUMN target_min_mod boolean;
+            ALTER TABLE public.relation_rule_aud ADD COLUMN target_max integer;
+            ALTER TABLE public.relation_rule_aud ADD COLUMN target_max_mod boolean;
+            UPDATE public.relation_rule_aud SET source_max = 1 WHERE source_unique;
+            UPDATE public.relation_rule_aud SET target_max = 1 WHERE target_unique;
+            ALTER TABLE public.relation_rule_aud DROP COLUMN source_unique;
+            ALTER TABLE public.relation_rule_aud DROP COLUMN source_unique_mod;
+            ALTER TABLE public.relation_rule_aud DROP COLUMN target_unique;
+            ALTER TABLE public.relation_rule_aud DROP COLUMN target_unique_mod;
+        </sql>
+        <rollback>
+            <sql>
+                ALTER TABLE public.relation_rule ADD COLUMN source_unique boolean NOT NULL DEFAULT false;
+                ALTER TABLE public.relation_rule ADD COLUMN target_unique boolean NOT NULL DEFAULT false;
+                UPDATE public.relation_rule SET source_unique = true WHERE source_max = 1;
+                UPDATE public.relation_rule SET target_unique = true WHERE target_max = 1;
+                ALTER TABLE public.relation_rule DROP CONSTRAINT chk_relation_rule_source_limits;
+                ALTER TABLE public.relation_rule DROP CONSTRAINT chk_relation_rule_target_limits;
+                ALTER TABLE public.relation_rule DROP COLUMN source_min, DROP COLUMN source_max,
+                    DROP COLUMN target_min, DROP COLUMN target_max;
+                ALTER TABLE public.relation_rule_aud ADD COLUMN source_unique boolean, ADD COLUMN source_unique_mod boolean,
+                    ADD COLUMN target_unique boolean, ADD COLUMN target_unique_mod boolean;
+                ALTER TABLE public.relation_rule_aud DROP COLUMN source_min, DROP COLUMN source_min_mod,
+                    DROP COLUMN source_max, DROP COLUMN source_max_mod, DROP COLUMN target_min,
+                    DROP COLUMN target_min_mod, DROP COLUMN target_max, DROP COLUMN target_max_mod;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

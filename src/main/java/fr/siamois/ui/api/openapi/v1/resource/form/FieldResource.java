@@ -23,9 +23,7 @@ public record FieldResource(
                         "SELECT_ONE", "SELECT_ONE_PERSON", "SELECT_ONE_ACTION_UNIT",
                         "SELECT_ONE_SPATIAL_UNIT", "SELECT_ONE_RECORDING_UNIT", "SELECT_ONE_DOCUMENT", "SELECT_ADDRESS",
                         "SELECT_MULTIPLE", "SELECT_MULTIPLE_PERSON",
-                        "SELECT_MULTIPLE_RECORDING_UNIT", "SELECT_MULTIPLE_SPATIAL_UNIT",
-                        "SELECT_MULTIPLE_SPATIAL_UNIT_TREE", "SELECT_MULTIPLE_SPECIMEN", "SELECT_MULTIPLE_CONTAINER",
-                        "SELECT_MULTIPLE_PHASE", "SELECT_MULTIPLE_STRATIGRAPHY"})
+                        "SELECT_MULTIPLE_SPATIAL_UNIT", "SELECT_MULTIPLE_SPATIAL_UNIT_TREE", "RELATION"})
         String answerType,
 
         @Schema(description = "Définition du champ, résolue selon Accept-Language : celle de son concept dans le "
@@ -76,8 +74,66 @@ public record FieldResource(
                 + "catalogue `fields` racine (union des types : un même champ peut y différer d'un type à l'autre). "
                 + "Les concepts eux-mêmes sont à GET /api/v1/organizations/{id}/concepts?fieldId=. "
                 + "Null pour un champ qui n'est pas de vocabulaire, ou hors d'une fiche de type.")
-        @Nullable Vocabulary vocabulary
+        @Nullable Vocabulary vocabulary,
+
+        @Schema(description = "Ce que relie un champ RELATION : types de fiches visés, valeurs qualifiées, champ "
+                + "configurable (ses liens sont des relation_link). Null pour les autres champs")
+        @Nullable Relation relation
 ) {
+
+    /** The pre-relation shape. */
+    public FieldResource(String id, String resourceType, String label, String answerType, String hint,
+                         Boolean isSystemField, String valueBinding, String fieldCode, Boolean isTextArea,
+                         String icon, String conceptUri, Constraints constraints, Query query, Boolean readOnly,
+                         Map<String, Object> rules, Vocabulary vocabulary) {
+        this(id, resourceType, label, answerType, hint, isSystemField, valueBinding, fieldCode, isTextArea,
+                icon, conceptUri, constraints, query, readOnly, rules, vocabulary, null);
+    }
+
+    @Schema(description = "Description d'un champ RELATION")
+    public record Relation(
+            @Schema(description = "Types des fiches que le champ relie (noms de collections d'API) ; vide pour un "
+                    + "champ configurable, dont les règles de la portée de la fiche décident",
+                    example = "[\"recording-units\"]")
+            List<String> targetTypes,
+            @Schema(description = "Les valeurs portent un qualificatif (link.qualifier)")
+            boolean qualified,
+            @Schema(description = "Champ configurable : ses valeurs sont des liens (link.id) que le PATCH peut "
+                    + "ajouter, modifier (update) et retirer (remove)")
+            boolean configurable,
+            @Schema(description = "Nombre de valeurs que le champ accepte, selon les règles du projet de la fiche ; "
+                    + "absent quand la fiche n'est pas d'un projet ou que le champ n'a pas de règles")
+            @Nullable Cardinality cardinality,
+            @Schema(description = "La relation est une hiérarchie : sans boucle, ses valeurs forment un arbre")
+            boolean hierarchical,
+            @Schema(description = "Identifiant du champ de l'autre côté de la relation (« recouvre » ↔ « est "
+                    + "recouverte par ») ; absent pour une relation symétrique ou sans champ miroir")
+            @Nullable String mirrorField
+    ) {
+        /** What a relation known by its target alone says. */
+        public Relation(List<String> targetTypes, boolean qualified, boolean configurable) {
+            this(targetTypes, qualified, configurable, null, false, null);
+        }
+    }
+
+    @Schema(description = "Bornes du nombre de valeurs d'un champ : de min à max, sans limite haute si max est absent")
+    public record Cardinality(
+            @Schema(description = "Nombre minimal de valeurs ; indicatif, jamais refusé à l'écriture", example = "0")
+            int min,
+            @Schema(description = "Nombre maximal de valeurs ; absent = sans limite", example = "1")
+            @Nullable Integer max
+    ) {
+    }
+
+    public FieldResource withIcon(@Nullable String icon) {
+        return new FieldResource(id, resourceType, label, answerType, hint, isSystemField, valueBinding, fieldCode,
+                isTextArea, icon, conceptUri, constraints, query, readOnly, rules, vocabulary, relation);
+    }
+
+    public FieldResource withRelation(@Nullable Relation relation) {
+        return new FieldResource(id, resourceType, label, answerType, hint, isSystemField, valueBinding, fieldCode,
+                isTextArea, icon, conceptUri, constraints, query, readOnly, rules, vocabulary, relation);
+    }
 
     /** The pre-vocabulary shape. */
     public FieldResource(String id, String resourceType, String label, String answerType, String hint,
@@ -122,22 +178,22 @@ public record FieldResource(
 
     public FieldResource withQuery(@Nullable Query query) {
         return new FieldResource(id, resourceType, label, answerType, hint, isSystemField, valueBinding, fieldCode,
-                isTextArea, icon, conceptUri, constraints, query, readOnly, rules, vocabulary);
+                isTextArea, icon, conceptUri, constraints, query, readOnly, rules, vocabulary, relation);
     }
 
     public FieldResource withReadOnly(@Nullable Boolean readOnly) {
         return new FieldResource(id, resourceType, label, answerType, hint, isSystemField, valueBinding, fieldCode,
-                isTextArea, icon, conceptUri, constraints, query, readOnly, rules, vocabulary);
+                isTextArea, icon, conceptUri, constraints, query, readOnly, rules, vocabulary, relation);
     }
 
     public FieldResource withVocabulary(@Nullable Vocabulary vocabulary) {
         return new FieldResource(id, resourceType, label, answerType, hint, isSystemField, valueBinding, fieldCode,
-                isTextArea, icon, conceptUri, constraints, query, readOnly, rules, vocabulary);
+                isTextArea, icon, conceptUri, constraints, query, readOnly, rules, vocabulary, relation);
     }
 
     public FieldResource withRules(@Nullable Map<String, Object> rules) {
         return new FieldResource(id, resourceType, label, answerType, hint, isSystemField, valueBinding, fieldCode,
-                isTextArea, icon, conceptUri, constraints, query, readOnly, rules, vocabulary);
+                isTextArea, icon, conceptUri, constraints, query, readOnly, rules, vocabulary, relation);
     }
 
     @Schema(description = "Source, mode et état des concepts de la liste d'un champ de vocabulaire")

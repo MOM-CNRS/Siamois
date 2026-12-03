@@ -35,6 +35,14 @@ public class RelationRuleResolver {
         return findStoredRule(definition, projectId).map(this::loadRule).orElseGet(() -> RelationRuleSet.none(definition));
     }
 
+    /** The rules of a link that belongs to no project: its institution's, else the platform default. */
+    @Transactional(readOnly = true)
+    public RelationRuleSet rulesForInstitution(RelationDefinition definition, long institutionId) {
+        Optional<RelationRule> rule = ruleRepository.findOfInstitution(definition.getId(), institutionId);
+        if (rule.isEmpty()) rule = ruleRepository.findPlatformDefault(definition.getId());
+        return rule.map(this::loadRule).orElseGet(() -> RelationRuleSet.none(definition));
+    }
+
     /** The stored rule set a project reads, if the definition has one in some scope. */
     @Transactional(readOnly = true)
     public Optional<RelationRule> storedRuleFor(RelationDefinition definition, long projectId) {
@@ -71,7 +79,8 @@ public class RelationRuleResolver {
         var exclusions = exclusionRepository.findByRuleId(rule.getId()).stream()
                 .map(e -> e.getExcludedDefinition().getId())
                 .toList();
-        return new RelationRuleSet(rule.getDefinition(), rule, rule.isNoCycle(), rule.isSourceUnique(),
-                rule.isTargetUnique(), kinds, mirrors, exclusions);
+        return new RelationRuleSet(rule.getDefinition(), rule, rule.isNoCycle(),
+                new RelationRuleSet.Limits(rule.getSourceMin(), rule.getSourceMax()),
+                new RelationRuleSet.Limits(rule.getTargetMin(), rule.getTargetMax()), kinds, mirrors, exclusions, rule.isCrossProject());
     }
 }

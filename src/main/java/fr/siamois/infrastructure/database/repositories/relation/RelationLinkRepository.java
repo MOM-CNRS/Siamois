@@ -30,6 +30,11 @@ public interface RelationLinkRepository extends JpaRepository<RelationLink, Long
     @Query("select l from RelationLink l where (l.sourceKind = :kind and l.sourceId = :id) or (l.targetKind = :kind and l.targetId = :id)")
     List<RelationLink> findAllOfRecord(@Param("kind") fr.siamois.domain.models.relation.RelationEndKind kind, @Param("id") Long id);
 
+    /** Every link of the definition in an institution, with or without a project. */
+    @Query("select l from RelationLink l where l.definition.id = :definitionId and l.institutionId = :institutionId")
+    List<RelationLink> findOfInstitution(@Param("definitionId") Long definitionId,
+                                         @Param("institutionId") Long institutionId);
+
     @Query("select l from RelationLink l where l.definition.id = :definitionId and l.projectId in :projectIds")
     List<RelationLink> findOfProjects(@Param("definitionId") Long definitionId,
                                       @Param("projectIds") Collection<Long> projectIds);

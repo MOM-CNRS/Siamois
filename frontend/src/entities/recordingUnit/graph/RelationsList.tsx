@@ -165,11 +165,11 @@ export function RelationsList({ list, onOpen, editor }: RelationsListProps) {
         <Column
           header={<span className="entity-list-panel-column-header">{t("recordingUnit.relations.column.type")}</span>}
           body={(row: ViewRow) => cell(row, (r) => {
-            const concept = r.unit.qualifier?.concept?.label;
+            const concept = r.unit.link?.qualifier?.label;
             return (
               <>
                 {concept && <span className="ref-chip" style={refChipStyle("concepts")}>{concept}</span>}
-                {r.unit.qualifier?.uncertain && (
+                {r.unit.link?.uncertain && (
                   <i className="bi bi-question-circle sia-relation-uncertain" title={t("recordingUnit.graph.dialog.uncertain")} aria-label={t("recordingUnit.graph.dialog.uncertain")} />
                 )}
               </>

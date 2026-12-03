@@ -36,11 +36,16 @@ public class RelationLink {
     private RelationDefinition definition;
 
     /**
-     * The project both records belong to (a link never joins two projects): the link obeys the rules of this
-     * project, else of its institution, else the platform default.
+     * The project both records belong to, when they belong to the same one: the link then obeys the rules of this
+     * project, else of its institution, else the platform default. Null for a link between two projects or to a
+     * place, which obeys the rules of its institution, else the platform default.
      */
-    @Column(name = "fk_action_unit_id", nullable = false)
+    @Column(name = "fk_action_unit_id")
     private Long projectId;
+
+    /** The institution both records belong to. */
+    @Column(name = "fk_institution_id", nullable = false)
+    private Long institutionId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "source_kind", nullable = false, length = 32)

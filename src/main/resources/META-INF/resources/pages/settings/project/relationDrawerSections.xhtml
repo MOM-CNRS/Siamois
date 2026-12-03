@@ -18,9 +18,10 @@
 
             <div class="ptc-drawer-field">
                 <label class="ptc-drawer-label" for="fieldEditForm:relationOtherKinds">#{langBean.msg('relation.otherKinds')}</label>
-                <p:selectManyCheckbox id="relationOtherKinds" value="#{relationFieldDrawerBean.draftOtherKinds}" layout="responsive" columns="2">
+                <p:selectOneMenu id="relationOtherKinds" value="#{relationFieldDrawerBean.draftOtherKind}" styleClass="w-full">
+                    <f:selectItem itemLabel="#{langBean.msg('relation.otherKind.choose')}" itemValue="" noSelectionOption="true"/>
                     <f:selectItems value="#{relationFieldDrawerBean.kindOptions}" var="k" itemLabel="#{k.label}" itemValue="#{k.value}"/>
-                </p:selectManyCheckbox>
+                </p:selectOneMenu>
                 <div class="ptc-field-hint">#{langBean.msg('relation.otherKindsHint')}</div>
             </div>
 
@@ -116,23 +117,33 @@
                     </div>
                 </div>
                 <div class="ptc-drawer-field">
+                    <label class="ptc-drawer-label" for="fieldEditForm:relationOwnMin">#{langBean.msg('relation.rules.ownCount')}</label>
                     <div class="ptc-checkbox-row">
-                        <p:selectBooleanCheckbox id="relationOwnUnique" value="#{relationFieldDrawerBean.ownUnique}"/>
-                        <p:outputLabel for="relationOwnUnique" value="#{langBean.msg('relation.rules.ownUnique')}"/>
+                        <p:outputLabel for="relationOwnMin" value="#{langBean.msg('relation.rules.min')}"/>
+                        <p:spinner id="relationOwnMin" value="#{relationFieldDrawerBean.ownMin}" min="0" size="3"/>
+                        <p:outputLabel for="relationOwnMax" value="#{langBean.msg('relation.rules.max')}"/>
+                        <p:spinner id="relationOwnMax" value="#{relationFieldDrawerBean.ownMax}" min="1" size="3"
+                                   placeholder="#{langBean.msg('relation.rules.noLimit')}"/>
                     </div>
+                    <div class="ptc-field-hint">#{langBean.msg('relation.rules.countHint')}</div>
                 </div>
                 <h:panelGroup rendered="#{not relationFieldDrawerBean.symmetric}" layout="block" styleClass="ptc-drawer-field">
+                    <label class="ptc-drawer-label" for="fieldEditForm:relationOtherMin">#{langBean.msg('relation.rules.otherCount')}</label>
                     <div class="ptc-checkbox-row">
-                        <p:selectBooleanCheckbox id="relationOtherUnique" value="#{relationFieldDrawerBean.otherUnique}"/>
-                        <p:outputLabel for="relationOtherUnique" value="#{langBean.msg('relation.rules.otherUnique')}"/>
+                        <p:outputLabel for="relationOtherMin" value="#{langBean.msg('relation.rules.min')}"/>
+                        <p:spinner id="relationOtherMin" value="#{relationFieldDrawerBean.otherMin}" min="0" size="3"/>
+                        <p:outputLabel for="relationOtherMax" value="#{langBean.msg('relation.rules.max')}"/>
+                        <p:spinner id="relationOtherMax" value="#{relationFieldDrawerBean.otherMax}" min="1" size="3"
+                                   placeholder="#{langBean.msg('relation.rules.noLimit')}"/>
                     </div>
                 </h:panelGroup>
 
                 <div class="ptc-drawer-field">
                     <label class="ptc-drawer-label" for="fieldEditForm:relationRuleKinds">#{langBean.msg('relation.otherKinds')}</label>
-                    <p:selectManyCheckbox id="relationRuleKinds" value="#{relationFieldDrawerBean.otherKinds}" layout="responsive" columns="2">
+                    <p:selectOneMenu id="relationRuleKinds" value="#{relationFieldDrawerBean.otherKind}" styleClass="w-full">
+                        <f:selectItem itemLabel="#{langBean.msg('relation.otherKind.any')}" itemValue="" noSelectionOption="true"/>
                         <f:selectItems value="#{relationFieldDrawerBean.kindOptions}" var="k" itemLabel="#{k.label}" itemValue="#{k.value}"/>
-                    </p:selectManyCheckbox>
+                    </p:selectOneMenu>
                     <div class="ptc-field-hint">#{langBean.msg('relation.otherKindsHint')}</div>
                 </div>
 

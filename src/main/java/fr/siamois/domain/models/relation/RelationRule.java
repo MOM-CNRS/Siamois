@@ -52,13 +52,28 @@ public class RelationRule {
     @Column(name = "no_cycle", nullable = false)
     private boolean noCycle;
 
-    /** A record has at most one link on the source side (it points to one record at most). */
-    @Column(name = "source_unique", nullable = false)
-    private boolean sourceUnique;
+    /** The fewest links a record has on the source side: an indication, never refused when writing. */
+    @Column(name = "source_min", nullable = false)
+    private int sourceMin;
 
-    /** A record has at most one link on the target side (one record at most points to it). */
-    @Column(name = "target_unique", nullable = false)
-    private boolean targetUnique;
+    /** The most links a record has on the source side (it points to that many records at most); null: no limit. */
+    @Column(name = "source_max")
+    private Integer sourceMax;
+
+    /** The fewest links a record has on the target side: an indication, never refused when writing. */
+    @Column(name = "target_min", nullable = false)
+    private int targetMin;
+
+    /** The most links a record has on the target side (that many records at most point to it); null: no limit. */
+    @Column(name = "target_max")
+    private Integer targetMax;
+
+    /**
+     * Links between two projects are accepted. Meaningful for the institution and platform scopes only: a link
+     * between two projects obeys no project's rules. Links to a place need no such rule.
+     */
+    @Column(name = "cross_project", nullable = false)
+    private boolean crossProject;
 
     public boolean isPlatformDefault() {
         return institution == null && actionUnit == null;

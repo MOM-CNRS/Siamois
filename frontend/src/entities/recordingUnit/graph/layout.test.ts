@@ -79,7 +79,7 @@ describe("layoutGraph", () => {
   });
 
   it("names the relation on each detailed line to the center, unless the relation has a type of its own", () => {
-    const g = graph({ parents: zone([ref("1")]), anterior: zone([ref("3", { qualifier: { concept: { label: "recoupe" } } })]) });
+    const g = graph({ parents: zone([ref("1")]), anterior: zone([ref("3", { link: { qualifier: { label: "recoupe" } } })]) });
     const label = (id: string) => detail(g, labels).edges.find((e) => e.target === id)!.label;
     expect(label("parents:1")).toBe("P");
     expect(label("anterior:3")).toBe("recoupe");
@@ -123,7 +123,7 @@ describe("layoutGraph", () => {
 
   it("labels a stratigraphic edge with its type and flags the uncertain ones", () => {
     const { edges } = detail(graph({
-      anterior: zone([ref("3", { qualifier: { concept: { label: "recoupe" }, uncertain: true } })]),
+      anterior: zone([ref("3", { link: { qualifier: { label: "recoupe" }, uncertain: true } })]),
     }), labels);
     expect(edges).toHaveLength(1);
     expect(edges[0].label).toBe("recoupe ?");
@@ -203,7 +203,7 @@ describe("layoutGraph", () => {
 
   describe("links", () => {
     it("carries the center's relation with each unit, from the center, saying what it is by the zone's title", () => {
-      const g = graph({ parents: zone([ref("1")]), anterior: zone([ref("3", { qualifier: { concept: { label: "recoupe" } } })]), synchronous: zone([ref("5")]) });
+      const g = graph({ parents: zone([ref("1")]), anterior: zone([ref("3", { link: { qualifier: { label: "recoupe" } } })]), synchronous: zone([ref("5")]) });
       const links = detail(g, labels).links;
       const link = (target: string) => links.find((l) => l.source === "unit:42" && l.target === target)!;
       expect([link("parents:1").kind, link("parents:1").phrase, link("parents:1").label]).toEqual(["hierarchy", "P", undefined]);
