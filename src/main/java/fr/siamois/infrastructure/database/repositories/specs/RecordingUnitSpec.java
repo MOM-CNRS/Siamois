@@ -108,12 +108,12 @@ public class RecordingUnitSpec {
 
     @NonNull
     public static Specification<RecordingUnit> orderByParentsCount(Sort.Direction direction) {
-        return orderByCollectionSize(PARENTS_FILTER, direction);
+        return RelationLinkSpecs.orderByLinkCount(fr.siamois.domain.services.recordingunit.RecordingUnitHierarchy::systemDefinitionIdsOf, fr.siamois.domain.models.relation.RelationEndKind.RECORDING_UNIT, true, direction);
     }
 
     @NonNull
     public static Specification<RecordingUnit> orderByChildrenCount(Sort.Direction direction) {
-        return orderByCollectionSize(CHILDREN_FILTER, direction);
+        return RelationLinkSpecs.orderByLinkCount(fr.siamois.domain.services.recordingunit.RecordingUnitHierarchy::systemDefinitionIdsOf, fr.siamois.domain.models.relation.RelationEndKind.RECORDING_UNIT, false, direction);
     }
 
     @NonNull
@@ -252,13 +252,13 @@ public class RecordingUnitSpec {
 
     @NonNull
     public static Specification<RecordingUnit> unitIsRoot() {
-        return ((root, query, criteriaBuilder) -> criteriaBuilder.isEmpty(root.get(PARENTS_FILTER)));
+        return RelationLinkSpecs.hasNoParent(fr.siamois.domain.services.recordingunit.RecordingUnitHierarchy::systemDefinitionIdsOf, fr.siamois.domain.models.relation.RelationEndKind.RECORDING_UNIT);
     }
 
     /** The root of a tree inside a context: none of its parents is in {@code scope} (see {@link HierarchySpecs#hasNoParentIn}). */
     @NonNull
     public static Specification<RecordingUnit> hasNoParentIn(Specification<RecordingUnit> scope) {
-        return HierarchySpecs.hasNoParentIn(RecordingUnit.class, CHILDREN_FILTER, scope);
+        return RelationLinkSpecs.hasNoParentIn(RecordingUnit.class, fr.siamois.domain.services.recordingunit.RecordingUnitHierarchy::definitionIdsOf, fr.siamois.domain.models.relation.RelationEndKind.RECORDING_UNIT, scope, ACTION_UNIT_FILTER);
     }
 
     @NonNull
@@ -273,40 +273,22 @@ public class RecordingUnitSpec {
      */
     @NonNull
     public static Specification<RecordingUnit> isChildOf(List<Long> parentIds) {
-        return (root, query, cb) -> {
-            Subquery<Long> children = query.subquery(Long.class);
-            Root<RecordingUnit> child = children.from(RecordingUnit.class);
-            Join<RecordingUnit, RecordingUnit> parent = child.join(PARENTS_FILTER);
-            children.select(child.get("id")).where(parent.get("id").in(parentIds));
-            return root.get("id").in(children);
-        };
+        return RelationLinkSpecs.hasParentAmong(fr.siamois.domain.services.recordingunit.RecordingUnitHierarchy::systemDefinitionIdsOf, fr.siamois.domain.models.relation.RelationEndKind.RECORDING_UNIT, parentIds);
     }
 
     /** Recording units having one of {@code childIds} among their children — see {@link #isChildOf}. */
     @NonNull
     public static Specification<RecordingUnit> isParentOf(List<Long> childIds) {
-        return (root, query, cb) -> {
-            Subquery<Long> parents = query.subquery(Long.class);
-            Root<RecordingUnit> parent = parents.from(RecordingUnit.class);
-            Join<RecordingUnit, RecordingUnit> child = parent.join(CHILDREN_FILTER);
-            parents.select(parent.get("id")).where(child.get("id").in(childIds));
-            return root.get("id").in(parents);
-        };
+        return RelationLinkSpecs.hasChildAmong(fr.siamois.domain.services.recordingunit.RecordingUnitHierarchy::systemDefinitionIdsOf, fr.siamois.domain.models.relation.RelationEndKind.RECORDING_UNIT, childIds);
     }
 
     /**
-     * Direct children of {@code parentId} (recording_unit_hierarchy). An {@code IN} subquery, not a
+     * Direct children of {@code parentId} (relation_link). An {@code IN} subquery, not a
      * join, like {@link #isChildOf}: compatible with every sort.
      */
     @NonNull
     public static Specification<RecordingUnit> hasParent(long parentId) {
-        return (root, query, cb) -> {
-            Subquery<Long> children = query.subquery(Long.class);
-            Root<RecordingUnit> parent = children.from(RecordingUnit.class);
-            Join<RecordingUnit, RecordingUnit> child = parent.join(CHILDREN_FILTER);
-            children.select(child.get("id")).where(cb.equal(parent.get("id"), parentId));
-            return root.get("id").in(children);
-        };
+        return RelationLinkSpecs.hasParent(fr.siamois.domain.services.recordingunit.RecordingUnitHierarchy::definitionIdsOf, fr.siamois.domain.models.relation.RelationEndKind.RECORDING_UNIT, parentId);
     }
 
     /** Recording units attached to phase {@code phaseId} (recording_unit_phase), same subquery form as {@link #hasParent}. */

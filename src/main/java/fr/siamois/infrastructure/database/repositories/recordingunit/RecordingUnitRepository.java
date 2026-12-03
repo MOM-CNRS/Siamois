@@ -4,8 +4,6 @@ package fr.siamois.infrastructure.database.repositories.recordingunit;
 import fr.siamois.domain.models.institution.Institution;
 import fr.siamois.domain.models.recordingunit.RecordingUnit;
 import jakarta.transaction.Transactional;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -89,65 +87,7 @@ public interface RecordingUnitRepository extends CrudRepository<RecordingUnit, L
         """, nativeQuery = true)
     List<Object[]> countRelationshipsByIds(@Param("ids") List<Long> ids);
 
-    /**
-     * Parent/child edges of a whole page of units in a single query, for in-memory grouping — avoids
-     * one {@link #findParentsOf} call per row.
-     */
-    @Query(value = """
-        SELECT h.fk_child_id AS owner_id, h.fk_parent_id AS related_id
-        FROM recording_unit_hierarchy h
-        WHERE h.fk_child_id IN (:childIds)
-        """, nativeQuery = true)
-    List<Object[]> findParentEdges(@Param("childIds") Collection<Long> childIds);
-
-    /**
-     * Parent/child edges of a whole page of units in a single query, for in-memory grouping — avoids
-     * one {@link #findChildrensOf} call per row.
-     */
-    @Query(value = """
-        SELECT h.fk_parent_id AS owner_id, h.fk_child_id AS related_id
-        FROM recording_unit_hierarchy h
-        WHERE h.fk_parent_id IN (:parentIds)
-        """, nativeQuery = true)
-    List<Object[]> findChildEdges(@Param("parentIds") Collection<Long> parentIds);
-
-    /** How many units are below {@code unitId}, at any depth (each counted once, however many routes lead to it). */
-    @Query(value = """
-        WITH RECURSIVE below(id) AS (
-            SELECT h.fk_child_id FROM recording_unit_hierarchy h WHERE h.fk_parent_id = :unitId
-            UNION
-            SELECT h.fk_child_id FROM recording_unit_hierarchy h JOIN below b ON h.fk_parent_id = b.id
-        )
-        SELECT COUNT(*) FROM below
-        """, nativeQuery = true)
-    long countDescendants(@Param("unitId") Long unitId);
-
-    /** Same, counting only the units in {@code ids} (the matches of a search). */
-    @Query(value = """
-        WITH RECURSIVE below(id) AS (
-            SELECT h.fk_child_id FROM recording_unit_hierarchy h WHERE h.fk_parent_id = :unitId
-            UNION
-            SELECT h.fk_child_id FROM recording_unit_hierarchy h JOIN below b ON h.fk_parent_id = b.id
-        )
-        SELECT COUNT(*) FROM below WHERE id IN (:ids)
-        """, nativeQuery = true)
-    long countDescendantsAmong(@Param("unitId") Long unitId, @Param("ids") Collection<Long> ids);
-
-    @Query(value = """
-        SELECT h.fk_child_id, COUNT(*)
-        FROM recording_unit_hierarchy h
-        WHERE h.fk_child_id IN (:ids)
-        GROUP BY h.fk_child_id
-        """, nativeQuery = true)
-    List<Object[]> countParentsByIds(@Param("ids") Collection<Long> ids);
-
-    @Query(value = """
-        SELECT h.fk_parent_id, COUNT(*)
-        FROM recording_unit_hierarchy h
-        WHERE h.fk_parent_id IN (:ids)
-        GROUP BY h.fk_parent_id
-        """, nativeQuery = true)
-    List<Object[]> countChildrenByIds(@Param("ids") Collection<Long> ids);
+    long countByIdIn(Collection<Long> ids);
 
     @Query(
             value = "UPDATE recording_unit SET fk_type = :type WHERE recording_unit.recording_unit_id IN (:ids)",
@@ -234,72 +174,6 @@ public interface RecordingUnitRepository extends CrudRepository<RecordingUnit, L
     );
 
     @Query(
-            nativeQuery = true,
-            value = "WITH ranked_labels AS ( " +
-                    "    SELECT " +
-                    "        l.fk_concept_id, " +
-                    "        l.label_value, " +
-                    "        l.lang_code, " +
-                    "        ROW_NUMBER() OVER ( " +
-                    "            PARTITION BY l.fk_concept_id " +
-                    "            ORDER BY  " +
-                    "                CASE  " +
-                    "                    WHEN l.lang_code = :langCode THEN 1 " +
-                    "                    WHEN l.lang_code = 'en' THEN 2 " +
-                    "                    ELSE 3 " +
-                    "                END " +
-                    "        ) AS rank " +
-                    "    FROM label l " +
-                    ") " +
-                    "SELECT " +
-                    "    ru.*, " +
-                    "    rl.label_value AS c_label " +
-                    "FROM recording_unit ru " +
-                    "LEFT JOIN concept c ON ru.fk_type = c.concept_id " +
-                    "LEFT JOIN recording_unit_hierarchy ruh ON ru.recording_unit_id = ruh.fk_child_id " +
-                    "LEFT JOIN ranked_labels rl ON c.concept_id = rl.fk_concept_id AND rl.rank = 1 " +
-                    "WHERE ruh.fk_parent_id = :parentId " +
-                    "  AND (CAST(:fullIdentifier AS TEXT) IS NULL OR LOWER(ru.full_identifier) LIKE LOWER(CONCAT('%', CAST(:fullIdentifier AS TEXT), '%'))) " +
-                    "  AND (CAST(:typeIds AS BIGINT[]) IS NULL OR ru.fk_type IN (:typeIds)) " +
-                    "  AND (CAST(:global AS TEXT) IS NULL OR LOWER(ru.full_identifier) LIKE LOWER(CONCAT('%', CAST(:global AS TEXT), '%'))  " +
-                    "                                     OR LOWER(rl.label_value) LIKE LOWER(CONCAT('%', CAST(:global AS TEXT), '%'))) ",
-            countQuery = "WITH ranked_labels AS ( " +
-                    "    SELECT " +
-                    "        l.fk_concept_id, " +
-                    "        l.label_value, " +
-                    "        l.lang_code, " +
-                    "        ROW_NUMBER() OVER ( " +
-                    "            PARTITION BY l.fk_concept_id " +
-                    "            ORDER BY  " +
-                    "                CASE  " +
-                    "                    WHEN l.lang_code = :langCode THEN 1 " +
-                    "                    WHEN l.lang_code = 'en' THEN 2 " +
-                    "                    ELSE 3 " +
-                    "                END " +
-                    "        ) AS rank " +
-                    "    FROM label l " +
-                    ") " +
-                    "SELECT " +
-                    "    ru.*, " +
-                    "    rl.label_value AS c_label " +
-                    "FROM recording_unit ru " +
-                    "LEFT JOIN concept c ON ru.fk_type = c.concept_id " +
-                    "LEFT JOIN recording_unit_hierarchy ruh ON ru.recording_unit_id = ruh.fk_child_id " +
-                    "LEFT JOIN ranked_labels rl ON c.concept_id = rl.fk_concept_id AND rl.rank = 1 " +
-                    "WHERE ruh.fk_parent_id = :parentId " +
-                    "  AND (CAST(:fullIdentifier AS TEXT) IS NULL OR LOWER(ru.full_identifier) LIKE LOWER(CONCAT('%', CAST(:fullIdentifier AS TEXT), '%'))) " +
-                    "  AND (CAST(:typeIds AS BIGINT[]) IS NULL OR ru.fk_type IN (:typeIds)) " +
-                    "  AND (CAST(:global AS TEXT) IS NULL OR LOWER(ru.full_identifier) LIKE LOWER(CONCAT('%', CAST(:global AS TEXT), '%'))  " +
-                    "                                     OR LOWER(rl.label_value) LIKE LOWER(CONCAT('%', CAST(:global AS TEXT), '%'))) "
-    )
-    Page<RecordingUnit> findAllByParentAndByFullIdentifierContainingAndByTypesAndByGlobalContaining(@Param("parentId") Long parentId,
-                                                                                                         @Param("fullIdentifier") String fullIdentifier,
-                                                                                                         @Param("typeIds") Long[] typeIds,
-                                                                                                         @Param("global") String global,
-                                                                                                         @Param("langCode") String langCode,
-                                                                                                         Pageable pageable);
-
-    @Query(
             value = "SELECT ru.* " +
                     "FROM recording_unit ru " +
                     "JOIN action_unit au ON ru.fk_action_unit_id = au.action_unit_id " +
@@ -345,90 +219,9 @@ public interface RecordingUnitRepository extends CrudRepository<RecordingUnit, L
     @Query("select ru.actionUnit.id, count(ru) from RecordingUnit ru where ru.actionUnit.id in :ids group by ru.actionUnit.id")
     List<Object[]> countRecordingUnitsGroupedByActionUnitIds(@Param("ids") List<Long> ids);
 
-    @Query(value = """
-    SELECT ru.*
-    FROM recording_unit ru
-    WHERE ru.fk_institution_id = :institutionId
-      AND NOT EXISTS (
-          SELECT 1
-          FROM recording_unit_hierarchy h
-          WHERE h.fk_child_id = ru.recording_unit_id
-      )
-    ORDER BY ru.creation_time DESC, ru.recording_unit_id DESC
-    """, nativeQuery = true)
-    List<RecordingUnit> findRootsByInstitution(@Param("institutionId") Long institutionId);
-
-    @Query(value = """
-    SELECT ru.*
-    FROM recording_unit ru
-    JOIN recording_unit_hierarchy h
-      ON h.fk_child_id = ru.recording_unit_id
-    WHERE ru.fk_institution_id = :institutionId
-      AND h.fk_parent_id = :parentId
-    ORDER BY ru.creation_time DESC, ru.recording_unit_id DESC
-    """, nativeQuery = true)
-    List<RecordingUnit> findChildrenByParentAndInstitution(@Param("parentId") Long parentId,
-                                                           @Param("institutionId") Long institutionId);
-
-    @Query(
-            nativeQuery = true,
-            value = "SELECT DISTINCT su.* FROM recording_unit su " +
-                    "JOIN recording_unit_hierarchy sh ON sh.fk_parent_id = su.recording_unit_id " +
-                    "WHERE sh.fk_child_id = :recordingUnitId"
-    )
-    Set<RecordingUnit> findParentsOf(Long recordingUnitId);
-
-
-    @Query(value = """
-    SELECT ru.*
-    FROM recording_unit ru
-    WHERE ru.fk_action_unit_id = :actionId
-      AND NOT EXISTS (
-          SELECT 1
-          FROM recording_unit_hierarchy h
-          WHERE h.fk_child_id = ru.recording_unit_id
-      )
-    ORDER BY ru.creation_time DESC, ru.recording_unit_id DESC
-    """, nativeQuery = true)
-    List<RecordingUnit> findRootsByAction(@Param("actionId") Long actionId);
-
 
     @NonNull
     List<RecordingUnit> findByFullIdentifierAndActionUnitId(String fullIdentifier, Long actionUnitId);
-
-    @Query(value = """
-    SELECT COUNT(1) > 0
-    FROM recording_unit ru
-    JOIN recording_unit_hierarchy h ON h.fk_child_id = ru.recording_unit_id
-    WHERE ru.fk_institution_id = :institutionId
-      AND h.fk_parent_id = :parentId
-    """, nativeQuery = true)
-    boolean existsChildrenByParentAndInstitution(@Param("parentId") Long parentId,
-                                                 @Param("institutionId") Long institutionId);
-
-    @Query(value = """
-    SELECT COUNT(1) > 0
-    FROM recording_unit ru
-    WHERE ru.fk_institution_id = :institutionId
-      AND NOT EXISTS (
-          SELECT 1
-          FROM recording_unit_hierarchy h
-          WHERE h.fk_child_id = ru.recording_unit_id
-      )
-    """, nativeQuery = true)
-    boolean existsRootChildrenByInstitution(@Param("institutionId") Long institutionId);
-
-    @Query(value = """
-    SELECT COUNT(1) > 0
-    FROM recording_unit ru
-    WHERE ru.fk_action_unit_id = :actionId
-      AND NOT EXISTS (
-          SELECT 1
-          FROM recording_unit_hierarchy h
-          WHERE h.fk_child_id = ru.recording_unit_id
-      )
-    """, nativeQuery = true)
-    boolean existsRootChildrenByAction(Long actionId);
 
     Optional<RecordingUnit> findFirstByActionUnitIdAndCreationTimeAfterOrderByCreationTimeAsc(
             Long actionUnitId,
@@ -441,43 +234,6 @@ public interface RecordingUnitRepository extends CrudRepository<RecordingUnit, L
     Optional<RecordingUnit> findFirstByActionUnitIdOrderByCreationTimeAsc(Long actionUnitId);  // oldest
 
     Optional<RecordingUnit> findFirstByActionUnitIdOrderByCreationTimeDesc(Long actionUnitId);
-
-    @Query(nativeQuery = true, value = """
-    SELECT ru.*
-    FROM recording_unit ru
-    JOIN recording_unit_hierarchy ruh ON ru.recording_unit_id = ruh.fk_child_id
-    WHERE ruh.fk_parent_id = :parentRecordingUnitId
-""")
-    List<RecordingUnit> findChildrensOf(Long parentRecordingUnitId);
-
-    @Query(value = """
-            WITH RECURSIVE ascend(id) AS (
-                SELECT seed FROM unnest(CAST(:seedIds AS BIGINT[])) AS seed
-                UNION
-                SELECT h.fk_parent_id
-                FROM recording_unit_hierarchy h JOIN ascend a ON h.fk_child_id = a.id
-            )
-            SELECT id FROM ascend
-            """, nativeQuery = true)
-    List<Long> findAncestorClosure(@Param("seedIds") Long[] seedIds);
-
-    /** Among {@code parentIds}, those having at least one child (the tree's expand arrows). */
-    @Query(nativeQuery = true, value = """
-            SELECT DISTINCT h.fk_parent_id
-            FROM recording_unit_hierarchy h
-            WHERE h.fk_parent_id IN (:parentIds)
-            """)
-    List<Long> findParentIdsHavingChildren(@Param("parentIds") java.util.Collection<Long> parentIds);
-
-    /** Same, counting only the children in {@code childIds} (a search keeps the matches and their ancestors). */
-    @Query(nativeQuery = true, value = """
-            SELECT DISTINCT h.fk_parent_id
-            FROM recording_unit_hierarchy h
-            WHERE h.fk_parent_id IN (:parentIds)
-              AND h.fk_child_id IN (:childIds)
-            """)
-    List<Long> findParentIdsHavingChildrenAmong(@Param("parentIds") java.util.Collection<Long> parentIds,
-                                                @Param("childIds") java.util.Collection<Long> childIds);
 
 
     @Query("SELECT ru FROM RecordingUnit ru " +

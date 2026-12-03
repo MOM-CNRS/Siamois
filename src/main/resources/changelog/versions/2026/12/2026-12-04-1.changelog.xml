@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!--
+    EXPERIMENT (lot 2, recording units only; docs/mesures-hierarchie-relation.md): the hierarchy of the recording units
+    ("fait partie de" -319 / "contient" -320) as a simple, hierarchical relation on relation_link. Source = parent,
+    target = child. recording_unit_hierarchy is NOT dropped: it is no longer read nor written by the prototype, so
+    going back is possible. Every changeSet can run again without effect.
+    -->
+
+    <changeSet id="2026-12-04-1-ru-hierarchy-system-fields" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.custom_field (custom_field_id, answer_type, label, is_system_field, value_binding, field_code)
+            SELECT v.id, 'SELECT_MULTIPLE_RECORDING_UNIT', v.label, true, v.binding, v.code
+            FROM (VALUES (-319, 'common.field.parents', 'parents', 'SIARU.PARENTS'),
+                         (-320, 'common.field.children', 'children', 'SIARU.CHILDREN'))
+                 AS v(id, label, binding, code)
+            WHERE NOT EXISTS (SELECT 1 FROM public.custom_field f WHERE f.custom_field_id = v.id);
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-04-1-ru-hierarchy-definition" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.relation_definition (fk_source_field_id, fk_target_field_id, kind, is_symmetric, is_hierarchical)
+            SELECT -320, -319, 'SIMPLE', false, true
+            WHERE NOT EXISTS (SELECT 1 FROM public.relation_definition WHERE fk_source_field_id = -320);
+
+            DO $do$
+            DECLARE
+                v_def  bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -320);
+                v_rule bigint;
+            BEGIN
+                SELECT relation_rule_id INTO v_rule FROM public.relation_rule
+                WHERE fk_relation_definition_id = v_def AND fk_institution_id IS NULL;
+                IF v_rule IS NULL THEN
+                    INSERT INTO public.relation_rule (fk_relation_definition_id, no_cycle)
+                    VALUES (v_def, true) RETURNING relation_rule_id INTO v_rule;
+                    INSERT INTO public.relation_rule_kind (fk_relation_rule_id, side, kind)
+                    VALUES (v_rule, 'SOURCE', 'RECORDING_UNIT'), (v_rule, 'TARGET', 'RECORDING_UNIT');
+                END IF;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+
+    <!-- The takeover. Rows between two projects are counted and not taken over (the definition is project-scoped). -->
+    <changeSet id="2026-12-04-1-ru-hierarchy-takeover" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DO $do$
+            DECLARE
+                v_def bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -320);
+                v_inserted integer; v_total integer; v_skipped integer;
+            BEGIN
+                SELECT count(*) INTO v_total FROM public.recording_unit_hierarchy;
+                INSERT INTO public.relation_link (fk_relation_definition_id, fk_institution_id, fk_action_unit_id,
+                                                  source_kind, source_id, target_kind, target_id, uncertain, simple)
+                SELECT v_def, p.fk_institution_id, p.fk_action_unit_id,
+                       'RECORDING_UNIT', h.fk_parent_id, 'RECORDING_UNIT', h.fk_child_id, false, true
+                FROM public.recording_unit_hierarchy h
+                JOIN public.recording_unit p ON p.recording_unit_id = h.fk_parent_id
+                JOIN public.recording_unit c ON c.recording_unit_id = h.fk_child_id
+                WHERE p.fk_action_unit_id IS NOT NULL AND p.fk_action_unit_id = c.fk_action_unit_id
+                  AND h.fk_parent_id <> h.fk_child_id
+                ON CONFLICT DO NOTHING;
+                GET DIAGNOSTICS v_inserted = ROW_COUNT;
+                v_skipped := v_total - (SELECT count(*) FROM public.relation_link WHERE fk_relation_definition_id = v_def);
+                RAISE NOTICE 'RU hierarchy: % rows in the old table, % taken over now, % not taken over (two projects, no project or loop)',
+                    v_total, v_inserted, v_skipped;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

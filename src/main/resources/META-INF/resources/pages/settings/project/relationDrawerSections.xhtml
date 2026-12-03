@@ -48,11 +48,21 @@
             <h:panelGroup rendered="#{not relationFieldDrawerBean.draftSymmetric}" layout="block">
                 <div class="ptc-drawer-field">
                     <div class="ptc-checkbox-row">
-                        <p:selectBooleanCheckbox id="relationHierarchical" value="#{relationFieldDrawerBean.draftHierarchical}"/>
+                        <p:selectBooleanCheckbox id="relationHierarchical" value="#{relationFieldDrawerBean.draftHierarchical}">
+                            <p:ajax process="@this draftName draftDescription relationOtherKinds" update=":fieldEditForm:relationBlock"/>
+                        </p:selectBooleanCheckbox>
                         <p:outputLabel for="relationHierarchical" value="#{langBean.msg('relation.hierarchical')}"/>
                     </div>
                     <div class="ptc-field-hint">#{langBean.msg('relation.hierarchicalHint')}</div>
                 </div>
+                <h:panelGroup layout="block" styleClass="ptc-drawer-field" rendered="#{relationFieldDrawerBean.draftHierarchical}">
+                    <label class="ptc-drawer-label" for="fieldEditForm:relationHierarchyRole">#{langBean.msg('relation.hierarchy.role')}</label>
+                    <p:selectOneRadio id="relationHierarchyRole" value="#{relationFieldDrawerBean.draftHierarchyRole}" layout="pageDirection">
+                        <f:selectItem itemValue="children" itemLabel="#{langBean.msg('relation.hierarchy.role.children')}"/>
+                        <f:selectItem itemValue="parent" itemLabel="#{langBean.msg('relation.hierarchy.role.parent')}"/>
+                    </p:selectOneRadio>
+                    <div class="ptc-field-hint">#{langBean.msg('relation.hierarchy.roleHint')}</div>
+                </h:panelGroup>
                 <div class="ptc-drawer-field">
                     <label class="ptc-drawer-label" for="fieldEditForm:relationMirrorLabel">#{langBean.msg('relation.mirrorLabel')}</label>
                     <p:inputText id="relationMirrorLabel" value="#{relationFieldDrawerBean.draftMirrorLabel}" style="width:100%"
@@ -83,7 +93,9 @@
                     </div>
                     <h:panelGroup rendered="#{not relationFieldDrawerBean.symmetric}" layout="block" styleClass="ptc-drawer-field">
                         <div class="ptc-checkbox-row">
-                            <p:selectBooleanCheckbox id="relationIdentityHierarchical" value="#{relationFieldDrawerBean.identityHierarchical}"/>
+                            <p:selectBooleanCheckbox id="relationIdentityHierarchical" value="#{relationFieldDrawerBean.identityHierarchical}">
+                                <p:ajax process="@this" update=":fieldEditForm:drawerContent"/>
+                            </p:selectBooleanCheckbox>
                             <p:outputLabel for="relationIdentityHierarchical" value="#{langBean.msg('relation.hierarchical')}"/>
                         </div>
                     </h:panelGroup>
@@ -109,13 +121,17 @@
                     </ui:repeat>
                 </h:panelGroup>
 
-                <div class="ptc-drawer-field">
+                <h:panelGroup layout="block" styleClass="ptc-drawer-field" rendered="#{relationFieldDrawerBean.identityHierarchical}">
+                    <span class="ptc-drawer-label">#{langBean.msg('relation.hierarchy.role')}</span>
+                    <div class="ptc-readonly-value">#{relationFieldDrawerBean.hierarchyRoleLabel}</div>
+                    <div class="ptc-field-hint">#{langBean.msg('relation.hierarchy.loopsHint')}</div>
+                </h:panelGroup>
+                <h:panelGroup layout="block" styleClass="ptc-drawer-field" rendered="#{not relationFieldDrawerBean.identityHierarchical}">
                     <div class="ptc-checkbox-row">
-                        <p:selectBooleanCheckbox id="relationNoCycle" value="#{relationFieldDrawerBean.noCycle}"
-                                                 disabled="#{relationFieldDrawerBean.identityHierarchical}"/>
+                        <p:selectBooleanCheckbox id="relationNoCycle" value="#{relationFieldDrawerBean.noCycle}"/>
                         <p:outputLabel for="relationNoCycle" value="#{langBean.msg('relation.rules.noCycle')}"/>
                     </div>
-                </div>
+                </h:panelGroup>
                 <div class="ptc-drawer-field">
                     <label class="ptc-drawer-label" for="fieldEditForm:relationOwnMin">#{langBean.msg('relation.rules.ownCount')}</label>
                     <div class="ptc-checkbox-row">

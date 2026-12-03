@@ -43,6 +43,24 @@ public class RelationLinkQueries {
             SELECT EXISTS (SELECT 1 FROM reached WHERE kind = :to_kind AND id = :to_id)
             """;
 
+    /**
+     * The same question asked from the other end: does (:to_kind, :to_id) lie among the ancestors of (:from_kind,
+     * :from_id)? On a hierarchy a record has few parents but possibly thousands of descendants, so walking up is
+     * the cheap direction (docs/mesures-hierarchie-relation.md).
+     */
+    private static final String REACHES_UPWARD_SQL = """
+            WITH RECURSIVE reached(kind, id) AS (
+                SELECT CAST(:from_kind AS varchar(32)), CAST(:from_id AS bigint)
+              UNION
+                SELECT l.source_kind, l.source_id
+                FROM reached r
+                JOIN relation_link l ON l.target_kind = r.kind AND l.target_id = r.id
+                WHERE l.fk_relation_definition_id IN (:definition)
+                  AND (NOT :certain_only OR NOT l.uncertain)
+            )
+            SELECT EXISTS (SELECT 1 FROM reached WHERE kind = :to_kind AND id = :to_id)
+            """;
+
     /** The links of :definition in :projects that lie on a cycle: those whose target leads back to their source. */
     private static final String LINKS_IN_CYCLES_SQL = """
             WITH RECURSIVE walk(link_id, start_kind, start_id, kind, id) AS (
@@ -87,6 +105,32 @@ public class RelationLinkQueries {
                 .setParameter("to_kind", toKind.name())
                 .setParameter("to_id", toId)
                 .setParameter(DEFINITION, definitionId)
+                .setParameter("certain_only", certainOnly)
+                .getSingleResult();
+        return Boolean.TRUE.equals(result);
+    }
+
+    /**
+     * Same answer as {@link #reaches}, walking the links backwards: whether {@code fromKind/fromId} is reachable from
+     * {@code toKind/toId}. For a hierarchical definition, ask it as (new source, new target) instead of (target, source).
+     */
+    public boolean reachedFromUpward(long definitionId, RelationEndKind fromKind, long fromId, RelationEndKind toKind, long toId,
+                                     boolean certainOnly) {
+        return reachedFromUpward(List.of(definitionId), fromKind, fromId, toKind, toId, certainOnly);
+    }
+
+    /**
+     * Same, over several definitions at once: the hierarchy is one, whichever fields declare it, so a loop is a loop
+     * through any of the hierarchical definitions.
+     */
+    public boolean reachedFromUpward(Collection<Long> definitionIds, RelationEndKind fromKind, long fromId, RelationEndKind toKind,
+                                     long toId, boolean certainOnly) {
+        Object result = entityManager.createNativeQuery(REACHES_UPWARD_SQL)
+                .setParameter("from_kind", fromKind.name())
+                .setParameter("from_id", fromId)
+                .setParameter("to_kind", toKind.name())
+                .setParameter("to_id", toId)
+                .setParameter(DEFINITION, definitionIds)
                 .setParameter("certain_only", certainOnly)
                 .getSingleResult();
         return Boolean.TRUE.equals(result);

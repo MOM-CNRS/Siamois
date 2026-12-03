@@ -24,13 +24,13 @@ import java.util.Optional;
 public enum RelationField implements RelationSource {
 
     RECORDING_UNIT_PARENTS(RecordingUnit.class, "parents",
-            "SELECT h.fk_child_id AS owner_id, h.fk_parent_id AS target_id, " + NoQualifier.COLUMNS
-                    + " FROM recording_unit_hierarchy h",
+            "SELECT h.target_id AS owner_id, h.source_id AS target_id, " + NoQualifier.COLUMNS
+                    + " FROM relation_link h " + Hierarchy.UNITS,
             Target.RECORDING_UNIT, false),
 
     RECORDING_UNIT_CHILDREN(RecordingUnit.class, "children",
-            "SELECT h.fk_parent_id AS owner_id, h.fk_child_id AS target_id, " + NoQualifier.COLUMNS
-                    + " FROM recording_unit_hierarchy h",
+            "SELECT h.source_id AS owner_id, h.target_id AS target_id, " + NoQualifier.COLUMNS
+                    + " FROM relation_link h " + Hierarchy.UNITS,
             Target.RECORDING_UNIT, false),
 
     RECORDING_UNIT_FINDS(RecordingUnit.class, "specimenList",
@@ -223,6 +223,27 @@ public enum RelationField implements RelationSource {
         static final String BETWEEN_UNITS = "WHERE l.source_kind = 'RECORDING_UNIT' AND l.target_kind = 'RECORDING_UNIT' ";
 
         private Stratigraphy() {
+        }
+    }
+
+    /**
+     * The recording units' system hierarchy, on relation_link (docs/mesures-hierarchie-relation.md): the definition whose
+     * source field is -320, read once as an InitPlan.
+     */
+    static final String HIERARCHY_DEFINITION = "(SELECT d.relation_definition_id FROM relation_definition d "
+            + "WHERE d.fk_source_field_id = -320)";
+
+    /** Every simple hierarchical definition (system and additional fields; source = parent), as an InitPlan: the tree's. */
+    static final String HIERARCHICAL_DEFINITIONS = "(SELECT d.relation_definition_id FROM relation_definition d "
+            + "WHERE d.is_hierarchical AND d.kind = 'SIMPLE')";
+
+    static final class Hierarchy {
+        /** The "contient" field: the source (the parent) of the hierarchical definition. */
+        static final long CHILDREN_FIELD = -320L;
+        static final String UNITS = "WHERE h.fk_relation_definition_id = " + HIERARCHY_DEFINITION + " "
+                + "AND h.source_kind = 'RECORDING_UNIT' AND h.target_kind = 'RECORDING_UNIT'";
+
+        private Hierarchy() {
         }
     }
 

@@ -69,11 +69,8 @@ public class EntityLinkGuard {
 
     private static final Map<Kind, List<Link>> LINKS = Map.of(
             Kind.RECORDING_UNIT, List.of(
-                    new Link("des unités parentes", PREFIX + "recording_unit_hierarchy WHERE fk_child_id = :id",
-                            PARENT_ALONGSIDE),
-                    new Link("des unités filles", PREFIX + "recording_unit_hierarchy WHERE fk_parent_id = :id",
-                            CHILD_ALONGSIDE),
-                    new Link("des fiches reliées (stratigraphie ou autre relation)", PREFIX + "relation_link "
+                    // The hierarchy of the units is in relation_link too: this one link covers it.
+                    new Link("des fiches reliées (hiérarchie, stratigraphie ou autre relation)", PREFIX + "relation_link "
                             + "WHERE ((source_kind = 'RECORDING_UNIT' AND source_id = :id) "
                             + "OR (target_kind = 'RECORDING_UNIT' AND target_id = :id))",
                             "source_kind = 'RECORDING_UNIT' AND target_kind = 'RECORDING_UNIT' "

@@ -24,6 +24,7 @@ import java.util.function.Function;
 public class RecordingUnitSortFilterService {
 
     private final RecordingUnitRepository recordingUnitRepository;
+    private final RecordingUnitHierarchy hierarchy;
 
     private record FilterBinding(String column, Function<FilterDTO, Specification<RecordingUnit>> toSpec) {}
 
@@ -142,7 +143,7 @@ public class RecordingUnitSortFilterService {
                 .toList();
         Set<Long> closure = matchIds.isEmpty()
                 ? Collections.emptySet()
-                : new HashSet<>(recordingUnitRepository.findAncestorClosure(matchIds.toArray(Long[]::new)));
+                : new HashSet<>(hierarchy.ancestorClosure(matchIds));
         filters.setAncestorClosure(closure);
         filters.setMatchIds(new HashSet<>(matchIds));
         return closure;

@@ -85,6 +85,21 @@ class RelationFieldSettingsServiceTest {
     }
 
     @Test
+    void aHierarchicalFieldThatListsItsParentIsTheTargetSide() {
+        service.createRelationField(PROJECT, ConfigurableTable.UE, "Locus", "Contient", null,
+                new RelationFieldSettingsService.Draft(RelationKind.SIMPLE, false, true, "Contenu dans",
+                        List.of(RelationEndKind.RECORDING_UNIT), true), caller);
+
+        ArgumentCaptor<RelationDefinitionService.CreateRequest> request =
+                ArgumentCaptor.forClass(RelationDefinitionService.CreateRequest.class);
+        verify(definitionService).create(request.capture(), eq(PROJECT), eq(caller));
+        assertThat(request.getValue().ownerIsChild()).isTrue();
+        assertThat(request.getValue().defaultRules().kinds()).containsExactly(
+                new RelationRuleSet.AcceptedKind(RelationSide.TARGET, RelationEndKind.RECORDING_UNIT, null),
+                new RelationRuleSet.AcceptedKind(RelationSide.SOURCE, RelationEndKind.RECORDING_UNIT, null));
+    }
+
+    @Test
     void aSymmetricFieldHasNoMirrorAndListsEveryKindOnItsOneSide() {
         service.createRelationField(PROJECT, ConfigurableTable.UE, "Locus", "Contient", null,
                 new RelationFieldSettingsService.Draft(RelationKind.SIMPLE, true, false, "ignoré",

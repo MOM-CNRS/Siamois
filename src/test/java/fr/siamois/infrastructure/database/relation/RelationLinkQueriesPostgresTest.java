@@ -43,7 +43,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         "spring.jpa.hibernate.ddl-auto=validate"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import(RelationLinkQueries.class)
+@Import({RelationLinkQueries.class, fr.siamois.infrastructure.database.repositories.relation.RelationTreeQueries.class})
 class RelationLinkQueriesPostgresTest {
 
     private static final RelationEndKind UE = RelationEndKind.RECORDING_UNIT;
@@ -63,6 +63,8 @@ class RelationLinkQueriesPostgresTest {
 
     @Autowired
     private RelationLinkQueries queries;
+    @Autowired
+    private fr.siamois.infrastructure.database.repositories.relation.RelationTreeQueries tree;
     @Autowired
     private JdbcTemplate jdbc;
     @Autowired
@@ -96,6 +98,77 @@ class RelationLinkQueriesPostgresTest {
         assertThat(queries.reaches(order, UE, 1, UE, 3, true)).isTrue();
         assertThat(queries.reaches(order, UE, 3, UE, 1, true)).isFalse();
         assertThat(queries.reaches(order, UE, 1, UE, 4, false)).isFalse();
+    }
+
+    @Test
+    void reachedFromUpwardGivesTheAnswerOfReachesWalkingTheOtherWay() {
+        link(order, 1, 2, false);
+        link(order, 2, 3, true);
+        link(synchrony, 3, 4, false);
+
+        for (long from : new long[]{1, 2, 3, 4}) {
+            for (long to : new long[]{1, 2, 3, 4}) {
+                for (boolean certainOnly : new boolean[]{true, false}) {
+                    // does `from` lead to `to` (down) == is `from` among the ancestors of `to` (up)
+                    assertThat(queries.reachedFromUpward(order, UE, to, UE, from, certainOnly))
+                            .as("%d -> %d certainOnly=%s", from, to, certainOnly)
+                            .isEqualTo(queries.reaches(order, UE, from, UE, to, certainOnly));
+                }
+            }
+        }
+    }
+
+    @Test
+    void treeQueriesReadOneDefinitionBetweenUnitsOfTheKind() {
+        // 1 -> 2, 1 -> 3, 2 -> 4, 3 -> 4 (a unit with two parents), and an unrelated link of another definition
+        link(order, 1, 2, false);
+        link(order, 1, 3, false);
+        link(order, 2, 4, false);
+        link(order, 3, 4, false);
+        link(synchrony, 4, 5, false);
+
+        assertThat(tree.parentEdges(List.of(order), UE, List.of(4L, 2L)))
+                .extracting(r -> ((Number) r[0]).longValue() + ">" + ((Number) r[1]).longValue())
+                .containsExactlyInAnyOrder("4>2", "4>3", "2>1");
+        assertThat(tree.childEdges(List.of(order), UE, List.of(1L)))
+                .extracting(r -> ((Number) r[1]).longValue()).containsExactlyInAnyOrder(2L, 3L);
+        assertThat(tree.countParents(List.of(order), UE, List.of(4L, 1L)))
+                .extracting(r -> ((Number) r[0]).longValue() + "=" + ((Number) r[1]).longValue()).containsExactly("4=2");
+        assertThat(tree.countChildren(List.of(order), UE, List.of(1L, 4L)))
+                .extracting(r -> ((Number) r[0]).longValue() + "=" + ((Number) r[1]).longValue()).containsExactly("1=2");
+        assertThat(tree.countDescendants(List.of(order), UE, 1)).isEqualTo(3);
+        assertThat(tree.countDescendantsAmong(List.of(order), UE, 1, List.of(2L, 4L, 99L))).isEqualTo(2);
+        assertThat(tree.ancestorsWithDepth(List.of(order), UE, 4))
+                .extracting(r -> ((Number) r[0]).longValue() + "@" + ((Number) r[1]).longValue())
+                .containsExactly("2@1", "3@1", "1@2");
+    }
+
+    @Test
+    void reachedFromUpwardFollowsSeveralDefinitionsAsOneHierarchy() {
+        // 1 is the parent of 2 by "order", 2 the parent of 3 by "synchrony": 1 is an ancestor of 3 only across both
+        link(order, 1, 2, false);
+        link(synchrony, 2, 3, false);
+
+        assertThat(queries.reachedFromUpward(order, UE, 3, UE, 1, false)).isFalse();
+        assertThat(queries.reachedFromUpward(java.util.List.of(order, synchrony), UE, 3, UE, 1, false)).isTrue();
+        assertThat(queries.reachedFromUpward(java.util.List.of(order, synchrony), UE, 1, UE, 3, false)).isFalse();
+    }
+
+    @Test
+    void treeQueriesReadSeveralDefinitionsAndCountAPairOnce() {
+        // 1 -> 2 in "order", 1 -> 2 again and 3 -> 2 in "synchrony" (the same pair on two definitions)
+        link(order, 1, 2, false);
+        link(synchrony, 1, 2, false);
+        link(synchrony, 3, 2, false);
+        List<Long> both = List.of(order, synchrony);
+
+        assertThat(tree.parentEdges(both, UE, List.of(2L)))
+                .extracting(r -> ((Number) r[1]).longValue()).containsExactlyInAnyOrder(1L, 3L);
+        assertThat(tree.parentEdges(List.of(order), UE, List.of(2L)))
+                .extracting(r -> ((Number) r[1]).longValue()).containsExactly(1L);
+        assertThat(tree.countParents(both, UE, List.of(2L)))
+                .extracting(r -> ((Number) r[1]).longValue()).containsExactly(2L);
+        assertThat(tree.countDescendants(both, UE, 1)).isEqualTo(1);
     }
 
     @Test

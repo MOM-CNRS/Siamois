@@ -100,8 +100,8 @@ class EntityLinkGuardTest {
         assertDoesNotThrow(() -> guard.requireNoLinks(EntityLinkGuard.Kind.RECORDING_UNIT, 7L,
                 "l'unité d'enregistrement", Set.of(7L, 8L)));
 
-        // hierarchy (parents, children) and stratigraphy
-        verify(entityManager, times(3)).createNativeQuery(contains("AND NOT ("));
+        // the links between units (hierarchy and stratigraphy are both on relation_link)
+        verify(entityManager, times(1)).createNativeQuery(contains("AND NOT ("));
         verify(query, never()).setParameter(eq("alongside"), org.mockito.ArgumentMatchers.<Object>any());
     }
 

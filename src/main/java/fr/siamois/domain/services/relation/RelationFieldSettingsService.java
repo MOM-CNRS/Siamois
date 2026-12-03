@@ -51,9 +51,19 @@ public class RelationFieldSettingsService {
      *                    symmetric
      */
     public record Draft(RelationKind kind, boolean symmetric, boolean hierarchical, @Nullable String mirrorLabel,
-                        List<RelationEndKind> otherKinds) {
+                        List<RelationEndKind> otherKinds, boolean ownerIsChild) {
         public Draft {
             otherKinds = otherKinds == null ? List.of() : List.copyOf(otherKinds);
+        }
+
+        public Draft(RelationKind kind, boolean symmetric, boolean hierarchical, @Nullable String mirrorLabel,
+                     List<RelationEndKind> otherKinds) {
+            this(kind, symmetric, hierarchical, mirrorLabel, otherKinds, false);
+        }
+
+        /** The field lists its parent: it is the target of a hierarchical relation, whose source is the parent. */
+        public boolean childSide() {
+            return hierarchical && !symmetric && ownerIsChild;
         }
     }
 
@@ -117,7 +127,7 @@ public class RelationFieldSettingsService {
                 draft.symmetric() ? null : draft.mirrorLabel(), draft.kind(), draft.symmetric(), draft.hierarchical(),
                 complex ? field.getId() : null,
                 new RelationRuleService.RuleSpec(draft.hierarchical(), false, false,
-                        acceptedKinds(kindOf(table), draft), Map.of(), List.of())), projectId, caller);
+                        acceptedKinds(kindOf(table), draft), Map.of(), List.of()), draft.childSide()), projectId, caller);
     }
 
     /** The relation a field is a side of, as one project sees it; empty for a field of no relation. */
@@ -169,7 +179,7 @@ public class RelationFieldSettingsService {
         return others;
     }
 
-    /** The source kind is the table's; a symmetric relation lists every kind on its one side. */
+    /** The own side's kind is the table's (the source, or the target of a field that lists its parent); a symmetric relation lists every kind on its one side. */
     private static List<RelationRuleSet.AcceptedKind> acceptedKinds(RelationEndKind ownKind, Draft draft) {
         List<RelationRuleSet.AcceptedKind> kinds = new ArrayList<>();
         if (draft.symmetric()) {
@@ -179,8 +189,10 @@ public class RelationFieldSettingsService {
                     .forEach(k -> kinds.add(new RelationRuleSet.AcceptedKind(RelationSide.SOURCE, k, null)));
             return kinds;
         }
-        kinds.add(new RelationRuleSet.AcceptedKind(RelationSide.SOURCE, ownKind, null));
-        draft.otherKinds().forEach(k -> kinds.add(new RelationRuleSet.AcceptedKind(RelationSide.TARGET, k, null)));
+        RelationSide own = draft.childSide() ? RelationSide.TARGET : RelationSide.SOURCE;
+        RelationSide other = draft.childSide() ? RelationSide.SOURCE : RelationSide.TARGET;
+        kinds.add(new RelationRuleSet.AcceptedKind(own, ownKind, null));
+        draft.otherKinds().forEach(k -> kinds.add(new RelationRuleSet.AcceptedKind(other, k, null)));
         return kinds;
     }
 

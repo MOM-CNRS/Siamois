@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!--
+    The hierarchy of the recording units now lives on relation_link only (2026-12-04-1 copied it, the code no longer reads
+    nor writes recording_unit_hierarchy). The table is dropped; the pairs that 2026-12-04-1 could not copy (units of two
+    different projects, a unit its own parent) are reported by a notice first. recording_unit_hierarchy_aud (the history
+    of the former links) is kept: the restoration of a deleted unit reads the audit tables.
+    -->
+
+    <changeSet id="2026-12-04-2-drop-recording-unit-hierarchy" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DO $$
+            DECLARE
+                lost bigint;
+            BEGIN
+                SELECT count(*) INTO lost
+                FROM recording_unit_hierarchy h
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM relation_link l
+                    WHERE l.source_kind = 'RECORDING_UNIT' AND l.target_kind = 'RECORDING_UNIT'
+                      AND l.source_id = h.fk_parent_id AND l.target_id = h.fk_child_id);
+                RAISE NOTICE 'recording_unit_hierarchy dropped: % pair(s) were not carried over to relation_link', lost;
+            END $$;
+            DROP TABLE IF EXISTS recording_unit_hierarchy;
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

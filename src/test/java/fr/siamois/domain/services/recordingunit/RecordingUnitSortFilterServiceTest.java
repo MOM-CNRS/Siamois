@@ -37,6 +37,9 @@ class RecordingUnitSortFilterServiceTest {
     @Mock
     private RecordingUnitRepository recordingUnitRepository;
 
+    @Mock
+    private RecordingUnitHierarchy hierarchy;
+
     @InjectMocks
     private RecordingUnitSortFilterService recordingUnitSortFilterService;
 
@@ -93,7 +96,7 @@ class RecordingUnitSortFilterServiceTest {
 
         assertNotNull(spec);
         verify(recordingUnitRepository).findAll(any(Specification.class));
-        verify(recordingUnitRepository, never()).findAncestorClosure(any());
+        verify(hierarchy, never()).ancestorClosure(any());
     }
 
     @Test
@@ -107,7 +110,7 @@ class RecordingUnitSortFilterServiceTest {
         match.setId(42L);
         match.setFullIdentifier("M42");
         when(recordingUnitRepository.findAll(any(Specification.class))).thenReturn(List.of(match));
-        when(recordingUnitRepository.findAncestorClosure(new Long[]{42L})).thenReturn(List.of(42L, 1L));
+        when(hierarchy.ancestorClosure(any())).thenReturn(List.of(42L, 1L));
 
         Specification<RecordingUnit> spec = recordingUnitSortFilterService.prepareSpecs(institution, filters);
 
@@ -136,7 +139,7 @@ class RecordingUnitSortFilterServiceTest {
         match.setId(42L);
         match.setFullIdentifier("M42");
         when(recordingUnitRepository.findAll(any(Specification.class))).thenReturn(List.of(match));
-        when(recordingUnitRepository.findAncestorClosure(new Long[]{42L})).thenReturn(List.of(42L, 1L));
+        when(hierarchy.ancestorClosure(any())).thenReturn(List.of(42L, 1L));
 
         java.util.Collection<Long> closure = recordingUnitSortFilterService.ancestorClosure(institution, filters);
 
@@ -144,7 +147,7 @@ class RecordingUnitSortFilterServiceTest {
         assertEquals(Set.of(42L), filters.getMatchIds());
         // Asked again for the same filter, it is not computed again.
         recordingUnitSortFilterService.ancestorClosure(institution, filters);
-        verify(recordingUnitRepository).findAncestorClosure(any());
+        verify(hierarchy).ancestorClosure(any());
     }
 
     @Test
@@ -183,7 +186,7 @@ class RecordingUnitSortFilterServiceTest {
         match.setId(42L);
         match.setFullIdentifier("M42");
         when(recordingUnitRepository.findAll(any(Specification.class))).thenReturn(List.of(match));
-        when(recordingUnitRepository.findAncestorClosure(new Long[]{42L})).thenReturn(List.of(42L, 1L));
+        when(hierarchy.ancestorClosure(any())).thenReturn(List.of(42L, 1L));
 
         Set<Long> result = recordingUnitSortFilterService.computeAncestorClosure(institution, filters);
 

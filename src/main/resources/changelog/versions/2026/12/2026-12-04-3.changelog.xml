@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!--
+    The audit table of the former recording_unit_hierarchy (dropped by 2026-12-04-2) is dropped too, without carrying
+    its history over: the hierarchy of the units is on relation_link now, whose own audit table (relation_link_aud) keeps the history from then on.
+    -->
+
+    <changeSet id="2026-12-04-3-drop-recording-unit-hierarchy-aud" author="Gregory Bliault">
+        <sql>DROP TABLE IF EXISTS recording_unit_hierarchy_aud;</sql>
+    </changeSet>
+</databaseChangeLog>

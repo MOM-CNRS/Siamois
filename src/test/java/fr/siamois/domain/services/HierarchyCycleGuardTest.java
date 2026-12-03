@@ -40,7 +40,7 @@ class HierarchyCycleGuardTest {
         childFoundAmongAncestors(1L);
 
         assertThrows(IllegalStateException.class,
-                () -> guard.requireNoCycle(HierarchyCycleGuard.Kind.RECORDING_UNIT, 2L, 1L));
+                () -> guard.requireNoCycle(HierarchyCycleGuard.Kind.SPECIMEN, 2L, 1L));
     }
 
     @Test

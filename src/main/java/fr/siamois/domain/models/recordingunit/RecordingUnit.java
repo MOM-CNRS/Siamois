@@ -80,19 +80,17 @@ public class RecordingUnit extends RecordingUnitParent implements ArkEntity, Ref
     @JsonIgnore
     protected Geometry geom;
 
-    @ManyToMany(fetch = FetchType.LAZY)
+    /**
+     * Not persisted: the hierarchy of the units lives on relation_link (see RecordingUnitHierarchy). These two sets only
+     * carry the parents / children a save asks for, from the DTO to {@code RecordingUnitService}.
+     */
+    @jakarta.persistence.Transient
     @JsonIgnore
-    @JoinTable(
-            name = "recording_unit_hierarchy",
-            joinColumns = {@JoinColumn(name = "fk_parent_id")},
-            inverseJoinColumns = {@JoinColumn(name = "fk_child_id")}
-    )
     private Set<RecordingUnit> children = new HashSet<>();
 
-    @ManyToMany(mappedBy = "children",fetch = FetchType.LAZY)
+    @jakarta.persistence.Transient
     @JsonIgnore
     private Set<RecordingUnit> parents = new HashSet<>();
-
     @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "fk_z_sup")
     @Audited(targetAuditMode = NOT_AUDITED)

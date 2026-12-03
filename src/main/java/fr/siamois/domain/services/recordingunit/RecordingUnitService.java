@@ -21,7 +21,6 @@ import fr.siamois.domain.models.settings.tableconfig.ConfigurableTable;
 import fr.siamois.domain.models.spatialunit.SpatialUnit;
 import fr.siamois.domain.services.ArkEntityService;
 import fr.siamois.domain.services.EntityLinkGuard;
-import fr.siamois.domain.services.HierarchyCycleGuard;
 import fr.siamois.domain.services.actionunit.ActionUnitService;
 import fr.siamois.domain.services.form.CustomFieldAnswerService;
 import fr.siamois.domain.services.identifier.EntityIdentifierGenerator;
@@ -45,7 +44,6 @@ import fr.siamois.mapper.*;
 import fr.siamois.ui.viewmodel.fieldanswer.CustomFieldAnswerViewModel;
 import fr.siamois.utils.CodeUtils;
 import fr.siamois.utils.context.ExecutionContextHolder;
-import fr.siamois.utils.HierarchyUtils;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.FlushModeType;
 import jakarta.persistence.PersistenceContext;
@@ -81,7 +79,6 @@ import java.util.stream.Collectors;
 public class RecordingUnitService implements ArkEntityService {
 
     private final EntityLinkGuard entityLinkGuard;
-    private final HierarchyCycleGuard hierarchyCycleGuard;
 
     static final String RECORDING_UNIT_NOT_FOUND_WITH_ID = "RecordingUnit not found with ID: ";
     private final RecordingUnitRepository recordingUnitRepository;
@@ -90,6 +87,7 @@ public class RecordingUnitService implements ArkEntityService {
     private final ProfilePermissionService profilePermissionService;
     private final RecordingUnitMapper recordingUnitMapper;
     private final RelationLinkRepository relationLinkRepository;
+    private final RecordingUnitHierarchy hierarchy;
     private final RecordingUnitSummaryMapper recordingUnitSummaryMapper;
     private final RecordingUnitSortFilterService recordingUnitSortFilterService;
     private final ConversionService conversionService;
@@ -258,74 +256,33 @@ public class RecordingUnitService implements ArkEntityService {
         if (recordingUnit.getChildren() == null) {
             return;
         }
-
         Set<Long> incomingIds = recordingUnit.getChildren().stream()
                 .filter(c -> c != null && c.getId() != null)
                 .map(RecordingUnit::getId)
                 .collect(Collectors.toSet());
-
-        managedRecordingUnit.getChildren().removeIf(child -> !incomingIds.contains(child.getId()));
-
-        Set<Long> presentIds = managedRecordingUnit.getChildren().stream()
-                .map(RecordingUnit::getId)
-                .collect(Collectors.toSet());
-        Set<Long> missingIds = incomingIds.stream()
-                .filter(id -> !presentIds.contains(id))
-                .collect(Collectors.toSet());
-
-        if (!missingIds.isEmpty()) {
-            List<RecordingUnit> missing = (List<RecordingUnit>) recordingUnitRepository.findAllById(missingIds);
-            if (missing.size() != missingIds.size()) {
-                throw new IllegalArgumentException("Some children not found: " + missingIds);
-            }
-            hierarchyCycleGuard.requireNoCycleThrough(HierarchyCycleGuard.Kind.RECORDING_UNIT,
-                    managedRecordingUnit.getId(), Set.of(), missingIds);
-            managedRecordingUnit.getChildren().addAll(missing);
-        }
+        requireAllExist(incomingIds, "children");
+        if (managedRecordingUnit.getId() == null) return; // not persisted: no link yet
+        hierarchy.setChildren(managedRecordingUnit.getId(), incomingIds);
     }
 
     private void setupParents(RecordingUnit recordingUnit, RecordingUnit managedRecordingUnit) {
         if (recordingUnit.getParents() == null) {
             return;
         }
-
-        Set<RecordingUnit> currentParents = new HashSet<>(managedRecordingUnit.getParents());
-
-        List<Long> newParentIds = recordingUnit.getParents().stream()
+        Set<Long> incomingIds = recordingUnit.getParents().stream()
                 .filter(p -> p != null && p.getId() != null)
                 .map(RecordingUnit::getId)
-                .toList();
-        List<RecordingUnit> loadedParents = (List<RecordingUnit>) recordingUnitRepository.findAllById(newParentIds);
-        if (loadedParents.size() != newParentIds.size()) {
-            throw new IllegalArgumentException("Some parents not found: " + newParentIds);
-        }
-        Set<RecordingUnit> newParents = new HashSet<>(loadedParents);
-
-        hierarchyCycleGuard.requireNoCycleThrough(HierarchyCycleGuard.Kind.RECORDING_UNIT,
-                managedRecordingUnit.getId(),
-                newParents.stream().filter(p -> !currentParents.contains(p)).map(RecordingUnit::getId).collect(Collectors.toSet()),
-                Set.of());
-
-        List<RecordingUnit> toSave = new ArrayList<>();
-
-        for (RecordingUnit parent : newParents) {
-            if (!currentParents.contains(parent)) {
-                parent.getChildren().add(managedRecordingUnit);
-                toSave.add(parent);
-            }
-        }
-        for (RecordingUnit parent : currentParents) {
-            if (!newParents.contains(parent)) {
-                parent.getChildren().remove(managedRecordingUnit);
-                toSave.add(parent);
-            }
-        }
-        recordingUnitRepository.saveAll(toSave);
-
-        managedRecordingUnit.getParents().clear();
-        managedRecordingUnit.getParents().addAll(newParents);
+                .collect(Collectors.toSet());
+        requireAllExist(incomingIds, "parents");
+        if (managedRecordingUnit.getId() == null) return; // not persisted: no link yet
+        hierarchy.setParents(managedRecordingUnit.getId(), incomingIds);
     }
 
+    private void requireAllExist(Set<Long> ids, String what) {
+        if (!ids.isEmpty() && recordingUnitRepository.countByIdIn(ids) != ids.size()) {
+            throw new IllegalArgumentException("Some " + what + " not found: " + ids);
+        }
+    }
 
     private void setupOtherFields(RecordingUnit recordingUnit, RecordingUnit managedRecordingUnit) {
         managedRecordingUnit.setAltitude(recordingUnit.getAltitude());
@@ -434,7 +391,7 @@ public class RecordingUnitService implements ArkEntityService {
             dto.setSpecimenCount(recordingUnitRepository.countSpecimensByRecordingUnitId(dto.getId()));
         }
         if (counts != null && counts.contains("children") && dto.getId() != null) {
-            long children = recordingUnitRepository.countChildrenByIds(List.of(dto.getId())).stream()
+            long children = hierarchy.countChildren(List.of(dto.getId())).stream()
                     .mapToLong(row -> ((Number) row[1]).longValue())
                     .sum();
             dto.setChildrenCount((int) children);
@@ -517,7 +474,7 @@ public class RecordingUnitService implements ArkEntityService {
         }
 
         entityLinkGuard.requireNoLinks(EntityLinkGuard.Kind.RECORDING_UNIT, recordingUnitId, "l'unité d'enregistrement", alongside);
-        detachFromUnitsAlongside(ru, alongside);
+        // Its links to the units deleted with it (hierarchy, stratigraphy) go with it: relation_link's trigger removes them.
 
         recordingUnitRepository.deleteContributorLinksForRecordingUnit(recordingUnitId);
         if (ru.getContributors() != null) {
@@ -532,29 +489,7 @@ public class RecordingUnitService implements ArkEntityService {
     }
 
     /**
-     * Retire les liens hiérarchiques de l'UE avec les UE supprimées en même temps. Ses liens de relation
-     * (stratigraphie comprise) partent avec elle : le trigger de {@code relation_link} les supprime.
-     */
-    private void detachFromUnitsAlongside(RecordingUnit ru, Set<Long> alongside) {
-        if (alongside.isEmpty()) {
-            return;
-        }
-        HierarchyUtils.detachFrom(ru, RecordingUnit::getParents, RecordingUnit::getChildren, RecordingUnit::getId, alongside);
-    }
-
-    /**
-     * Unités d'enregistrement filles directes (table {@code recording_unit_hierarchy}) pour une UE accessible.
-     * Même résolution de clé et périmètre institutionnel que {@link #findAccessibleRecordingUnitWithEntity}.
-     */
-    @Transactional(readOnly = true)
-    public List<RecordingUnitSummaryDTO> findChildrenForAccessibleRecordingUnit(String idOrKey,
-                                                                                Set<Long> accessibleInstitutionIds) {
-        RecordingUnit unit = resolveAccessibleRecordingUnit(idOrKey, accessibleInstitutionIds, null).entity();
-        return toAdjacentUnitSummaries(unit.getChildren());
-    }
-
-    /**
-     * Lie une UE existante comme enfant direct d'une autre (table {@code recording_unit_hierarchy}).
+     * Lie une UE existante comme enfant direct d'une autre (relation hiérarchique de relation_link).
      */
     @Transactional
     @CacheEvict({
@@ -574,18 +509,7 @@ public class RecordingUnitService implements ArkEntityService {
                         RECORDING_UNIT_NOT_FOUND_WITH_ID + childId));
 
         assertSameActionUnit(parent, child);
-
-        if (parent.getChildren() != null && parent.getChildren().contains(child)) {
-            throw new IllegalStateException("Cette relation parent/enfant existe déjà");
-        }
-
-        if (wouldCreateHierarchyCycle(parentId, childId)) {
-            throw new IllegalStateException("Impossible de créer la relation : cycle hiérarchique détecté");
-        }
-
-        parent.getChildren().add(child);
-        child.getParents().add(parent);
-        recordingUnitRepository.save(parent);
+        hierarchy.addChild(parentId, childId);
     }
 
     /**
@@ -605,13 +529,13 @@ public class RecordingUnitService implements ArkEntityService {
         RecordingUnit source = requireRecordingUnitEntity(sourceId);
         RecordingUnit copy = requireRecordingUnitEntity(copyId);
         assertSameActionUnit(source, copy);
-        source.getParents().forEach(parent -> {
-            parent.getChildren().add(copy);
-            copy.getParents().add(parent);
-        });
+        hierarchy.setParents(copyId, hierarchy.parentIdsOf(sourceId));
         copy.getPhases().addAll(source.getPhases());
         // The copy gets the same links as its source, at the same end (stratigraphy and every other relation).
         for (RelationLink link : relationLinkRepository.findAllOfRecord(RelationEndKind.RECORDING_UNIT, sourceId)) {
+            // the hierarchy is copied above, parents only: its links must not follow the generic loop (children)
+            if (link.getDefinition() != null && link.getDefinition().getId() != null
+                    && link.getDefinition().getId() == hierarchy.definitionId()) continue;
             RelationLink copied = new RelationLink();
             copied.setDefinition(link.getDefinition());
             copied.setProjectId(link.getProjectId());
@@ -649,20 +573,15 @@ public class RecordingUnitService implements ArkEntityService {
             "ActionHasRootChildrenRU"
     })
     public void removeHierarchyChild(long parentId, long childId) {
-        RecordingUnit parent = recordingUnitRepository.findById(parentId)
+        // both units must exist
+        recordingUnitRepository.findById(parentId)
                 .orElseThrow(() -> new RecordingUnitNotFoundException(
                         RECORDING_UNIT_NOT_FOUND_WITH_ID + parentId));
-        RecordingUnit child = recordingUnitRepository.findById(childId)
+        recordingUnitRepository.findById(childId)
                 .orElseThrow(() -> new RecordingUnitNotFoundException(
                         RECORDING_UNIT_NOT_FOUND_WITH_ID + childId));
 
-        if (parent.getChildren() == null || !parent.getChildren().contains(child)) {
-            throw new IllegalStateException("Aucune relation parent/enfant directe entre ces unités");
-        }
-
-        parent.getChildren().remove(child);
-        child.getParents().remove(parent);
-        recordingUnitRepository.save(parent);
+        hierarchy.removeChild(parentId, childId);
     }
 
     private void assertSameActionUnit(RecordingUnit first, RecordingUnit second) {
@@ -671,21 +590,6 @@ public class RecordingUnitService implements ArkEntityService {
         if (firstActionId == null || secondActionId == null || !Objects.equals(firstActionId, secondActionId)) {
             throw new IllegalArgumentException("Les unités d'enregistrement doivent appartenir au même projet");
         }
-    }
-
-    private boolean wouldCreateHierarchyCycle(long parentId, long childId) {
-        List<Long> ancestorsOfParent = recordingUnitRepository.findAncestorClosure(new Long[]{parentId});
-        return ancestorsOfParent.contains(childId);
-    }
-
-    private List<RecordingUnitSummaryDTO> toAdjacentUnitSummaries(Set<RecordingUnit> adjacent) {
-        if (adjacent == null || adjacent.isEmpty()) {
-            return List.of();
-        }
-        return adjacent.stream()
-                .map(recordingUnitSummaryMapper::convert)
-                .sorted(Comparator.comparing(RecordingUnitSummaryDTO::getId, Comparator.nullsLast(Long::compareTo)))
-                .toList();
     }
 
     /** The recording unit of a database id, if it belongs to an accessible institution. */
@@ -797,82 +701,6 @@ public class RecordingUnitService implements ArkEntityService {
      */
     public Integer countByActionContext(ActionUnitDTO actionUnit) {
         return recordingUnitRepository.countByActionContext(actionUnit.getId());
-    }
-
-    /**
-     * Get all the roots recording unit in the institution
-     *
-     * @param institutionId the institution id
-     * @return The list of RecordingUnit associated with the institution
-     */
-    @Transactional(readOnly = true)
-    public List<RecordingUnitDTO> findAllWithoutParentsByInstitution(Long institutionId) {
-        List<RecordingUnit> recordingUnits = recordingUnitRepository.findRootsByInstitution(institutionId);
-        return recordingUnits.stream()
-                .map(recordingUnitMapper::convert)
-                .toList();
-    }
-
-
-    /**
-     * Get all recording unit in the institution that are the children of a given parent
-     *
-     * @param parentId      the parent id
-     * @param institutionId the institution id
-     * @return The list of RecordingUnit associated with the institution and that are the children of a given parent
-     */
-    public List<RecordingUnitDTO> findChildrenByParentAndInstitution(Long parentId, Long institutionId) {
-        List<RecordingUnit> res = recordingUnitRepository.findChildrenByParentAndInstitution(parentId, institutionId);
-
-        return res.stream()
-                .map(recordingUnitMapper::convert)
-                .toList();
-    }
-
-    /**
-     * Does this unit has children?
-     *
-     * @param parentId      The parent ID
-     * @param institutionId the institution ID
-     * @return True if they are children
-     */
-    public boolean existsChildrenByParentAndInstitution(Long parentId, Long institutionId) {
-        return recordingUnitRepository.existsChildrenByParentAndInstitution(parentId, institutionId);
-    }
-
-    /**
-     * Does the institution have recording units?
-     *
-     * @param institutionId the institution ID
-     * @return True if they are children
-     */
-    @Cacheable("InstitutionHasRootChildrenRU")
-    public boolean existsRootChildrenByInstitution(Long institutionId) {
-        return recordingUnitRepository.existsRootChildrenByInstitution(institutionId);
-    }
-
-    /**
-     * Does the action have recording units?
-     *
-     * @param actionId the action ID
-     * @return True if they are children
-     */
-    @Cacheable("ActionHasRootChildrenRU")
-    public boolean existsRootChildrenByAction(Long actionId) {
-        return recordingUnitRepository.existsRootChildrenByAction(actionId);
-    }
-
-    /**
-     * Get all recording unit that are the roots for a given action
-     *
-     * @param actionId the action id
-     * @return The list of RecordingUnit that are the roots for a given action
-     */
-    public List<RecordingUnitDTO> findAllWithoutParentsByAction(Long actionId) {
-        List<RecordingUnit> res = recordingUnitRepository.findRootsByAction(actionId);
-        return res.stream()
-                .map(recordingUnitMapper::convert)
-                .toList();
     }
 
     public RecordingUnit findByFullIdentifierAndInstitutionIdentifier(String identifier, String institutionIdentifier) {
@@ -1201,19 +1029,6 @@ public class RecordingUnitService implements ArkEntityService {
     }
 
     /**
-     * Find all direct parents of a given SpatialUnit
-     *
-     * @param id The ID of the SpatialUnit to find parents for
-     * @return A list of direct parents SpatialUnit of the given SpatialUnit
-     */
-    @Transactional(readOnly = true)
-    public List<RecordingUnitDTO> findDirectParentsOf(Long id) {
-        return recordingUnitRepository.findParentsOf(id).stream()
-                .map(unit -> conversionService.convert(unit, RecordingUnitDTO.class))
-                .toList();
-    }
-
-    /**
      * Find the next Recordingunit created by a specific action after the given one.
      * If there is no next, returns the oldest one (wraps around).
      *
@@ -1271,9 +1086,12 @@ public class RecordingUnitService implements ArkEntityService {
 
 
     public List<RecordingUnitDTO> findAllByParentRecordingUnit(Long parentRecordingUnitId) {
-        List<RecordingUnit> results = recordingUnitRepository.findChildrensOf(parentRecordingUnitId);
-
-        return results
+        List<Long> childIds = hierarchy.childEdges(List.of(parentRecordingUnitId)).stream()
+                .map(edge -> ((Number) edge[1]).longValue()).distinct().toList();
+        if (childIds.isEmpty()) {
+            return List.of();
+        }
+        return recordingUnitRepository.findAll(RecordingUnitSpec.idIn(childIds))
                 .stream()
                 .map(recordingUnitMapper::convert)
                 .toList();
@@ -1349,18 +1167,22 @@ public class RecordingUnitService implements ArkEntityService {
 
     /** Which of {@code ids} have children — only among {@code closure} when it is not null (a search narrowed the tree). */
     private java.util.List<Long> parentsHavingChildren(java.util.List<Long> ids, java.util.Collection<Long> closure) {
-        if (closure == null) {
-            return recordingUnitRepository.findParentIdsHavingChildren(ids);
+        if (closure != null && closure.isEmpty()) {
+            return java.util.List.of();
         }
-        return closure.isEmpty() ? java.util.List.of() : recordingUnitRepository.findParentIdsHavingChildrenAmong(ids, closure);
+        // childEdges: [parentId, childId] over every hierarchical definition; a search keeps the children in its closure.
+        return hierarchy.childEdges(ids).stream()
+                .filter(edge -> closure == null || closure.contains(((Number) edge[1]).longValue()))
+                .map(edge -> ((Number) edge[0]).longValue())
+                .distinct().toList();
     }
 
     private long countMatchesBelow(Long parentId, FilterDTO filters) {
         if (!filters.hasUserFilters()) {
-            return recordingUnitRepository.countDescendants(parentId);
+            return hierarchy.countDescendants(parentId);
         }
         Set<Long> matchIds = filters.getMatchIds();
-        return matchIds == null || matchIds.isEmpty() ? 0L : recordingUnitRepository.countDescendantsAmong(parentId, matchIds);
+        return matchIds == null || matchIds.isEmpty() ? 0L : hierarchy.countDescendantsAmong(parentId, matchIds);
     }
 
     /**
@@ -1405,12 +1227,12 @@ public class RecordingUnitService implements ArkEntityService {
 
             @Override
             public List<Object[]> parentEdges(Collection<Long> childIds) {
-                return recordingUnitRepository.findParentEdges(childIds);
+                return hierarchy.parentEdges(childIds);
             }
 
             @Override
             public List<Object[]> childEdges(Collection<Long> parentIds) {
-                return recordingUnitRepository.findChildEdges(parentIds);
+                return hierarchy.childEdges(parentIds);
             }
 
             @Override
@@ -1514,9 +1336,9 @@ public class RecordingUnitService implements ArkEntityService {
 
     private void hydrateFullRelations(List<RecordingUnitDTO> rows, List<Long> ids) {
         Map<Long, Set<RecordingUnitSummaryDTO>> parentsByOwner = groupRecordingUnitsByOwner(
-                recordingUnitRepository.findParentEdges(ids));
+                hierarchy.systemParentEdges(ids));
         Map<Long, Set<RecordingUnitSummaryDTO>> childrenByOwner = groupRecordingUnitsByOwner(
-                recordingUnitRepository.findChildEdges(ids));
+                hierarchy.systemChildEdges(ids));
         Map<Long, Set<PhaseDTO>> phasesByOwner = groupPhasesByOwner(phaseRepository.findPhaseEdges(ids));
 
         for (RecordingUnitDTO dto : rows) {
@@ -1584,8 +1406,8 @@ public class RecordingUnitService implements ArkEntityService {
     }
 
     private void hydrateCounts(List<RecordingUnitDTO> rows, List<Long> ids) {
-        Map<Long, Integer> parentsCount = toCountMap(recordingUnitRepository.countParentsByIds(ids));
-        Map<Long, Integer> childrenCount = toCountMap(recordingUnitRepository.countChildrenByIds(ids));
+        Map<Long, Integer> parentsCount = toCountMap(hierarchy.countParents(ids));
+        Map<Long, Integer> childrenCount = toCountMap(hierarchy.countChildren(ids));
         Map<Long, Long> specimenCount = recordingUnitRepository.countSpecimensByIds(ids).stream()
                 .collect(Collectors.toMap(
                         row -> ((Number) row[0]).longValue(),
@@ -1660,20 +1482,4 @@ public class RecordingUnitService implements ArkEntityService {
     }
 
 
-    @Transactional(readOnly = true)
-    public void initializeHierarchy(RecordingUnitDTO unit) {
-        Set<RecordingUnitSummaryDTO> parents = recordingUnitRepository
-                .findParentsOf(unit.getId())
-                .stream()
-                .map(recordingUnitSummaryMapper::convert)
-                .collect(Collectors.toSet());
-
-        Set<RecordingUnitSummaryDTO> childrens = recordingUnitRepository
-                .findChildrensOf(unit.getId())
-                .stream()
-                .map(recordingUnitSummaryMapper::convert)
-                .collect(Collectors.toSet());
-        unit.setParents(parents);
-        unit.setChildren(childrens);
-    }
 }

@@ -322,9 +322,15 @@ public class EntityBreadcrumbsService {
     }
 
     private List<Long> recordingUnitParents(Long id) {
-        return entityManager.createQuery(
-                        "select p.id from RecordingUnit r join r.parents p where r.id = :id order by p.id", Long.class)
+        // The hierarchy of the units lives on relation_link (lot 2 experiment): parents = sources of the links to this unit.
+        @SuppressWarnings("unchecked")
+        List<Number> ids = entityManager.createNativeQuery(
+                        "SELECT DISTINCT l.source_id FROM relation_link l WHERE l.fk_relation_definition_id IN "
+                                + "(SELECT d.relation_definition_id FROM relation_definition d WHERE d.is_hierarchical AND d.kind = 'SIMPLE') "
+                                + "AND l.target_kind = 'RECORDING_UNIT' AND l.source_kind = 'RECORDING_UNIT' "
+                                + "AND l.target_id = :id ORDER BY l.source_id")
                 .setParameter("id", id).getResultList();
+        return ids.stream().map(Number::longValue).toList();
     }
 
     private List<Long> findParents(Long id) {

@@ -47,6 +47,8 @@ public class RelationFieldDrawerBean implements Serializable {
 
     static final String SIMPLE = "simple";
     static final String COMPLEX = "complex";
+    static final String CHILDREN = "children";
+    static final String PARENT = "parent";
 
     /** A record kind offered as an end of a relation (a class rather than a record: the view reads it by getters). */
     @Getter
@@ -84,6 +86,8 @@ public class RelationFieldDrawerBean implements Serializable {
     private String draftKind = SIMPLE;
     private boolean draftSymmetric;
     private boolean draftHierarchical;
+    /** For a hierarchical relation: what the new field lists, "children" (it is the parent) or "parent". */
+    private String draftHierarchyRole = CHILDREN;
     private String draftMirrorLabel;
     private List<String> draftOtherKinds = new ArrayList<>();
 
@@ -141,6 +145,7 @@ public class RelationFieldDrawerBean implements Serializable {
         draftKind = SIMPLE;
         draftSymmetric = false;
         draftHierarchical = false;
+        draftHierarchyRole = CHILDREN;
         draftMirrorLabel = null;
         draftOtherKinds = new ArrayList<>();
         clearMessages();
@@ -220,6 +225,12 @@ public class RelationFieldDrawerBean implements Serializable {
 
     public String getOtherFieldLabel() {
         return open ? labelOf(view.otherField()) : null;
+    }
+
+    /** What this field lists in a hierarchical relation: its children (it is the source) or its parent. */
+    public String getHierarchyRoleLabel() {
+        return langBean.msg(view != null && view.side() == RelationSide.TARGET
+                ? "relation.hierarchy.role.parent" : "relation.hierarchy.role.children");
     }
 
     /** The identity, read only: its nature, and whether it is hierarchical. */
@@ -306,7 +317,7 @@ public class RelationFieldDrawerBean implements Serializable {
         String mirror = draftSymmetric ? null : defaultMirrorLabel(name);
         settingsService.createRelationField(projectId(), table, typeName, name, description,
                 new RelationFieldSettingsService.Draft(kind, draftSymmetric, draftSymmetric ? false : draftHierarchical,
-                        mirror, kinds),
+                        mirror, kinds, draftHierarchical && PARENT.equals(draftHierarchyRole)),
                 sessionSettingsBean.getAuthenticatedUser());
     }
 

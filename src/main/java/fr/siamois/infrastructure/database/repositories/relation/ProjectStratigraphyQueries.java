@@ -35,8 +35,12 @@ public class ProjectStratigraphyQueries {
 
     /** Each (child, parent) pair of the hierarchy above the linked units, up to the top. */
     private static final String ABOVE_CTE = "above(child_id, parent_id) AS ("
-            + "SELECT h.fk_child_id, h.fk_parent_id FROM recording_unit_hierarchy h JOIN linked ON linked.id = h.fk_child_id "
-            + "UNION SELECT h.fk_child_id, h.fk_parent_id FROM recording_unit_hierarchy h JOIN above a ON h.fk_child_id = a.parent_id"
+            + "SELECT h.target_id, h.source_id FROM relation_link h JOIN linked ON linked.id = h.target_id "
+            + "WHERE h.fk_relation_definition_id IN " + RelationField.HIERARCHICAL_DEFINITIONS
+            + " AND h.source_kind = 'RECORDING_UNIT' AND h.target_kind = 'RECORDING_UNIT' "
+            + "UNION SELECT h.target_id, h.source_id FROM relation_link h JOIN above a ON h.target_id = a.parent_id "
+            + "WHERE h.fk_relation_definition_id IN " + RelationField.HIERARCHICAL_DEFINITIONS
+            + " AND h.source_kind = 'RECORDING_UNIT' AND h.target_kind = 'RECORDING_UNIT'"
             + ")";
 
     /** A stratigraphic link reads from the more recent unit (its source) to the older one; a synchronous one either way. */
