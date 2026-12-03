@@ -45,6 +45,10 @@ export interface RelationLinkEditorProps {
   accepts: string[];
   // A record has only one link through this field: no picker once it has one.
   singleChoice?: boolean;
+  // The most links a record has through this field (the cardinality's max); no picker once it has them all.
+  maxLinks?: number | null;
+  // The links carry a qualifier and an uncertainty (a complex relation). Without: a plain picker, a pick is the link.
+  qualified?: boolean;
   projectId?: string | null;
   organizationId?: number;
   // The record's type, which can narrow the field's list of qualifiers.
@@ -80,7 +84,7 @@ const collectionLabel = (collection: string): string => {
  * else: no header, no footer, it is the content of a cell's editing overlay, not a form of its own.
  * Each change is written at once, through /relation-links by this field.
  */
-export function RelationLinkEditor({ fieldId, recordCollection, recordId, accepts, singleChoice, projectId, organizationId, typeConceptId, onChanged, onClose }: Readonly<RelationLinkEditorProps>) {
+export function RelationLinkEditor({ fieldId, recordCollection, recordId, accepts, singleChoice, maxLinks, qualified = true, projectId, organizationId, typeConceptId, onChanged, onClose }: Readonly<RelationLinkEditorProps>) {
   // The stratigraphy keeps the key the unit's graph and list refresh; any other record has its own.
   const valuesKey = recordCollection === "recording-units"
     ? queryKeys.stratigraphyValues(recordId, fieldId)
@@ -189,9 +193,11 @@ export function RelationLinkEditor({ fieldId, recordCollection, recordId, accept
                 >
                   {text}
                 </span>
-                <button type="button" className="sia-strati-chip-button" aria-label={t("recordingUnit.graph.edit")} disabled={busy} onClick={() => setForm({ kind: "edit", ref, qualifier: qualifierOf(ref) })}>
-                  <i className="pi pi-pencil" aria-hidden="true" />
-                </button>
+                {qualified && (
+                  <button type="button" className="sia-strati-chip-button" aria-label={t("recordingUnit.graph.edit")} disabled={busy} onClick={() => setForm({ kind: "edit", ref, qualifier: qualifierOf(ref) })}>
+                    <i className="pi pi-pencil" aria-hidden="true" />
+                  </button>
+                )}
                 <button type="button" className="sia-strati-chip-button" aria-label={t("recordingUnit.graph.delete")} disabled={busy} onClick={() => void remove(ref)}>
                   <i className="pi pi-times" aria-hidden="true" />
                 </button>
@@ -199,16 +205,23 @@ export function RelationLinkEditor({ fieldId, recordCollection, recordId, accept
             );
           })}
         </div>
-        {form?.kind === "edit" || (singleChoice && rows.length > 0) ? null : (
+        {form?.kind === "edit" || (singleChoice && rows.length > 0) || (maxLinks != null && rows.length >= maxLinks) ? null : (
           <InlinePicker
             value={form?.kind === "add" ? form.unit : null}
-            onChange={(unit) => setForm({ kind: "add", unit, qualifier: form?.kind === "add" ? form.qualifier : { type: null, uncertain: false } })}
+            onChange={(unit) => {
+              // A plain relation has nothing to qualify: the pick is the link.
+              if (!qualified) {
+                if (unit) void link(unit, { type: null, uncertain: false });
+                return;
+              }
+              setForm({ kind: "add", unit, qualifier: form?.kind === "add" ? form.qualifier : { type: null, uncertain: false } });
+            }}
             load={loadUnits}
             placeholder={unitsOnly ? t("recordingUnit.graph.dialog.unitPlaceholder") : t("relation.picker.placeholder")}
             footer={unitsOnly && canCreateUnit(projectId) ? <NewUnitItem onClick={() => setCreating(true)} /> : undefined}
           />
         )}
-        {form && (form.kind === "edit" || form.unit) && (
+        {qualified && form && (form.kind === "edit" || form.unit) && (
           <div className="sia-strati-form">
             <QualifierFields
               vocabulary={vocabulary}

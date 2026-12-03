@@ -117,9 +117,13 @@ export const entityKeyOfCollection = (collection: string): string | undefined =>
 // record has only one link through it, and its qualifiers as it shows them.
 export interface RelationFieldDescription {
   field: number;
+  // The relation's identity: complex = its links carry a qualifier.
+  definition?: { id: number; kind: "simple" | "complex"; symmetric: boolean; hierarchical: boolean } | null;
   side: "source" | "target";
   mirrorField: number;
   singleChoice: boolean;
+  // How many links a record has through the field; max absent = no limit.
+  cardinality?: { min: number; max?: number | null } | null;
   accepts: { resourceType: string; subtype?: number | null }[];
   qualifiers: { shown: number; stored: number }[];
   noCycle: boolean;

@@ -260,6 +260,42 @@ class RelationLinkServiceTest {
     }
 
     @Test
+    void aSideWithAMaximumOfThreeTakesThreeLinksAndRefusesAFourth() {
+        RelationRuleSet three = new RelationRuleSet(order, null, false, new RelationRuleSet.Limits(0, 3),
+                RelationRuleSet.Limits.NONE, List.of(), Map.of(), List.of(), false);
+        rules(order, three);
+        when(linkQueries.countAt(10L, RelationSide.SOURCE, false, RelationEndKind.RECORDING_UNIT, 12L)).thenReturn(3L);
+
+        assertRefused(new CreateRequest(10L, RelationSide.SOURCE, end(us12), end(us5), null, false),
+                Reason.RULE_VIOLATION);
+    }
+
+    @Test
+    void aSideBelowItsMaximumTakesAnotherLink_andTheMinimumIsNeverRefused() {
+        RelationRuleSet atLeastTwo = new RelationRuleSet(order, null, false, new RelationRuleSet.Limits(2, 3),
+                RelationRuleSet.Limits.NONE, List.of(), Map.of(), List.of(), false);
+        rules(order, atLeastTwo);
+        when(linkQueries.countAt(10L, RelationSide.SOURCE, false, RelationEndKind.RECORDING_UNIT, 12L)).thenReturn(0L);
+
+        service.create(new CreateRequest(10L, RelationSide.SOURCE, end(us12), end(us5), null, false), caller, REACH);
+
+        verify(linkRepository).saveAndFlush(any());
+    }
+
+    @Test
+    void limitsRefuseWhatCannotBeKept() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new RelationRuleSet.Limits(-1, null))
+                .isInstanceOf(IllegalArgumentException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new RelationRuleSet.Limits(0, 0))
+                .isInstanceOf(IllegalArgumentException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new RelationRuleSet.Limits(3, 2))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(new RelationRuleSet.Limits(0, 2).full(2)).isTrue();
+        assertThat(new RelationRuleSet.Limits(0, 2).full(1)).isFalse();
+        assertThat(RelationRuleSet.Limits.NONE.full(1000)).isFalse();
+    }
+
+    @Test
     void refusesAPairAlreadyLinkedByAnExclusiveRelation() {
         rules(order, rules(order, false, false, false, List.of(), Map.of(), List.of(11L)));
         when(linkQueries.linkedEitherWay(Set.of(11L), RelationEndKind.RECORDING_UNIT, 12L,

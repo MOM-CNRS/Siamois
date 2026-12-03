@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -48,13 +49,12 @@ public class RelationFieldDescriber {
                 .distinct()
                 .map(RelationFieldDescriber::resourceTypeOf)
                 .toList();
-        boolean single = symmetric ? rules.sourceUnique() || rules.targetUnique()
-                : side == RelationSide.SOURCE ? rules.sourceUnique() : rules.targetUnique();
+        RelationRuleSet.Limits limits = rules.limitsOf(side);
         CustomField other = symmetric ? null
                 : side == RelationSide.SOURCE ? definition.getTargetField() : definition.getSourceField();
         Long mirror = other == null ? null : other.getId();
         return new FieldResource.Relation(targetTypes, !definition.isSimple(), true,
-                new FieldResource.Cardinality(0, single ? 1 : null), definition.isHierarchical(),
+                new FieldResource.Cardinality(limits.min(), limits.max()), definition.isHierarchical(),
                 mirror == null || mirror == fieldId ? null : String.valueOf(mirror));
     }
 
@@ -90,7 +90,31 @@ public class RelationFieldDescriber {
                         rules.targetTypes().isEmpty() && base != null ? base.targetTypes() : rules.targetTypes(),
                         rules.qualified(), base == null || base.configurable(), rules.cardinality(),
                         rules.hierarchical(), rules.mirrorField()))
-                .map(resource::withRelation)
+                .map(relation -> iconed(resource.withRelation(relation), relation))
+                .orElse(resource);
+    }
+
+    /** The icon of a table's panels, which a field shows when it links that table alone. */
+    static String iconOf(RelationEndKind kind) {
+        return switch (kind) {
+            case ACTION_UNIT -> "bi bi-arrow-down-square";
+            case RECORDING_UNIT -> "bi bi-pencil-square";
+            case SPECIMEN -> "bi bi-diamond";
+            case PHASE -> "bi bi-layers";
+            case CONTAINER -> "bi bi-box-seam";
+            case DOCUMENT -> "bi bi-file-earmark-text";
+            case STUDY -> "bi bi-clipboard-data";
+            case SPATIAL_UNIT -> "bi bi-geo-alt";
+        };
+    }
+
+    /** A field that links one table alone wears that table's icon. */
+    private static FieldResource iconed(FieldResource resource, FieldResource.Relation relation) {
+        if (relation.targetTypes().size() != 1) return resource;
+        return Arrays.stream(RelationEndKind.values())
+                .filter(kind -> resourceTypeOf(kind).equals(relation.targetTypes().get(0)))
+                .findFirst()
+                .map(kind -> resource.withIcon(iconOf(kind)))
                 .orElse(resource);
     }
 }

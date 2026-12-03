@@ -2939,6 +2939,8 @@ export interface components {
             mirrors?: components["schemas"]["MirrorPair"][];
             /** @description Définitions exclusives de celle-ci : une même paire ne peut pas être reliée par les deux */
             exclusions?: number[];
+            source?: components["schemas"]["Cardinality"];
+            target?: components["schemas"]["Cardinality"];
         };
         /** @description Les règles d'une relation et la portée d'où elles viennent */
         RelationRulesResponse: {
@@ -2957,6 +2959,8 @@ export interface components {
             accepted?: components["schemas"]["AcceptedKind"][];
             mirrors?: components["schemas"]["MirrorPair"][];
             exclusions?: number[];
+            source?: components["schemas"]["Cardinality"];
+            target?: components["schemas"]["Cardinality"];
         };
         /** @description Nouvel ordre des cartes d'accès aux données de l'accueil */
         HomeAccessOrderRequest: {
@@ -5127,6 +5131,7 @@ export interface components {
             qualifiers?: components["schemas"]["Qualifier"][];
             /** @description Le projet interdit les boucles */
             noCycle?: boolean;
+            cardinality?: components["schemas"]["Cardinality"];
         };
         RecordingUnitListResponse: {
             data?: components["schemas"]["RecordingUnitResource"][];

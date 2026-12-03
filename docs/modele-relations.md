@@ -15,7 +15,7 @@ Comment Siamois relie ses entités entre elles, et ce que deviennent les tables 
 > tables de réponses vers des projets ou des lieux sont vides et ces types de champ ne se créent plus (§7). **Pas
 > encore implémentés** : la configuration des relations au niveau de l'institution (lieux, règles d'institution
 > validées contre les liens sans projet), renvoyée à un lot séparé ; la montée de révision des deux fiches à chaque
-> écriture de lien, renvoyée au lot « audit » ; les bornes de cardinalité stockées, et la migration des tables hiérarchiques (lot 2). Cette conception remplace la version du 25/11/2026 (pivot
+> écriture de lien, renvoyée au lot « audit » ; et la migration des tables hiérarchiques (lot 2). Cette conception remplace la version du 25/11/2026 (pivot
 > d'entités, prédicats, catalogue de règles) et celle du 14/10/2026 (trois familles, une FK par type d'entité dans
 > `relation_link`), dont la branche `feat/relation-link` n'a fourni que des morceaux de code. Points ouverts en §10.
 
@@ -89,7 +89,7 @@ Ces options ne changent plus une fois que la définition a des liens.
 
 ```
 relation_rule               (id, fk_relation_definition_id, fk_institution_id, fk_action_unit_id,
-                             no_cycle, source_unique, target_unique)
+                             no_cycle, source_min/source_max, target_min/target_max)
 relation_rule_kind          (fk_relation_rule_id, side, kind, fk_subtype_concept_id)
 relation_rule_mirror_concept(fk_relation_rule_id, fk_concept_id, fk_mirror_concept_id)
 relation_rule_exclusion     (fk_relation_rule_id, fk_excluded_definition_id)
@@ -98,7 +98,7 @@ relation_rule_exclusion     (fk_relation_rule_id, fk_excluded_definition_id)
 | Règle | Effet |
 |---|---|
 | types acceptés de chaque côté | type d'entité et sous-type facultatif (UE/US, UE/Fait…), plusieurs par côté. Sans type, toute fiche (comme un pointeur non typé de Heurist) |
-| choix unique ou multiple | réglé **de chaque côté** : un projet a une commune (unique), une commune a plusieurs projets (multiple) |
+| cardinalité (de min à max) | réglée **de chaque côté** : un projet a une commune (1 à 1), une commune a plusieurs projets (0 à N). Le maximum est refusé à l'écriture ; le minimum est une indication pour les clients. « Choix unique » est le cas `max = 1` |
 | interdire les boucles | pas de boucle dans les liens de la définition, dans le projet (§4.1) |
 | exclusive avec | d'autres définitions : une même paire ne peut pas être liée par les deux (§4.2) |
 | paires miroir | quel concept est le miroir de quel autre (§3.4) |
@@ -254,9 +254,11 @@ L'ordre se modélise comme **une seule relation avec qualificatif**, pas comme p
 > Livré : `ResourceRef.qualifier` (stratigraphique) est retiré, `link` le remplace (`link.id`, `link.qualifier`,
 > `link.uncertain`) ; `field.relation` porte `targetTypes`, `qualified`, `configurable`, `cardinality` (`min`, `max`
 > absent = sans limite), `hierarchical` et `mirrorField`, résolus par `RelationFieldDescriber` d'après les règles du
-> projet de la fiche (champ de relation, catalogue d'un type). La cardinalité vient des booléens `source_unique` et
-> `target_unique` de la règle : `max` vaut 1 ou est absent, `min` vaut 0 ; des bornes stockées sont une évolution
-> du schéma des règles, pas encore faite.**
+> projet de la fiche (champ de relation, catalogue d'un type). La cardinalité est stockée dans la règle
+> (`source_min`, `source_max`, `target_min`, `target_max`, changelog du 03/12/2026 qui remplace `source_unique` et
+> `target_unique`) et réglée dans le tiroir de champ ; le maximum est refusé à l'écriture, le minimum est indicatif.
+> Le front limite un champ relation à **une seule table cible** pour l'instant (le modèle en accepte plusieurs), et
+> un champ qui ne relie qu'une table porte l'icône de cette table.**
 > Mot d'ordre : simplicité pour les clients de l'API et homogénéité de
 > l'API. On accepte **une rupture de lecture, faite une seule fois avant de figer la v1**, en même temps que la mise
 > à jour du client mobile ; l'écriture reste compatible.

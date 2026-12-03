@@ -360,12 +360,13 @@ public class RelationLinkService {
                                            RelationEndpoint target, boolean uncertain) {
         RelationDefinition definition = rules.definition();
         boolean symmetric = definition.isSymmetric();
-        if (rules.sourceUnique() || (symmetric && rules.targetUnique())) {
-            requireSingle(definition, RelationSide.SOURCE, symmetric, source);
-            if (symmetric) requireSingle(definition, RelationSide.TARGET, true, target);
-        }
-        if (rules.targetUnique() && !symmetric) {
-            requireSingle(definition, RelationSide.TARGET, false, target);
+        if (symmetric) {
+            RelationRuleSet.Limits both = rules.limitsOf(RelationSide.SOURCE);
+            requireRoom(definition, both, RelationSide.SOURCE, true, source);
+            requireRoom(definition, both, RelationSide.TARGET, true, target);
+        } else {
+            requireRoom(definition, rules.source(), RelationSide.SOURCE, false, source);
+            requireRoom(definition, rules.target(), RelationSide.TARGET, false, target);
         }
         Set<Long> excluded = excludedDefinitions(rules, place);
         if (linkQueries.linkedEitherWay(excluded, source.kind(), source.id(), target.kind(), target.id())) {
@@ -377,11 +378,14 @@ public class RelationLinkService {
                 : List.of();
     }
 
-    private void requireSingle(RelationDefinition definition, RelationSide side, boolean bothSides,
-                               RelationEndpoint end) {
-        if (linkQueries.countAt(definition.getId(), side, bothSides, end.kind(), end.id()) > 0) {
-            throw refused(new RuleViolation(RuleViolation.Rule.SINGLE_CHOICE, true,
-                    "Cette fiche a déjà un lien pour cette relation, qui n'en accepte qu'un", List.of()));
+    /** Refuses a link that would give the record more links through the side than its maximum. */
+    private void requireRoom(RelationDefinition definition, RelationRuleSet.Limits limits, RelationSide side,
+                             boolean bothSides, RelationEndpoint end) {
+        if (!limits.bounded()) return;
+        if (limits.full(linkQueries.countAt(definition.getId(), side, bothSides, end.kind(), end.id()))) {
+            throw refused(new RuleViolation(RuleViolation.Rule.SINGLE_CHOICE, true, limits.max() == 1
+                    ? "Cette fiche a déjà un lien pour cette relation, qui n'en accepte qu'un"
+                    : "Cette fiche a déjà " + limits.max() + " liens pour cette relation, le maximum", List.of()));
         }
     }
 

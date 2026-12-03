@@ -125,6 +125,11 @@ public record FieldResource(
     ) {
     }
 
+    public FieldResource withIcon(@Nullable String icon) {
+        return new FieldResource(id, resourceType, label, answerType, hint, isSystemField, valueBinding, fieldCode,
+                isTextArea, icon, conceptUri, constraints, query, readOnly, rules, vocabulary, relation);
+    }
+
     public FieldResource withRelation(@Nullable Relation relation) {
         return new FieldResource(id, resourceType, label, answerType, hint, isSystemField, valueBinding, fieldCode,
                 isTextArea, icon, conceptUri, constraints, query, readOnly, rules, vocabulary, relation);

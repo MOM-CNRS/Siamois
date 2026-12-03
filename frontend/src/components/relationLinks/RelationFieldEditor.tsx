@@ -40,6 +40,8 @@ export function RelationFieldEditor({ fieldId, entityType, recordId, projectId, 
       recordId={recordId}
       accepts={accepted.length > 0 ? accepted : ANY_RECORD}
       singleChoice={description.data.singleChoice}
+      maxLinks={description.data.cardinality?.max ?? (description.data.singleChoice ? 1 : null)}
+      qualified={description.data.definition?.kind === "complex"}
     />
   );
 }

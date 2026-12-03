@@ -12,6 +12,8 @@ let container: HTMLDivElement;
 let root: Root;
 let accepts: { resourceType: string }[];
 let singleChoice: boolean;
+let kind: "simple" | "complex";
+let maxLinks: number | null = null;
 let values: unknown[];
 
 // Two rounds: the field's description is read first, then its values.
@@ -26,9 +28,11 @@ async function flush() {
 beforeEach(() => {
   accepts = [{ resourceType: "finds" }];
   singleChoice = false;
+  kind = "simple";
+  maxLinks = null;
   values = [{ resourceId: "5", resourceType: "finds", label: "MOB 5", link: { id: 77 } }];
   apiFetch.mockReset().mockImplementation(async (url: string) => {
-    if (url.startsWith("/api/v1/relation-fields/")) return { field: 152, side: "source", mirrorField: 153, singleChoice, accepts, qualifiers: [], noCycle: false };
+    if (url.startsWith("/api/v1/relation-fields/")) return { field: 152, definition: { id: 1, kind, symmetric: false, hierarchical: false }, side: "source", mirrorField: 153, singleChoice, cardinality: { min: 0, max: maxLinks }, accepts, qualifiers: [], noCycle: false };
     if (url.includes("/values")) return { data: values };
     if (url.includes("/projects/7/finds")) return { data: [{ id: 8, fullIdentifier: "MOB 8" }] };
     if (url.includes("/projects/7/phases")) return { data: [{ id: 3, identifier: "Phase 3" }] };
@@ -91,9 +95,6 @@ describe("RelationFieldEditor", () => {
     await act(async () => {
       (container.querySelector(".sia-inline-picker-item") as HTMLElement).click();
     });
-    await act(async () => {
-      (container.querySelector("button[aria-label='Confirmer']") as HTMLElement).click();
-    });
     await flush();
 
     expect(apiFetch).toHaveBeenCalledWith("/api/v1/relation-links", {
@@ -119,9 +120,6 @@ describe("RelationFieldEditor", () => {
     expect(options).toEqual(["MOB 8 · mobilier", "Phase 3 · phase"]);
     await act(async () => {
       (container.querySelectorAll(".sia-inline-picker-item")[1] as HTMLElement).click();
-    });
-    await act(async () => {
-      (container.querySelector("button[aria-label='Confirmer']") as HTMLElement).click();
     });
     await flush();
 
@@ -158,5 +156,51 @@ describe("RelationFieldEditor", () => {
     render({ entityType: "place" });
     await flush();
     expect(container.querySelector(".ref-chip")).toBeNull();
+  });
+  it("a plain relation has no qualifier form nor pencil: a pick is the link", async () => {
+    render();
+    await flush();
+
+    expect(container.querySelector("[aria-label='Modifier']")).toBeNull();
+    await pickFirst();
+    await act(async () => {
+      (container.querySelector(".sia-inline-picker-item") as HTMLElement).click();
+    });
+    await flush();
+
+    expect(container.querySelector(".sia-strati-form")).toBeNull();
+    expect(apiFetch).toHaveBeenCalledWith("/api/v1/relation-links", expect.objectContaining({ method: "POST" }));
+  });
+
+  it("a complex relation asks for its qualifier before it links, and its chips have a pencil", async () => {
+    kind = "complex";
+    render();
+    await flush();
+    await pickFirst();
+    await act(async () => {
+      (container.querySelector(".sia-inline-picker-item") as HTMLElement).click();
+    });
+    await flush();
+
+    expect(container.querySelector(".sia-strati-form")).not.toBeNull();
+    expect(container.querySelector(".sia-strati-chip-button .pi-pencil")).not.toBeNull();
+    expect(apiFetch).not.toHaveBeenCalledWith("/api/v1/relation-links", expect.anything());
+  });
+
+  it("offers no picker once the field has its maximum number of links", async () => {
+    maxLinks = 1;
+    render();
+    await flush();
+
+    expect(container.querySelector(".ref-chip")).not.toBeNull();
+    expect(container.querySelector(".sia-inline-picker")).toBeNull();
+  });
+
+  it("still offers the picker below the maximum", async () => {
+    maxLinks = 2;
+    render();
+    await flush();
+
+    expect(container.querySelector(".sia-inline-picker")).not.toBeNull();
   });
 });

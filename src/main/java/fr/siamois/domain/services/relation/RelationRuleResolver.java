@@ -79,7 +79,8 @@ public class RelationRuleResolver {
         var exclusions = exclusionRepository.findByRuleId(rule.getId()).stream()
                 .map(e -> e.getExcludedDefinition().getId())
                 .toList();
-        return new RelationRuleSet(rule.getDefinition(), rule, rule.isNoCycle(), rule.isSourceUnique(),
-                rule.isTargetUnique(), kinds, mirrors, exclusions, rule.isCrossProject());
+        return new RelationRuleSet(rule.getDefinition(), rule, rule.isNoCycle(),
+                new RelationRuleSet.Limits(rule.getSourceMin(), rule.getSourceMax()),
+                new RelationRuleSet.Limits(rule.getTargetMin(), rule.getTargetMax()), kinds, mirrors, exclusions, rule.isCrossProject());
     }
 }

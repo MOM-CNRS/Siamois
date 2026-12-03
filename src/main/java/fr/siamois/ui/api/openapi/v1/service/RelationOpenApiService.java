@@ -21,6 +21,7 @@ import fr.siamois.ui.api.openapi.v1.request.relation.RelationEndRequest;
 import fr.siamois.ui.api.openapi.v1.request.relation.RelationLinkCreateRequest;
 import fr.siamois.ui.api.openapi.v1.request.relation.RelationLinkUpdateRequest;
 import fr.siamois.ui.api.openapi.v1.request.relation.RelationRulesRequest;
+import fr.siamois.ui.api.openapi.v1.resource.form.FieldResource;
 import fr.siamois.ui.api.openapi.v1.response.relation.RelationDefinitionResponse;
 import fr.siamois.ui.api.openapi.v1.response.relation.RelationEndResponse;
 import fr.siamois.ui.api.openapi.v1.response.relation.RelationFieldResponse;
@@ -116,11 +117,7 @@ public class RelationOpenApiService {
         RelationSide side = isSource ? RelationSide.SOURCE : RelationSide.TARGET;
         RelationSide other = isSource ? RelationSide.TARGET : RelationSide.SOURCE;
         boolean singleChoice;
-        if (definition.isSymmetric()) {
-            singleChoice = rules.sourceUnique() || rules.targetUnique();
-        } else {
-            singleChoice = isSource ? rules.sourceUnique() : rules.targetUnique();
-        }
+        singleChoice = rules.limitsOf(side).max() != null && rules.limitsOf(side).max() == 1;
         List<RelationFieldResponse.AcceptedEnd> accepts = rules.kindsOf(definition.isSymmetric() ? side : other).stream()
                 .map(k -> new RelationFieldResponse.AcceptedEnd(typeOf(k.kind()), k.subtypeId()))
                 .toList();
@@ -131,7 +128,7 @@ public class RelationOpenApiService {
         qualifiers.sort((a, b) -> Long.compare(a.stored(), b.stored()));
         Long mirrorField = isSource ? definition.getTargetField().getId() : definition.getSourceField().getId();
         return new RelationFieldResponse(fieldId, definitionOf(definition), nameOf(side), mirrorField, singleChoice,
-                accepts, qualifiers, rules.forbidsCycles());
+                accepts, qualifiers, rules.forbidsCycles(), cardinalityOf(rules.limitsOf(side)));
     }
 
     // ---- definitions ----
@@ -260,7 +257,21 @@ public class RelationOpenApiService {
                 rules.kinds().stream().map(k -> new RelationRulesRequest.AcceptedKind(nameOf(k.side()), typeOf(k.kind()),
                         k.subtypeId())).toList(),
                 sorted.entrySet().stream().map(e -> new RelationRulesRequest.MirrorPair(e.getKey(), e.getValue())).toList(),
-                rules.excludedDefinitionIds(), rules.crossProject());
+                rules.excludedDefinitionIds(), rules.crossProject(), cardinalityOf(rules.source()),
+                cardinalityOf(rules.target()));
+    }
+
+    private static FieldResource.Cardinality cardinalityOf(RelationRuleSet.Limits limits) {
+        return new FieldResource.Cardinality(limits.min(), limits.max());
+    }
+
+    private static RelationRuleSet.Limits limitsOf(@Nullable FieldResource.Cardinality given, @Nullable Boolean unique) {
+        if (given == null) return RelationRuleSet.Limits.unique(Boolean.TRUE.equals(unique));
+        try {
+            return new RelationRuleSet.Limits(given.min(), given.max());
+        } catch (IllegalArgumentException e) {
+            throw badRequest("Nombre de liens invalide : le maximum doit être d'au moins 1 et du minimum");
+        }
     }
 
     private static RelationRuleService.RuleSpec specOf(@Nullable RelationRulesRequest body) {
@@ -277,7 +288,7 @@ public class RelationOpenApiService {
             }
         }
         return new RelationRuleService.RuleSpec(Boolean.TRUE.equals(body.noCycle()),
-                Boolean.TRUE.equals(body.sourceUnique()), Boolean.TRUE.equals(body.targetUnique()), kinds, mirrors,
+                limitsOf(body.source(), body.sourceUnique()), limitsOf(body.target(), body.targetUnique()), kinds, mirrors,
                 body.exclusions() == null ? List.of() : body.exclusions(), Boolean.TRUE.equals(body.crossProject()));
     }
 

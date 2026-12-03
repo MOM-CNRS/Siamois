@@ -7,6 +7,7 @@ import {
     useState
 } from "react";
 import {createPortal} from "react-dom";
+import {KeptInViewportContext} from "../layout/viewportPlacement";
 import {Button} from "primereact/button";
 import {ZIndexUtils} from "primereact/utils";
 import {commitsImmediately, sameValue, staysOpenAfterSave} from "../../fields/commit";
@@ -105,6 +106,19 @@ export interface CellEditOverlayProps<TRow extends { id?: string | number }> {
 const STANDARD_TYPES = new Set(["TEXT", "INTEGER", "DECIMAL", "DATETIME", "BOOLEAN"]);
 
 const PRIMEREACT_POPUP_SELECTOR = '[class*="p-connected-overlay"], .p-overlaypanel, .p-dialog-mask, .bottom-sheet, .p-sidebar-mask';
+
+const WINDOW_MARGIN = 12;
+
+/** Puts the box on its cell, pulled back inside the window when its height or its width would run off an edge. */
+function keepBoxInWindow(box: HTMLElement, anchor: { top: number; left: number }) {
+  box.style.top = `${anchor.top}px`;
+  box.style.left = `${anchor.left}px`;
+  const rect = box.getBoundingClientRect();
+  const overflowBottom = rect.bottom - (window.innerHeight - WINDOW_MARGIN);
+  if (overflowBottom > 0) box.style.top = `${Math.max(WINDOW_MARGIN, anchor.top - overflowBottom)}px`;
+  const overflowRight = rect.right - (window.innerWidth - WINDOW_MARGIN);
+  if (overflowRight > 0) box.style.left = `${Math.max(WINDOW_MARGIN, anchor.left - overflowRight)}px`;
+}
 
 export function CellEditOverlay<TRow extends { id?: string | number }>({
   target,
@@ -320,19 +334,25 @@ export function CellEditOverlay<TRow extends { id?: string | number }>({
   }, [hasTarget, mobile]);
 
   // The overlay opens on its cell, but a cell near the bottom (or the right edge) of the window would
-  // leave it cut off: after every render, shift it back inside the window, with a margin.
+  // leave it cut off: after every render, shift it back inside the window, with a margin. What the editor holds
+  // grows without this component rendering again (a picker's list unfolding), so the box is also watched.
   useLayoutEffect(() => {
     const box = boxRef.current;
     if (!box || !target || mobile) return;
-    const margin = 12;
-    box.style.top = `${target.anchor.top}px`;
-    box.style.left = `${target.anchor.left}px`;
-    const rect = box.getBoundingClientRect();
-    const overflowBottom = rect.bottom - (window.innerHeight - margin);
-    if (overflowBottom > 0) box.style.top = `${Math.max(margin, target.anchor.top - overflowBottom)}px`;
-    const overflowRight = rect.right - (window.innerWidth - margin);
-    if (overflowRight > 0) box.style.left = `${Math.max(margin, target.anchor.left - overflowRight)}px`;
+    keepBoxInWindow(box, target.anchor);
   });
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box || !target || mobile) return undefined;
+    const place = () => keepBoxInWindow(box, target.anchor);
+    window.addEventListener("resize", place);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    observer?.observe(box);
+    return () => {
+      window.removeEventListener("resize", place);
+      observer?.disconnect();
+    };
+  }, [target, mobile]);
 
   // Focus leaving the overlay (a click elsewhere, Tab) is what "the edit is finished" means for a
   // text/number widget. Mousedown rather than click: a click on another cell would otherwise open
@@ -495,7 +515,7 @@ export function CellEditOverlay<TRow extends { id?: string | number }>({
       {box}
     </BottomSheet>
   ) : (
-    createPortal(box, document.body)
+    createPortal(<KeptInViewportContext.Provider value>{box}</KeptInViewportContext.Provider>, document.body)
   );
 }
 

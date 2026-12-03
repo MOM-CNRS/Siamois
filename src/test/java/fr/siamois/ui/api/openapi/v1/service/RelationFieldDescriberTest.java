@@ -114,6 +114,31 @@ class RelationFieldDescriberTest {
     }
 
     @Test
+    void resolve_dressesAFieldThatLinksOneTableInItsIcon() {
+        RelationDefinition d = definition(false, false, RelationKind.SIMPLE);
+        when(definitions.findByField(10L)).thenReturn(Optional.of(d));
+        when(rules.rulesFor(d, 3L)).thenReturn(rules(d, false, false,
+                List.of(new AcceptedKind(RelationSide.TARGET, RelationEndKind.SPECIMEN, null))));
+        FieldResource entry = new FieldResource("10", "fields", "x", "RELATION", null, false, null, null, null,
+                "bi bi-diagram-2", null);
+
+        assertThat(describer.resolve(entry, field(10), 3L).icon()).isEqualTo("bi bi-diamond");
+    }
+
+    @Test
+    void resolve_keepsTheGenericIconWhenSeveralTablesAreLinked() {
+        RelationDefinition d = definition(false, false, RelationKind.SIMPLE);
+        when(definitions.findByField(10L)).thenReturn(Optional.of(d));
+        when(rules.rulesFor(d, 3L)).thenReturn(rules(d, false, false, List.of(
+                new AcceptedKind(RelationSide.TARGET, RelationEndKind.SPECIMEN, null),
+                new AcceptedKind(RelationSide.TARGET, RelationEndKind.PHASE, null))));
+        FieldResource entry = new FieldResource("10", "fields", "x", "RELATION", null, false, null, null, null,
+                "bi bi-diagram-2", null);
+
+        assertThat(describer.resolve(entry, field(10), 3L).icon()).isEqualTo("bi bi-diagram-2");
+    }
+
+    @Test
     void aFieldOfNoRelationIsLeftAlone() {
         when(definitions.findByField(10L)).thenReturn(Optional.empty());
         FieldResource entry = new FieldResource("10", "fields", "x", "RELATION", null, true, null, null, null, null, null);

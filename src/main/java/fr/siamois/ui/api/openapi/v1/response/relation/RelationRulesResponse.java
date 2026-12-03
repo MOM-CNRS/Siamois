@@ -1,6 +1,7 @@
 package fr.siamois.ui.api.openapi.v1.response.relation;
 
 import fr.siamois.ui.api.openapi.v1.request.relation.RelationRulesRequest;
+import fr.siamois.ui.api.openapi.v1.resource.form.FieldResource;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
@@ -17,7 +18,18 @@ public record RelationRulesResponse(
         List<RelationRulesRequest.AcceptedKind> accepted,
         List<RelationRulesRequest.MirrorPair> mirrors,
         List<Long> exclusions,
-        @Schema(description = "Les liens entre deux projets sont acceptés") boolean crossProject) {
+        @Schema(description = "Les liens entre deux projets sont acceptés") boolean crossProject,
+        @Schema(description = "Nombre de liens d'une fiche comme source de la relation") FieldResource.Cardinality source,
+        @Schema(description = "Nombre de liens d'une fiche comme cible de la relation") FieldResource.Cardinality target) {
+
+    public RelationRulesResponse(Long definition, String scope, boolean own, boolean noCycle, boolean sourceUnique,
+                                 boolean targetUnique, List<RelationRulesRequest.AcceptedKind> accepted,
+                                 List<RelationRulesRequest.MirrorPair> mirrors, List<Long> exclusions,
+                                 boolean crossProject) {
+        this(definition, scope, own, noCycle, sourceUnique, targetUnique, accepted, mirrors, exclusions, crossProject,
+                new FieldResource.Cardinality(0, sourceUnique ? 1 : null),
+                new FieldResource.Cardinality(0, targetUnique ? 1 : null));
+    }
 
     public RelationRulesResponse(Long definition, String scope, boolean own, boolean noCycle, boolean sourceUnique,
                                  boolean targetUnique, List<RelationRulesRequest.AcceptedKind> accepted,

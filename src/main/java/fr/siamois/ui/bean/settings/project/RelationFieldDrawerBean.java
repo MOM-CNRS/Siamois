@@ -93,8 +93,12 @@ public class RelationFieldDrawerBean implements Serializable {
     private String identityKind;
     private boolean identityHierarchical;
     private boolean noCycle;
-    private boolean ownUnique;
-    private boolean otherUnique;
+    // How many links a record has through this field (own) and through the field of the other side (other): from
+    // min to max, no limit when max is empty.
+    private Integer ownMin = 0;
+    private Integer ownMax;
+    private Integer otherMin = 0;
+    private Integer otherMax;
     private List<String> otherKinds = new ArrayList<>();
     private List<String> exclusions = new ArrayList<>();
     private List<PairDraft> pairs = new ArrayList<>();
@@ -167,8 +171,12 @@ public class RelationFieldDrawerBean implements Serializable {
         RelationRuleSet rules = loaded.rules();
         noCycle = rules.noCycle();
         boolean source = loaded.side() == RelationSide.SOURCE;
-        ownUnique = source ? rules.sourceUnique() : rules.targetUnique();
-        otherUnique = source ? rules.targetUnique() : rules.sourceUnique();
+        RelationRuleSet.Limits own = source || loaded.symmetric() ? rules.source() : rules.target();
+        RelationRuleSet.Limits other = source ? rules.target() : rules.source();
+        ownMin = own.min();
+        ownMax = own.max();
+        otherMin = other.min();
+        otherMax = other.max();
         otherKinds = new ArrayList<>(loaded.kindsOf(otherSide()).stream().map(Enum::name).toList());
         exclusions = new ArrayList<>(rules.excludedDefinitionIds().stream().map(String::valueOf).toList());
         pairs = new ArrayList<>();
@@ -291,6 +299,9 @@ public class RelationFieldDrawerBean implements Serializable {
      */
     public void createField(ConfigurableTable table, String typeName, String name, String description) {
         RelationKind kind = COMPLEX.equals(draftKind) ? RelationKind.COMPLEX : RelationKind.SIMPLE;
+        if (draftOtherKinds.isEmpty()) {
+            throw new RelationLinkException(RelationLinkException.Reason.INVALID_CONFIGURATION, langBean.msg("relation.otherKind.required"));
+        }
         List<RelationEndKind> kinds = draftOtherKinds.stream().map(RelationEndKind::valueOf).toList();
         String mirror = draftSymmetric ? null : defaultMirrorLabel(name);
         settingsService.createRelationField(projectId(), table, typeName, name, description,
@@ -349,11 +360,13 @@ public class RelationFieldDrawerBean implements Serializable {
     /** The rules as the drawer shows them, as the rule service takes them. */
     RelationRuleService.RuleSpec draftSpec() {
         boolean source = view.side() == RelationSide.SOURCE;
-        boolean sourceUnique = source ? ownUnique : otherUnique;
-        boolean targetUnique = source ? otherUnique : ownUnique;
+        RelationRuleSet.Limits ownLimits = limits(ownMin, ownMax);
+        RelationRuleSet.Limits otherLimits = limits(otherMin, otherMax);
+        RelationRuleSet.Limits sourceLimits = source ? ownLimits : otherLimits;
+        RelationRuleSet.Limits targetLimits = source ? otherLimits : ownLimits;
         if (view.symmetric()) {
-            sourceUnique = ownUnique;
-            targetUnique = false;
+            sourceLimits = ownLimits;
+            targetLimits = RelationRuleSet.Limits.NONE;
         }
         List<RelationRuleSet.AcceptedKind> kinds = new ArrayList<>();
         // the field's own side keeps what it accepted; the drawer edits the other side's
@@ -377,17 +390,42 @@ public class RelationFieldDrawerBean implements Serializable {
             else mirrors.put(mirror, concept);
         }
         List<Long> excluded = exclusions.stream().map(Long::valueOf).sorted().toList();
-        return new RelationRuleService.RuleSpec(noCycle || view.definition().isHierarchical(), sourceUnique, targetUnique,
-                kinds, mirrors, excluded);
+        return new RelationRuleService.RuleSpec(noCycle || view.definition().isHierarchical(), sourceLimits,
+                targetLimits, kinds, mirrors, excluded, view.rules().crossProject());
     }
 
     /** Whether two rule sets say the same, whatever the order of their lists. */
     static boolean sameRules(RelationRuleService.RuleSpec a, RelationRuleService.RuleSpec b) {
         if (a == null || b == null) return a == b;
-        return a.noCycle() == b.noCycle() && a.sourceUnique() == b.sourceUnique() && a.targetUnique() == b.targetUnique()
+        return a.noCycle() == b.noCycle() && a.source().equals(b.source()) && a.target().equals(b.target())
                 && new HashSet<>(a.kinds()).equals(new HashSet<>(b.kinds()))
                 && a.mirrorByConcept().equals(b.mirrorByConcept())
                 && new HashSet<>(a.excludedDefinitionIds()).equals(new HashSet<>(b.excludedDefinitionIds()));
+    }
+
+    /** The limits as typed: an empty minimum is none, a maximum below one or below the minimum is no maximum worth keeping. */
+    private static RelationRuleSet.Limits limits(Integer min, Integer max) {
+        int low = min == null ? 0 : Math.max(0, min);
+        Integer high = max == null || max < 1 ? null : Math.max(max, low);
+        return new RelationRuleSet.Limits(low, high);
+    }
+
+    /** The one table a new relation field links: the drawer offers one, though a relation can link several. */
+    public String getDraftOtherKind() {
+        return draftOtherKinds.isEmpty() ? null : draftOtherKinds.get(0);
+    }
+
+    public void setDraftOtherKind(String kind) {
+        draftOtherKinds = kind == null || kind.isBlank() ? new ArrayList<>() : new ArrayList<>(List.of(kind));
+    }
+
+    /** The one table an existing relation field links, as the drawer shows it (the first, if the rules accept several). */
+    public String getOtherKind() {
+        return otherKinds.isEmpty() ? null : otherKinds.get(0);
+    }
+
+    public void setOtherKind(String kind) {
+        otherKinds = kind == null || kind.isBlank() ? new ArrayList<>() : new ArrayList<>(List.of(kind));
     }
 
     private RelationSide otherSide() {

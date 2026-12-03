@@ -16424,6 +16424,12 @@
               "description": "Définitions exclusives de celle-ci : une même paire ne peut pas être reliée par les deux",
               "format": "int64"
             }
+          },
+          "source": {
+            "$ref": "#/components/schemas/Cardinality"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Cardinality"
           }
         },
         "description": "Les règles d'une relation dans une portée, entières : elles remplacent celles qui existaient"
@@ -16476,6 +16482,12 @@
               "type": "integer",
               "format": "int64"
             }
+          },
+          "source": {
+            "$ref": "#/components/schemas/Cardinality"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Cardinality"
           }
         },
         "description": "Les règles d'une relation et la portée d'où elles viennent"
@@ -20878,6 +20890,9 @@
           "noCycle": {
             "type": "boolean",
             "description": "Le projet interdit les boucles"
+          },
+          "cardinality": {
+            "$ref": "#/components/schemas/Cardinality"
           }
         },
         "description": "Ce qu'un champ relation est dans un projet : de quoi le saisir"

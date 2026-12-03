@@ -67,7 +67,7 @@ public class RelationRuleService {
      * @param mirrorByConcept       qualifier concept id → its mirror's id, one to one
      * @param excludedDefinitionIds the definitions that cannot link the same pair
      */
-    public record RuleSpec(boolean noCycle, boolean sourceUnique, boolean targetUnique,
+    public record RuleSpec(boolean noCycle, RelationRuleSet.Limits source, RelationRuleSet.Limits target,
                            List<RelationRuleSet.AcceptedKind> kinds, Map<Long, Long> mirrorByConcept,
                            List<Long> excludedDefinitionIds, boolean crossProject) {
 
@@ -75,6 +75,14 @@ public class RelationRuleService {
             kinds = List.copyOf(kinds);
             mirrorByConcept = Map.copyOf(mirrorByConcept);
             excludedDefinitionIds = List.copyOf(excludedDefinitionIds);
+        }
+
+        /** Limits given as the old booleans: at most one link, or none. */
+        public RuleSpec(boolean noCycle, boolean sourceUnique, boolean targetUnique,
+                        List<RelationRuleSet.AcceptedKind> kinds, Map<Long, Long> mirrorByConcept,
+                        List<Long> excludedDefinitionIds, boolean crossProject) {
+            this(noCycle, RelationRuleSet.Limits.unique(sourceUnique), RelationRuleSet.Limits.unique(targetUnique),
+                    kinds, mirrorByConcept, excludedDefinitionIds, crossProject);
         }
 
         /** A rule set that does not accept links between two projects. */
@@ -85,7 +93,7 @@ public class RelationRuleService {
         }
 
         public static RuleSpec of(RelationRuleSet rules) {
-            return new RuleSpec(rules.noCycle(), rules.sourceUnique(), rules.targetUnique(), rules.kinds(),
+            return new RuleSpec(rules.noCycle(), rules.source(), rules.target(), rules.kinds(),
                     rules.mirrorByConcept(), rules.excludedDefinitionIds(), rules.crossProject());
         }
     }
@@ -165,8 +173,10 @@ public class RelationRuleService {
 
         RelationRule rule = storedRule(definition.getId(), scope).orElseGet(() -> newRule(definition, scope));
         rule.setNoCycle(normalized.noCycle());
-        rule.setSourceUnique(normalized.sourceUnique());
-        rule.setTargetUnique(normalized.targetUnique());
+        rule.setSourceMin(normalized.source().min());
+        rule.setSourceMax(normalized.source().max());
+        rule.setTargetMin(normalized.target().min());
+        rule.setTargetMax(normalized.target().max());
         // Only the scopes whose links can span projects carry the flag: a project's rules never do.
         rule.setCrossProject(scope.projectId() == null && normalized.crossProject());
         RelationRule saved = ruleRepository.save(rule);
@@ -182,8 +192,8 @@ public class RelationRuleService {
     /** The rules the links of the projects break, each with its links. */
     List<RuleViolation> checkAgainstLinks(RelationDefinition definition, RuleSpec spec, List<Long> projectIds) {
         if (projectIds.isEmpty()) return List.of();
-        RelationRuleSet rules = new RelationRuleSet(definition, null, spec.noCycle(), spec.sourceUnique(),
-                spec.targetUnique(), spec.kinds(), spec.mirrorByConcept(), spec.excludedDefinitionIds(),
+        RelationRuleSet rules = new RelationRuleSet(definition, null, spec.noCycle(), spec.source(),
+                spec.target(), spec.kinds(), spec.mirrorByConcept(), spec.excludedDefinitionIds(),
                 spec.crossProject());
         List<RelationLink> links = linkRepository.findOfProjects(definition.getId(), projectIds);
         List<RuleViolation> violations = new ArrayList<>();
@@ -193,10 +203,10 @@ public class RelationRuleService {
             violations.add(new RuleViolation(RuleViolation.Rule.ACCEPTED_KIND, true,
                     "Des liens existants relient des fiches que ces règles n'acceptent plus", notAccepted));
         }
-        List<Long> notSingle = linksBreakingSingleChoice(rules, links);
+        List<Long> notSingle = linksBreakingMaximum(rules, links);
         if (!notSingle.isEmpty()) {
             violations.add(new RuleViolation(RuleViolation.Rule.SINGLE_CHOICE, true,
-                    "Des fiches ont déjà plusieurs liens pour cette relation", notSingle));
+                    "Des fiches ont déjà plus de liens que ces règles n'en acceptent pour cette relation", notSingle));
         }
         if (rules.forbidsCycles() && !definition.isSymmetric()) {
             List<Long> inCycles = linkQueries.linksInCycles(definition.getId(), projectIds);
@@ -244,24 +254,12 @@ public class RelationRuleService {
                 : rules.accepts(RelationSide.SOURCE, kind, typeId) || rules.accepts(RelationSide.TARGET, kind, typeId);
     }
 
-    private static List<Long> linksBreakingSingleChoice(RelationRuleSet rules, List<RelationLink> links) {
+    /** The links of the records that have more links through a side than its maximum. */
+    private static List<Long> linksBreakingMaximum(RelationRuleSet rules, List<RelationLink> links) {
         boolean symmetric = rules.definition().isSymmetric();
-        boolean bySource = rules.sourceUnique() || (symmetric && rules.targetUnique());
-        boolean byTarget = rules.targetUnique() || (symmetric && rules.sourceUnique());
-        if (!bySource && !byTarget) return List.of();
-        Set<Long> breaking = new TreeSet<>();
-        for (Map<String, List<Long>> ends : linksByEnd(links, symmetric, bySource, byTarget)) {
-            ends.values().stream().filter(ids -> ids.size() > 1).forEach(breaking::addAll);
-        }
-        return List.copyOf(breaking);
-    }
-
-    /**
-     * The links grouped by the record at their unique end(s): by source and by target, or both ends together for a
-     * symmetric relation.
-     */
-    private static List<Map<String, List<Long>>> linksByEnd(List<RelationLink> links, boolean symmetric,
-                                                            boolean bySource, boolean byTarget) {
+        Integer sourceMax = symmetric ? rules.limitsOf(RelationSide.SOURCE).max() : rules.source().max();
+        Integer targetMax = symmetric ? null : rules.target().max();
+        if (sourceMax == null && targetMax == null) return List.of();
         Map<String, List<Long>> bySourceEnd = new HashMap<>();
         Map<String, List<Long>> byTargetEnd = new HashMap<>();
         for (RelationLink link : links) {
@@ -272,10 +270,17 @@ public class RelationRuleService {
                 addTo(bySourceEnd, target, link.getId());
                 continue;
             }
-            if (bySource) addTo(bySourceEnd, source, link.getId());
-            if (byTarget) addTo(byTargetEnd, target, link.getId());
+            if (sourceMax != null) addTo(bySourceEnd, source, link.getId());
+            if (targetMax != null) addTo(byTargetEnd, target, link.getId());
         }
-        return List.of(bySourceEnd, byTargetEnd);
+        Set<Long> breaking = new TreeSet<>();
+        if (sourceMax != null) {
+            bySourceEnd.values().stream().filter(ids -> ids.size() > sourceMax).forEach(breaking::addAll);
+        }
+        if (targetMax != null) {
+            byTargetEnd.values().stream().filter(ids -> ids.size() > targetMax).forEach(breaking::addAll);
+        }
+        return List.copyOf(breaking);
     }
 
     private static void addTo(Map<String, List<Long>> ends, String end, Long linkId) {
@@ -297,7 +302,7 @@ public class RelationRuleService {
                 throw invalid("Exclusion invalide : " + excluded);
             }
         }
-        return new RuleSpec(spec.noCycle() || definition.isHierarchical(), spec.sourceUnique(), spec.targetUnique(),
+        return new RuleSpec(spec.noCycle() || definition.isHierarchical(), spec.source(), spec.target(),
                 spec.kinds(), spec.mirrorByConcept(), List.copyOf(new TreeSet<>(spec.excludedDefinitionIds())),
                 spec.crossProject());
     }
