@@ -40,7 +40,7 @@ class HierarchyCycleGuardTest {
         childFoundAmongAncestors(1L);
 
         assertThrows(IllegalStateException.class,
-                () -> guard.requireNoCycle(HierarchyCycleGuard.Kind.SPECIMEN, 2L, 1L));
+                () -> guard.requireNoCycle(HierarchyCycleGuard.Kind.SPATIAL_UNIT, 2L, 1L));
     }
 
     @Test
@@ -53,7 +53,7 @@ class HierarchyCycleGuardTest {
     @Test
     void requireNoCycle_throwsOnSelfLink_withoutQuerying() {
         assertThrows(IllegalStateException.class,
-                () -> guard.requireNoCycle(HierarchyCycleGuard.Kind.SPECIMEN, 3L, 3L));
+                () -> guard.requireNoCycle(HierarchyCycleGuard.Kind.SPATIAL_UNIT, 3L, 3L));
 
         verify(entityManager, never()).createNativeQuery(anyString());
     }

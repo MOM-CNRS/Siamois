@@ -42,7 +42,6 @@ public class ProjectDeletionService {
     private static final String CO = "SELECT container_id FROM container WHERE fk_action_unit_id = :pid";
     private static final String DOC = "SELECT document_id FROM siamois_document WHERE fk_action_unit_id = :pid";
 
-    private static final String T_SP_HIERARCHY = "specimen_hierarchy";
     private static final String C_PARENT = "fk_parent_id";
     private static final String C_CHILD = "fk_child_id";
     private static final String C_RU = "fk_recording_unit_id";
@@ -62,7 +61,6 @@ public class ProjectDeletionService {
     }
 
     private static final List<Cross> CROSS_LINKS = List.of(
-            new Cross("la hiérarchie des mobiliers", T_SP_HIERARCHY, C_PARENT, SP, C_CHILD, SP),
             new Cross("la hiérarchie des contenants", "container", "container_id", CO, C_PARENT, CO),
             new Cross("des phases", "recording_unit_phase", C_RU, RU, C_PHASE, PH),
             new Cross("des phases (mobiliers)", "specimen_phase", C_SPECIMEN, SP, C_PHASE, PH),
@@ -100,8 +98,6 @@ public class ProjectDeletionService {
             new LinkDeletion("document_on_the_fly_fields", C_DOCUMENT, DOC),
             new LinkDeletion("study_on_the_fly_fields", C_STUDY, ST),
             new LinkDeletion("study_recording_unit", C_RU, RU),
-            new LinkDeletion(T_SP_HIERARCHY, C_PARENT, SP),
-            new LinkDeletion(T_SP_HIERARCHY, C_CHILD, SP),
             new LinkDeletion("specimen_document", C_SPECIMEN, SP),
             new LinkDeletion("specimen_container", C_SPECIMEN, SP),
             new LinkDeletion("specimen_phase", C_SPECIMEN, SP),

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!--
+    Lot 3 (finds, same model as the recording units' lot 2): the hierarchy of the finds ("fait partie de" -402 /
+    "contient" -403) as a simple, hierarchical relation on relation_link. Source = parent, target = child.
+    Every changeSet can run again without effect.
+    -->
+
+    <changeSet id="2026-12-05-1-specimen-hierarchy-system-fields" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.custom_field (custom_field_id, answer_type, label, is_system_field, value_binding)
+            SELECT v.id, 'SELECT_MULTIPLE_SPECIMEN', v.label, true, v.binding
+            FROM (VALUES (-402, 'specimen.field.isPartOf', 'parents'),
+                         (-403, 'specimen.field.contains', 'children'))
+                 AS v(id, label, binding)
+            WHERE NOT EXISTS (SELECT 1 FROM public.custom_field f WHERE f.custom_field_id = v.id);
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-05-1-specimen-hierarchy-definition" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.relation_definition (fk_source_field_id, fk_target_field_id, kind, is_symmetric, is_hierarchical)
+            SELECT -403, -402, 'SIMPLE', false, true
+            WHERE NOT EXISTS (SELECT 1 FROM public.relation_definition WHERE fk_source_field_id = -403);
+
+            DO $do$
+            DECLARE
+                v_def  bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -403);
+                v_rule bigint;
+            BEGIN
+                SELECT relation_rule_id INTO v_rule FROM public.relation_rule
+                WHERE fk_relation_definition_id = v_def AND fk_institution_id IS NULL;
+                IF v_rule IS NULL THEN
+                    INSERT INTO public.relation_rule (fk_relation_definition_id, no_cycle)
+                    VALUES (v_def, true) RETURNING relation_rule_id INTO v_rule;
+                    INSERT INTO public.relation_rule_kind (fk_relation_rule_id, side, kind)
+                    VALUES (v_rule, 'SOURCE', 'SPECIMEN'), (v_rule, 'TARGET', 'SPECIMEN');
+                END IF;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+
+    <!-- The takeover. A find belongs to a project directly or through its recording unit; rows between two projects,
+         on a find with no project, or on a loop are counted and not taken over. -->
+    <changeSet id="2026-12-05-1-specimen-hierarchy-takeover" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DO $do$
+            DECLARE
+                v_def bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -403);
+                v_inserted integer; v_total integer; v_skipped integer;
+            BEGIN
+                SELECT count(*) INTO v_total FROM public.specimen_hierarchy;
+                INSERT INTO public.relation_link (fk_relation_definition_id, fk_institution_id, fk_action_unit_id,
+                                                  source_kind, source_id, target_kind, target_id, uncertain, simple)
+                SELECT v_def, p.fk_institution_id, COALESCE(p.fk_action_unit_id, pru.fk_action_unit_id),
+                       'SPECIMEN', h.fk_parent_id, 'SPECIMEN', h.fk_child_id, false, true
+                FROM public.specimen_hierarchy h
+                JOIN public.specimen p ON p.specimen_id = h.fk_parent_id
+                JOIN public.specimen c ON c.specimen_id = h.fk_child_id
+                LEFT JOIN public.recording_unit pru ON pru.recording_unit_id = p.fk_recording_unit_id
+                LEFT JOIN public.recording_unit cru ON cru.recording_unit_id = c.fk_recording_unit_id
+                WHERE COALESCE(p.fk_action_unit_id, pru.fk_action_unit_id) IS NOT NULL
+                  AND COALESCE(p.fk_action_unit_id, pru.fk_action_unit_id) = COALESCE(c.fk_action_unit_id, cru.fk_action_unit_id)
+                  AND h.fk_parent_id <> h.fk_child_id
+                ON CONFLICT DO NOTHING;
+                GET DIAGNOSTICS v_inserted = ROW_COUNT;
+                v_skipped := v_total - (SELECT count(*) FROM public.relation_link WHERE fk_relation_definition_id = v_def);
+                RAISE NOTICE 'Specimen hierarchy: % rows in the old table, % taken over now, % not taken over (two projects, no project or loop)',
+                    v_total, v_inserted, v_skipped;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

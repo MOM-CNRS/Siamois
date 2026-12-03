@@ -74,7 +74,7 @@ class SpecimenServiceTest {
     private fr.siamois.domain.services.EntityLinkGuard entityLinkGuard;
 
     @Mock
-    private fr.siamois.domain.services.HierarchyCycleGuard hierarchyCycleGuard;
+    private SpecimenHierarchy hierarchy;
 
     @InjectMocks
     private SpecimenService specimenService;
@@ -912,61 +912,34 @@ class SpecimenServiceTest {
 
     @Test
     void save_ShouldUpdateParentChildBidirectionalRelationships() {
-        // Arrange
         SpecimenDTO dto = new SpecimenDTO();
         dto.setFullIdentifier("IDENT_REL");
 
-        // Set up the persistent entity currently in DB tracking an old parent relationship
         Specimen managedSpecimen = new Specimen();
         managedSpecimen.setId(10L);
         managedSpecimen.setFullIdentifier("CHILD_10");
 
-        Specimen oldParent = new Specimen();
-        oldParent.setId(100L);
-        oldParent.setFullIdentifier("PARENT_100");
-        oldParent.setChildren(new java.util.HashSet<>(List.of(managedSpecimen)));
-        managedSpecimen.setParents(new java.util.HashSet<>(List.of(oldParent)));
-
-        // Set up incoming payload asking to switch to a new parent reference
+        // Incoming payload asks to switch to a new parent reference
         Specimen incomingSpecimen = new Specimen();
         incomingSpecimen.setId(10L);
         incomingSpecimen.setFullIdentifier("CHILD_10");
         Specimen newParentRef = new Specimen();
         newParentRef.setId(200L);
-        newParentRef.setFullIdentifier("PARENT_200");
         incomingSpecimen.setParents(new java.util.HashSet<>(List.of(newParentRef)));
-
-        Specimen newParentManaged = new Specimen();
-        newParentManaged.setId(200L);
-        newParentManaged.setFullIdentifier("PARENT_200");
-        newParentManaged.setChildren(new java.util.HashSet<>());
 
         when(specimenMapper.invertConvert(dto)).thenReturn(incomingSpecimen);
         when(specimenRepository.findById(10L)).thenReturn(Optional.of(managedSpecimen));
-        when(specimenRepository.findById(200L)).thenReturn(Optional.of(newParentManaged));
-
+        when(specimenRepository.countByIdIn(Set.of(200L))).thenReturn(1L);
         when(specimenRepository.save(any(Specimen.class))).thenAnswer(i -> i.getArgument(0));
         when(specimenMapper.convert(any(Specimen.class))).thenReturn(dto);
 
-        // Act
         specimenService.save(dto);
 
-        // Assert
-        // Verify relationship broken down from old parent
-        assertFalse(oldParent.getChildren().contains(managedSpecimen));
-        // Verify cross-reference appended onto the incoming entity parent
-        assertTrue(newParentManaged.getChildren().contains(managedSpecimen));
-        // Verify internal tracking lists match sync targets
-        assertTrue(managedSpecimen.getParents().contains(newParentManaged));
-        assertFalse(managedSpecimen.getParents().contains(oldParent));
-
-        verify(specimenRepository).save(oldParent);
-        verify(specimenRepository).save(newParentManaged);
+        verify(hierarchy).setParents(10L, Set.of(200L));
     }
 
     @Test
     void save_ShouldSynchronizeChildrenListsAndPruneDroppedOnes() {
-        // Arrange
         SpecimenDTO dto = new SpecimenDTO();
         dto.setFullIdentifier("IDENT_CHILD_SYNC");
 
@@ -974,39 +947,22 @@ class SpecimenServiceTest {
         managedSpecimen.setId(50L);
         managedSpecimen.setFullIdentifier("PARENT_50");
 
-        Specimen oldChild = new Specimen();
-        oldChild.setId(501L);
-        oldChild.setFullIdentifier("CHILD_501");
-        managedSpecimen.setChildren(new java.util.HashSet<>(List.of(oldChild)));
-
         Specimen incomingSpecimen = new Specimen();
         incomingSpecimen.setId(50L);
         incomingSpecimen.setFullIdentifier("PARENT_50");
-
         Specimen newChildRef = new Specimen();
         newChildRef.setId(502L);
-        newChildRef.setFullIdentifier("CHILD_502");
         incomingSpecimen.setChildren(new java.util.HashSet<>(List.of(newChildRef)));
-
-        Specimen newChildManaged = new Specimen();
-        newChildManaged.setId(502L);
-        newChildManaged.setFullIdentifier("CHILD_502");
 
         when(specimenMapper.invertConvert(dto)).thenReturn(incomingSpecimen);
         when(specimenRepository.findById(50L)).thenReturn(Optional.of(managedSpecimen));
-        when(specimenRepository.findById(502L)).thenReturn(Optional.of(newChildManaged));
-
+        when(specimenRepository.countByIdIn(Set.of(502L))).thenReturn(1L);
         when(specimenRepository.save(any(Specimen.class))).thenAnswer(i -> i.getArgument(0));
         when(specimenMapper.convert(any(Specimen.class))).thenReturn(dto);
 
-        // Act
         specimenService.save(dto);
 
-        // Assert
-        assertFalse(managedSpecimen.getChildren().contains(oldChild));
-        assertTrue(managedSpecimen.getChildren().contains(newChildManaged));
-        assertEquals(1, managedSpecimen.getChildren().size());
-        verify(specimenRepository).findById(502L);
+        verify(hierarchy).setChildren(50L, Set.of(502L));
     }
 
     @Test
@@ -1240,7 +1196,7 @@ class SpecimenServiceTest {
         managed.setParents(new java.util.HashSet<>());
         when(specimenMapper.invertConvert(dto)).thenReturn(incoming);
         when(specimenRepository.findById(1L)).thenReturn(Optional.of(managed));
-        when(specimenRepository.findById(999L)).thenReturn(Optional.empty());
+        when(specimenRepository.save(any(Specimen.class))).thenAnswer(i -> i.getArgument(0));
 
         assertThrows(IllegalArgumentException.class, () -> specimenService.save(dto));
     }
@@ -1259,7 +1215,7 @@ class SpecimenServiceTest {
         managed.setChildren(new java.util.HashSet<>());
         when(specimenMapper.invertConvert(dto)).thenReturn(incoming);
         when(specimenRepository.findById(1L)).thenReturn(Optional.of(managed));
-        when(specimenRepository.findById(888L)).thenReturn(Optional.empty());
+        when(specimenRepository.save(any(Specimen.class))).thenAnswer(i -> i.getArgument(0));
 
         assertThrows(IllegalArgumentException.class, () -> specimenService.save(dto));
     }
@@ -1496,7 +1452,7 @@ class SpecimenServiceTest {
             specimen.setId(100L);
             when(specimenRepository.findAll(any(Specification.class)))
                     .thenReturn(List.of(specimen));
-            when(specimenRepository.findAncestorClosure(new Long[]{100L}))
+            when(hierarchy.ancestorClosure(List.of(100L)))
                     .thenReturn(List.of(100L, 200L));
             when(specimenRepository.findAll(any(Specification.class), eq(pageable)))
                     .thenReturn(new PageImpl<>(List.of(specimen)));
@@ -1505,7 +1461,7 @@ class SpecimenServiceTest {
             specimenService.searchSpecimen(institution, filters, pageable);
 
             verify(specimenRepository).findAll(any(Specification.class));
-            verify(specimenRepository).findAncestorClosure(new Long[]{100L});
+            verify(hierarchy).ancestorClosure(List.of(100L));
             assertThat(filters.getAncestorClosure()).isNotNull();
             assertEquals(Set.of(100L), filters.getMatchIds());
         }
@@ -1520,7 +1476,7 @@ class SpecimenServiceTest {
 
             when(specimenRepository.findAll(any(Specification.class)))
                     .thenReturn(List.of(s1, s2));
-            when(specimenRepository.findAncestorClosure(any(Long[].class)))
+            when(hierarchy.ancestorClosure(anyCollection()))
                     .thenReturn(List.of(10L, 20L, 30L));
             when(specimenRepository.findAll(any(Specification.class), eq(pageable)))
                     .thenReturn(new PageImpl<>(List.of()));
@@ -1548,7 +1504,7 @@ class SpecimenServiceTest {
 
             Page<SpecimenDTO> result = specimenService.searchSpecimen(institution, filters, pageable);
 
-            verify(specimenRepository, never()).findAncestorClosure(any());
+            verify(hierarchy, never()).ancestorClosure(any());
             assertTrue(result.isEmpty());
             assertThat(filters.getAncestorClosure()).isNotNull();
             assertTrue(filters.getAncestorClosure().isEmpty());
@@ -1795,7 +1751,7 @@ class SpecimenServiceTest {
 
         specimenService.save(dto);
 
-        assertTrue(managed.getChildren().isEmpty());
+        verify(hierarchy).setChildren(50L, Set.of());
     }
 
     @Test
@@ -1933,12 +1889,7 @@ class SpecimenServiceTest {
         source.setId(1L);
         Specimen copy = new Specimen();
         copy.setId(2L);
-        Specimen parent = new Specimen();
-        parent.setId(3L);
-        Specimen child = new Specimen();
-        child.setId(4L);
-        source.getParents().add(parent);
-        source.getChildren().add(child);
+        when(hierarchy.parentIdsOf(1L)).thenReturn(Set.of(3L));
         Container container = new Container();
         container.setId(5L);
         source.getContainers().add(container);
@@ -1950,11 +1901,42 @@ class SpecimenServiceTest {
 
         specimenService.copyRelations(1L, 2L);
 
-        assertEquals(Set.of(parent), copy.getParents());
-        assertTrue(parent.getChildren().contains(copy));
-        assertTrue(copy.getChildren().isEmpty());
+        verify(hierarchy).setParents(2L, Set.of(3L));
+        verify(hierarchy, never()).setChildren(anyLong(), any());
         assertEquals(Set.of(container), copy.getContainers());
         assertEquals(Set.of(phase), copy.getPhases());
         verify(specimenRepository).save(copy);
+    }
+
+    @Test
+    void findById_hydratesParentsAndChildrenFromTheRelationLinks() {
+        Specimen entity = new Specimen();
+        entity.setId(1L);
+        SpecimenDTO dto = new SpecimenDTO();
+        dto.setId(1L);
+        Specimen parent = new Specimen();
+        parent.setId(2L);
+        parent.setFullIdentifier("P");
+        Specimen child = new Specimen();
+        child.setId(3L);
+        child.setFullIdentifier("C");
+        SpecimenSummaryDTO parentSummary = new SpecimenSummaryDTO();
+        parentSummary.setId(2L);
+        parentSummary.setFullIdentifier("P");
+        SpecimenSummaryDTO childSummary = new SpecimenSummaryDTO();
+        childSummary.setId(3L);
+        childSummary.setFullIdentifier("C");
+        when(specimenRepository.findById(1L, Specimen.class)).thenReturn(Optional.of(entity));
+        when(specimenMapper.convert(entity)).thenReturn(dto);
+        when(hierarchy.systemParentEdges(List.of(1L))).thenReturn(List.<Object[]>of(new Object[]{1L, 2L}));
+        when(hierarchy.systemChildEdges(List.of(1L))).thenReturn(List.<Object[]>of(new Object[]{1L, 3L}));
+        when(specimenRepository.findAllById(any())).thenReturn(List.of(parent, child));
+        when(specimenSummaryMapper.convert(parent)).thenReturn(parentSummary);
+        when(specimenSummaryMapper.convert(child)).thenReturn(childSummary);
+
+        SpecimenDTO found = specimenService.findById(1L);
+
+        assertEquals(Set.of(parentSummary), found.getParents());
+        assertEquals(Set.of(childSummary), found.getChildren());
     }
 }

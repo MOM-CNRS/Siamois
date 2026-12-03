@@ -1,17 +1,14 @@
 package fr.siamois.domain.services.recordingunit;
 
-import fr.siamois.domain.models.UserInfo;
-import fr.siamois.domain.models.exceptions.HierarchyCycleException;
 import fr.siamois.domain.models.relation.RelationEndKind;
 import fr.siamois.domain.models.relation.RelationSide;
+import fr.siamois.domain.services.relation.HierarchyWriter;
 import fr.siamois.domain.services.relation.RelationFieldIndex;
-import fr.siamois.domain.services.relation.RelationLinkException;
 import fr.siamois.domain.services.relation.RelationLinkService;
 import fr.siamois.domain.services.relation.RelationLinkService.Addition;
 import fr.siamois.domain.services.relation.RelationLinkService.Changes;
 import fr.siamois.domain.services.relation.RelationLinkService.End;
 import fr.siamois.infrastructure.database.repositories.relation.RelationTreeQueries;
-import fr.siamois.utils.context.ExecutionContextHolder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -143,16 +140,16 @@ public class RecordingUnitHierarchy {
 
     /** Makes the parents of {@code childId} exactly {@code parentIds}. */
     public void setParents(long childId, Set<Long> parentIds) {
-        replace(childId, RelationSide.TARGET, parentIds, true);
+        writer().replace(definitionId(), childId, RelationSide.TARGET, parentIds, true);
     }
 
     /** Makes the children of {@code parentId} exactly {@code childIds}. */
     public void setChildren(long parentId, Set<Long> childIds) {
-        replace(parentId, RelationSide.SOURCE, childIds, false);
+        writer().replace(definitionId(), parentId, RelationSide.SOURCE, childIds, false);
     }
 
     public void addChild(long parentId, long childId) {
-        apply(new Changes(definitionId(), RelationSide.SOURCE, new End(KIND, parentId),
+        writer().apply(new Changes(definitionId(), RelationSide.SOURCE, new End(KIND, parentId),
                 List.of(new Addition(new End(KIND, childId), null, false)), List.of(), List.of()));
     }
 
@@ -161,36 +158,10 @@ public class RecordingUnitHierarchy {
         Long linkId = treeQueries.linkIds(List.of(def), KIND, parentId, false).stream()
                 .filter(row -> ((Number) row[1]).longValue() == childId).map(row -> ((Number) row[0]).longValue())
                 .findFirst().orElseThrow(() -> new IllegalStateException("Aucune relation parent/enfant directe entre ces unités"));
-        apply(new Changes(def, RelationSide.SOURCE, new End(KIND, parentId), List.of(), List.of(), List.of(linkId)));
+        writer().apply(new Changes(def, RelationSide.SOURCE, new End(KIND, parentId), List.of(), List.of(), List.of(linkId)));
     }
 
-    private void replace(long ownerId, RelationSide ownerSide, Set<Long> wanted, boolean ownerIsTarget) {
-        long def = definitionId();
-        List<Object[]> current = treeQueries.linkIds(List.of(def), KIND, ownerId, ownerIsTarget);
-        Set<Long> present = new HashSet<>();
-        List<Long> remove = new java.util.ArrayList<>();
-        for (Object[] row : current) {
-            long other = ((Number) row[1]).longValue();
-            present.add(other);
-            if (!wanted.contains(other)) remove.add(((Number) row[0]).longValue());
-        }
-        List<Addition> add = wanted.stream().filter(id -> !present.contains(id))
-                .map(id -> new Addition(new End(KIND, id), null, false)).toList();
-        if (add.isEmpty() && remove.isEmpty()) return;
-        apply(new Changes(def, ownerSide, new End(KIND, ownerId), add, List.of(), remove));
-    }
-
-    private void apply(Changes changes) {
-        UserInfo info = ExecutionContextHolder.get();
-        if (info == null) throw new IllegalStateException("No user in context: the hierarchy is written through apply, with its permission checks");
-        try {
-            linkService.apply(changes, info.getUser(), null);
-        } catch (RelationLinkException e) {
-            if (e.getReason() == RelationLinkException.Reason.RULE_VIOLATION) throw new HierarchyCycleException(e.getMessage());
-            if (e.getReason() == RelationLinkException.Reason.SELF_LINK) throw new IllegalArgumentException(e.getMessage(), e);
-            if (e.getReason() == RelationLinkException.Reason.CROSS_PROJECT) throw new IllegalArgumentException("Les unités d'enregistrement doivent appartenir au même projet", e);
-            if (e.getReason() == RelationLinkException.Reason.DUPLICATE) throw new IllegalStateException("Cette relation parent/enfant existe déjà", e);
-            throw e;
-        }
+    private HierarchyWriter writer() {
+        return new HierarchyWriter(treeQueries, linkService, KIND, "Les unités d'enregistrement doivent appartenir au même projet");
     }
 }

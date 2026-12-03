@@ -144,16 +144,15 @@ public class Specimen extends TraceableEntity implements ArkEntity {
             inverseJoinColumns = @JoinColumn(name = "fk_material_id"))
     private Set<Concept> material;
 
-    @ManyToMany(fetch = FetchType.LAZY)
+    /**
+     * Not persisted: the hierarchy of the finds lives on relation_link (see SpecimenHierarchy). These two sets only
+     * carry the parents / children a save asks for, from the DTO to {@code SpecimenService}.
+     */
+    @jakarta.persistence.Transient
     @JsonIgnore
-    @JoinTable(
-            name="specimen_hierarchy",
-            joinColumns = { @JoinColumn(name = "fk_parent_id") },
-            inverseJoinColumns = { @JoinColumn(name = "fk_child_id") }
-    )
     private Set<Specimen> children = new HashSet<>();
 
-    @ManyToMany(mappedBy = "children", fetch = FetchType.LAZY)
+    @jakarta.persistence.Transient
     @JsonIgnore
     private Set<Specimen> parents = new HashSet<>();
 
