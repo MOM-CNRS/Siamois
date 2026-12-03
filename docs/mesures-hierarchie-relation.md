@@ -1,7 +1,9 @@
 # Hiérarchie des UE sur `relation_link` : mesures avant / après (lot 2 allégé, expérimental)
 
-Branche `feat/relations-lot2-ue` (depuis `feat/relations-lot1`). Rien n'est supprimé : `recording_unit_hierarchy` reste en
-base, le prototype ne la lit ni ne l'écrit plus.
+Branche `feat/relations-lot2-ue` (depuis `feat/relations-lot1`). Mise à jour : l'expérience a été menée jusqu'au bout.
+`recording_unit_hierarchy` et `recording_unit_hierarchy_aud` sont supprimées (changelogs `2026-12-04-2` et `2026-12-04-3`,
+sans reprise de l'historique d'audit) ; la hiérarchie des UE est lue et écrite uniquement sur `relation_link`. Les mesures
+ci-dessous ont été prises avant la suppression, table encore présente.
 
 ## 1. Décision
 

@@ -258,7 +258,7 @@ public class RecordingUnitSpec {
     /** The root of a tree inside a context: none of its parents is in {@code scope} (see {@link HierarchySpecs#hasNoParentIn}). */
     @NonNull
     public static Specification<RecordingUnit> hasNoParentIn(Specification<RecordingUnit> scope) {
-        return RelationLinkSpecs.hasNoParentIn(RecordingUnit.class, fr.siamois.domain.services.recordingunit.RecordingUnitHierarchy::definitionIdsOf, fr.siamois.domain.models.relation.RelationEndKind.RECORDING_UNIT, scope, "actionUnit");
+        return RelationLinkSpecs.hasNoParentIn(RecordingUnit.class, fr.siamois.domain.services.recordingunit.RecordingUnitHierarchy::definitionIdsOf, fr.siamois.domain.models.relation.RelationEndKind.RECORDING_UNIT, scope, ACTION_UNIT_FILTER);
     }
 
     @NonNull

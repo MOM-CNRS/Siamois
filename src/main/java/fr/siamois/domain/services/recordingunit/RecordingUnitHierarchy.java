@@ -36,7 +36,8 @@ public class RecordingUnitHierarchy {
     public static final long PARENTS_FIELD_ID = -319L;
     public static final RelationEndKind KIND = RelationEndKind.RECORDING_UNIT;
 
-    private static volatile RecordingUnitHierarchy instance;
+    private static final java.util.concurrent.atomic.AtomicReference<RecordingUnitHierarchy> INSTANCE =
+            new java.util.concurrent.atomic.AtomicReference<>();
 
     private final RelationFieldIndex fieldIndex;
     private final RelationTreeQueries treeQueries;
@@ -44,23 +45,22 @@ public class RecordingUnitHierarchy {
 
     @jakarta.annotation.PostConstruct
     void register() {
-        instance = this;
+        INSTANCE.set(this);
     }
 
     /** Lets a test without Spring give the static specifications their definition. */
     public static void use(RecordingUnitHierarchy hierarchy) {
-        instance = hierarchy;
+        INSTANCE.set(hierarchy);
     }
 
-    /** For the static specifications: the definition's id, from the in-memory index. */
     /** For the static specifications on the system fields only (sorts, filters of the parents / children columns). */
     public static java.util.Collection<Long> systemDefinitionIdsOf() {
-        return List.of(instance.definitionId());
+        return List.of(INSTANCE.get().definitionId());
     }
 
     /** For the static specifications: every hierarchical definition between units (the tree's). */
     public static java.util.Collection<Long> definitionIdsOf() {
-        return instance.definitionIds();
+        return INSTANCE.get().definitionIds();
     }
 
     /** The system definition and every additional hierarchical field: the tree reads all of them, the source being the parent. */

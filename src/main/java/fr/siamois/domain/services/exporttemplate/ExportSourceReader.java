@@ -180,7 +180,7 @@ public class ExportSourceReader {
     private List<ExportRow> readTechnical(ExportTechnicalSource key, Long projectId) {
         List<RecordingUnit> units = recordingUnitRepository.findAllByActionUnitId(projectId);
         return switch (key) {
-            case RECORDING_UNIT_HIERARCHY -> hierarchyRows(units);
+            case RECORDING_UNIT_HIERARCHY -> hierarchyRows();
             case STRATIGRAPHIC_RELATIONSHIP -> stratigraphicRows(units);
         };
     }
@@ -189,7 +189,7 @@ public class ExportSourceReader {
      * TODO(export): the hierarchy of the units now lives on {@code relation_link} (hierarchical definitions, source =
      * parent), no longer on the {@code RecordingUnit.children} collection this read. Empty until the export is reworked.
      */
-    private static List<ExportRow> hierarchyRows(List<RecordingUnit> units) {
+    private static List<ExportRow> hierarchyRows() {
         return List.of();
     }
 

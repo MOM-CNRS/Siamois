@@ -42,20 +42,23 @@ public class RelationFieldIndex {
     /** The simple relations declared hierarchical (source = parent), the system ones and the additional fields. */
     @Transactional(readOnly = true)
     public java.util.Set<Long> hierarchicalDefinitionIds() {
-        sides();
-        return snapshot.get().hierarchical();
+        return current().hierarchical();
     }
 
     /** The fields that are a side of a definition, by field id. */
     @Transactional(readOnly = true)
     public Map<Long, Side> sides() {
+        return current().sides();
+    }
+
+    private Snapshot current() {
         Snapshot current = snapshot.get();
         Instant now = Instant.now(clock);
         if (current == null || now.isAfter(current.loadedAt().plus(TTL))) {
             current = load(now);
             snapshot.set(current);
         }
-        return current.sides();
+        return current;
     }
 
     public void evict() {

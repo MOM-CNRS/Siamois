@@ -84,14 +84,15 @@ Points d'attention :
 
 ## 4. Réinsérer les liens
 
-Pour chaque table de liaison (`recording_unit_hierarchy`,
-`recording_unit_phase`, `recording_unit_document`, `specimen_document`, `study_recording_unit`…),
+La hiérarchie des unités d'enregistrement n'a plus de table de liaison propre : ses liens sont dans `relation_link` (historique dans `relation_link_aud`), au même titre que la stratigraphie. L'historique de l'ancienne table `recording_unit_hierarchy_aud` a été supprimé sans reprise.
+
+Pour chaque table de liaison (`recording_unit_phase`, `recording_unit_document`, `specimen_document`, `specimen_hierarchy`, `study_recording_unit`…),
 reprendre dans `<table>_aud` les lignes dont les deux extrémités existent de nouveau et dont la
 **dernière révision n'est pas** une suppression :
 
 ```sql
 SELECT DISTINCT ON (fk_parent_id, fk_child_id) *
-FROM recording_unit_hierarchy_aud
+FROM specimen_hierarchy_aud
 WHERE fk_parent_id = :id OR fk_child_id = :id
 ORDER BY fk_parent_id, fk_child_id, rev DESC;
 ```

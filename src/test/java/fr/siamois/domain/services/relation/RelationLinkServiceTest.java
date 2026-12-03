@@ -338,6 +338,53 @@ class RelationLinkServiceTest {
     }
 
     @Test
+    void aHierarchyLoopIsCheckedThroughEveryHierarchicalDefinition() {
+        RelationDefinition contains = definition(12L, RelationKind.SIMPLE, false);
+        contains.setHierarchical(true);
+        RelationDefinition madeOf = definition(13L, RelationKind.SIMPLE, false);
+        madeOf.setHierarchical(true);
+        RelationDefinition notAHierarchy = definition(14L, RelationKind.SIMPLE, false);
+        when(definitionRepository.findAll()).thenReturn(List.of(contains, madeOf, notAHierarchy, order));
+        rules(contains, rules(contains, false, false, false, List.of(), Map.of(), List.of()));
+        // 5 leads to 12 only across both definitions: 5 -> 8 by the first, 8 -> 12 by the second.
+        when(linkQueries.reachedFromUpward(eq(Set.of(12L, 13L)), eq(RelationEndKind.RECORDING_UNIT), eq(12L),
+                eq(RelationEndKind.RECORDING_UNIT), eq(5L), eq(true))).thenReturn(true);
+        when(linkRepository.findOfInstitution(12L, INSTITUTION)).thenReturn(List.of(stored(900L, 5L, 8L, false)));
+        when(linkRepository.findOfInstitution(13L, INSTITUTION)).thenReturn(List.of(
+                stored(901L, 8L, 12L, false), stored(902L, 8L, 99L, true)));
+
+        assertThatThrownBy(() -> service.create(new CreateRequest(12L, RelationSide.SOURCE, end(us12), end(us5),
+                null, false), caller, REACH))
+                .isInstanceOfSatisfying(RelationLinkException.class, e -> {
+                    assertThat(e.getReason()).isEqualTo(Reason.RULE_VIOLATION);
+                    assertThat(e.getViolations()).singleElement().satisfies(v -> {
+                        assertThat(v.rule()).isEqualTo(RuleViolation.Rule.NO_CYCLE);
+                        assertThat(v.linkIds()).containsExactly(900L, 901L);
+                    });
+                });
+    }
+
+    @Test
+    void aHierarchyLoopThroughAnUncertainLinkIsOnlyAWarning() {
+        RelationDefinition contains = definition(12L, RelationKind.SIMPLE, false);
+        contains.setHierarchical(true);
+        when(definitionRepository.findAll()).thenReturn(List.of(contains));
+        rules(contains, rules(contains, false, false, false, List.of(), Map.of(), List.of()));
+        when(linkQueries.reachedFromUpward(eq(Set.of(12L)), eq(RelationEndKind.RECORDING_UNIT), eq(12L),
+                eq(RelationEndKind.RECORDING_UNIT), eq(5L), eq(false))).thenReturn(true);
+        when(linkRepository.findOfInstitution(12L, INSTITUTION)).thenReturn(List.of(stored(900L, 5L, 12L, true)));
+
+        RelationLinkService.Result result = service.create(new CreateRequest(12L, RelationSide.SOURCE, end(us12),
+                end(us5), null, false), caller, REACH);
+
+        assertThat(result.warnings()).singleElement().satisfies(v -> {
+            assertThat(v.rule()).isEqualTo(RuleViolation.Rule.NO_CYCLE);
+            assertThat(v.blocking()).isFalse();
+            assertThat(v.linkIds()).containsExactly(900L);
+        });
+    }
+
+    @Test
     void aCycleThroughAnUncertainLinkIsOnlyAWarning() {
         rules(order, rules(order, true, false, false, List.of(), Map.of(), List.of()));
         when(linkQueries.reaches(10L, RelationEndKind.RECORDING_UNIT, 5L, RelationEndKind.RECORDING_UNIT, 12L, false))

@@ -573,10 +573,11 @@ public class RecordingUnitService implements ArkEntityService {
             "ActionHasRootChildrenRU"
     })
     public void removeHierarchyChild(long parentId, long childId) {
-        RecordingUnit parent = recordingUnitRepository.findById(parentId)
+        // both units must exist
+        recordingUnitRepository.findById(parentId)
                 .orElseThrow(() -> new RecordingUnitNotFoundException(
                         RECORDING_UNIT_NOT_FOUND_WITH_ID + parentId));
-        RecordingUnit child = recordingUnitRepository.findById(childId)
+        recordingUnitRepository.findById(childId)
                 .orElseThrow(() -> new RecordingUnitNotFoundException(
                         RECORDING_UNIT_NOT_FOUND_WITH_ID + childId));
 

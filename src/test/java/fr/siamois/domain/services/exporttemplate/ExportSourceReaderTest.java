@@ -209,7 +209,7 @@ class ExportSourceReaderTest {
 
     @Test
     void read_hierarchy_isEmptyUntilTheExportIsPortedToRelationLink() {
-        // TODO(export): the hierarchy lives on relation_link now; the export of it is ignored for the moment.
+        // Pending export rework: the hierarchy lives on relation_link now; the export of it is ignored for the moment.
         when(recordingUnitRepository.findAllByActionUnitId(PROJECT_ID)).thenReturn(List.of(unit(1L, null), unit(2L, null)));
 
         assertThat(reader.read(new TechnicalSource("RECORDING_UNIT_HIERARCHY"), PROJECT_ID)).isEmpty();

@@ -136,7 +136,6 @@ class RelationLinkQueriesPostgresTest {
                 .extracting(r -> ((Number) r[0]).longValue() + "=" + ((Number) r[1]).longValue()).containsExactly("4=2");
         assertThat(tree.countChildren(List.of(order), UE, List.of(1L, 4L)))
                 .extracting(r -> ((Number) r[0]).longValue() + "=" + ((Number) r[1]).longValue()).containsExactly("1=2");
-        assertThat(tree.ancestorClosure(List.of(order), UE, List.of(4L))).containsExactlyInAnyOrder(4L, 2L, 3L, 1L);
         assertThat(tree.countDescendants(List.of(order), UE, 1)).isEqualTo(3);
         assertThat(tree.countDescendantsAmong(List.of(order), UE, 1, List.of(2L, 4L, 99L))).isEqualTo(2);
         assertThat(tree.ancestorsWithDepth(List.of(order), UE, 4))
@@ -169,7 +168,6 @@ class RelationLinkQueriesPostgresTest {
                 .extracting(r -> ((Number) r[1]).longValue()).containsExactly(1L);
         assertThat(tree.countParents(both, UE, List.of(2L)))
                 .extracting(r -> ((Number) r[1]).longValue()).containsExactly(2L);
-        assertThat(tree.ancestorClosure(both, UE, List.of(2L))).containsExactlyInAnyOrder(2L, 1L, 3L);
         assertThat(tree.countDescendants(both, UE, 1)).isEqualTo(1);
     }
 

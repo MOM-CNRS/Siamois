@@ -424,9 +424,9 @@ public class RelationLinkService {
      */
     private boolean closesLoop(Set<Long> hierarchy, long definitionId, RelationEndpoint source, RelationEndpoint target,
                                boolean certainOnly) {
-        return !hierarchy.isEmpty()
-                ? linkQueries.reachedFromUpward(hierarchy, source.kind(), source.id(), target.kind(), target.id(), certainOnly)
-                : linkQueries.reaches(definitionId, target.kind(), target.id(), source.kind(), source.id(), certainOnly);
+        return hierarchy.isEmpty()
+                ? linkQueries.reaches(definitionId, target.kind(), target.id(), source.kind(), source.id(), certainOnly)
+                : linkQueries.reachedFromUpward(hierarchy, source.kind(), source.id(), target.kind(), target.id(), certainOnly);
     }
 
     /** Every simple hierarchical definition when this one is hierarchical (itself included), else none. */
@@ -462,13 +462,7 @@ public class RelationLinkService {
     /** One shortest path of links from one record to another, for the message of a cycle (breadth first). */
     private List<Long> pathBetween(Set<Long> definitionIds, Placement place, RelationEndpoint from, RelationEndpoint to,
                                    boolean certainOnly) {
-        Map<String, List<RelationLink>> outgoing = new HashMap<>();
-        for (Long definitionId : definitionIds) {
-            for (RelationLink link : linkRepository.findOfInstitution(definitionId, place.institutionId())) {
-                if (certainOnly && link.isUncertain()) continue;
-                outgoing.computeIfAbsent(key(link.getSourceKind(), link.getSourceId()), k -> new ArrayList<>()).add(link);
-            }
-        }
+        Map<String, List<RelationLink>> outgoing = outgoingLinks(definitionIds, place, certainOnly);
         String goal = key(to.kind(), to.id());
         Map<String, RelationLink> reachedBy = new HashMap<>();
         Set<String> visited = new LinkedHashSet<>();
@@ -494,6 +488,18 @@ public class RelationLinkService {
             step = reachedBy.get(key(step.getSourceKind(), step.getSourceId()));
         }
         return path;
+    }
+
+    /** The links of the definitions in the institution, by their source (the uncertain ones left out when asked). */
+    private Map<String, List<RelationLink>> outgoingLinks(Set<Long> definitionIds, Placement place, boolean certainOnly) {
+        Map<String, List<RelationLink>> outgoing = new HashMap<>();
+        for (Long definitionId : definitionIds) {
+            for (RelationLink link : linkRepository.findOfInstitution(definitionId, place.institutionId())) {
+                if (certainOnly && link.isUncertain()) continue;
+                outgoing.computeIfAbsent(key(link.getSourceKind(), link.getSourceId()), k -> new ArrayList<>()).add(link);
+            }
+        }
+        return outgoing;
     }
 
     private static String key(RelationEndKind kind, Long id) {

@@ -227,10 +227,9 @@ public enum RelationField implements RelationSource {
     }
 
     /**
-     * The recording units' hierarchy, on relation_link (docs/mesures-hierarchie-relation.md): the links of the
-     * definition whose source field is -320, between units. The definition id is an InitPlan, read once.
+     * The recording units' system hierarchy, on relation_link (docs/mesures-hierarchie-relation.md): the definition whose
+     * source field is -320, read once as an InitPlan.
      */
-    /** The hierarchical definition's id, as an InitPlan. */
     static final String HIERARCHY_DEFINITION = "(SELECT d.relation_definition_id FROM relation_definition d "
             + "WHERE d.fk_source_field_id = -320)";
 

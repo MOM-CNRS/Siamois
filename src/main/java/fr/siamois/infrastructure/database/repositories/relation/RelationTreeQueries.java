@@ -57,24 +57,6 @@ public class RelationTreeQueries {
                   AND l.source_id IN (:ids) GROUP BY l.source_id""", definitionIds, kind, ids);
     }
 
-    /** The seeds and all their ancestors (each once). */
-    @SuppressWarnings("unchecked")
-    public List<Long> ancestorClosure(Collection<Long> definitionIds, RelationEndKind kind, Collection<Long> seeds) {
-        if (seeds.isEmpty()) return List.of();
-        return ((List<Number>) entityManager.createNativeQuery("""
-                        WITH RECURSIVE ascend(id) AS (
-                            SELECT CAST(s AS bigint) FROM unnest(CAST(:seeds AS bigint[])) AS s
-                          UNION
-                            SELECT l.source_id FROM ascend a
-                            JOIN relation_link l ON l.target_kind = :kind AND l.target_id = a.id
-                            WHERE l.fk_relation_definition_id IN (:def) AND l.source_kind = :kind
-                        )
-                        SELECT id FROM ascend""")
-                .setParameter("seeds", seeds.toArray(Long[]::new))
-                .setParameter("def", definitionIds).setParameter("kind", kind.name())
-                .getResultList()).stream().map(Number::longValue).toList();
-    }
-
     /** How many records are below the one, at any depth, each once. */
     public long countDescendants(Collection<Long> definitionIds, RelationEndKind kind, long id) {
         return ((Number) entityManager.createNativeQuery("""
