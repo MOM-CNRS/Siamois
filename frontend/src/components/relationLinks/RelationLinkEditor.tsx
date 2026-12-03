@@ -77,6 +77,17 @@ const collectionLabel = (collection: string): string => {
   return key ? t(key) : collection;
 };
 
+// A picked option names its kind when the field links several ("finds:12"), else the field's one kind.
+const endOfPicked = (picked: PickerOption, accepts: string[], recordCollection: string): [string, string] => {
+  const at = picked.id.indexOf(SEPARATOR);
+  return at > 0 ? [picked.id.slice(0, at), picked.id.slice(at + 1)] : [accepts[0] ?? recordCollection, picked.id];
+};
+
+// An option of a field that links several kinds carries its kind, in its id and its label.
+const withKind = (option: PickerOption, collection: string, several: boolean): PickerOption => (several
+  ? { id: `${collection}${SEPARATOR}${option.id}`, label: `${option.label} · ${collectionLabel(collection)}` }
+  : option);
+
 /**
  * The value of one relation field, edited the way every multi-valued reference field is: its chips —
  * the label opens the linked record's fiche, the cross removes the link — plus, as the only addition,
@@ -125,11 +136,7 @@ export function RelationLinkEditor({ fieldId, recordCollection, recordId, accept
     const [collection, id] = endOf(picked);
     return run(() => addRelationLink(fieldId, { collection: recordCollection, id: recordId }, { collection, id }, body(q)));
   };
-  // A picked option names its kind when the field links several ("finds:12"), else the field's one kind.
-  const endOf = (picked: PickerOption): [string, string] => {
-    const at = picked.id.indexOf(SEPARATOR);
-    return at > 0 ? [picked.id.slice(0, at), picked.id.slice(at + 1)] : [accepts[0] ?? recordCollection, picked.id];
-  };
+  const endOf = (picked: PickerOption) => endOfPicked(picked, accepts, recordCollection);
   const remove = (ref: RelationRef) => run(() => removeStratigraphyLink(fieldId, linkIdOf(ref)));
   const save = () => {
     if (!form) return;
@@ -144,9 +151,7 @@ export function RelationLinkEditor({ fieldId, recordCollection, recordId, accept
       const found = await searchProjectRecords(collection, projectId, query);
       return found
         .filter((option) => !(collection === recordCollection && option.id === String(recordId)))
-        .map((option) => (several
-          ? { id: `${collection}${SEPARATOR}${option.id}`, label: `${option.label} · ${collectionLabel(collection)}` }
-          : option));
+        .map((option) => withKind(option, collection, several));
     }));
     return pages.flat();
   };

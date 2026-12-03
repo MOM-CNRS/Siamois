@@ -140,7 +140,7 @@ public class RelationFieldService {
     private static ResourceRef toRef(RelationSource relation, Row row, Map<Long, String> conceptLabels) {
         String id = String.valueOf(row.targetId());
         if (relation instanceof DefinitionRelation configurable) {
-            return configurableRef(configurable, row, conceptLabels);
+            return configurableRef(row, conceptLabels);
         }
         if (!relation.qualified()) {
             return new ResourceRef(id, relation.resourceType(), row.label());
@@ -155,7 +155,7 @@ public class RelationFieldService {
      * qualifier is already the owner's view of it, and every link has its uncertainty. The role is the side the
      * owner stands on; there is no stratigraphic position nor direction.
      */
-    private static ResourceRef configurableRef(DefinitionRelation relation, Row row, Map<Long, String> conceptLabels) {
+    private static ResourceRef configurableRef(Row row, Map<Long, String> conceptLabels) {
         ResourceRef concept = row.conceptId() == null ? null
                 : conceptRef(row.conceptId(), row.conceptExternalId(), conceptLabels);
         return new ResourceRef(String.valueOf(row.targetId()), row.role(), row.label(), linkOf(row, concept));

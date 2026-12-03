@@ -32,6 +32,10 @@ public class RelationFieldDescriber {
     /** The relation as the project sees it, or empty when the field is a side of no definition. */
     @Transactional(readOnly = true)
     public Optional<FieldResource.Relation> describe(CustomField field, long projectId) {
+        return describeWithin(field, projectId);
+    }
+
+    private Optional<FieldResource.Relation> describeWithin(CustomField field, long projectId) {
         return definitionRepository.findByField(field.getId()).map(definition -> {
             RelationSide side = sideOf(definition, field.getId());
             RelationRuleSet rules = ruleResolver.rulesFor(definition, projectId);
@@ -50,12 +54,16 @@ public class RelationFieldDescriber {
                 .map(RelationFieldDescriber::resourceTypeOf)
                 .toList();
         RelationRuleSet.Limits limits = rules.limitsOf(side);
-        CustomField other = symmetric ? null
-                : side == RelationSide.SOURCE ? definition.getTargetField() : definition.getSourceField();
+        CustomField other = otherFieldOf(definition, side);
         Long mirror = other == null ? null : other.getId();
         return new FieldResource.Relation(targetTypes, !definition.isSimple(), true,
                 new FieldResource.Cardinality(limits.min(), limits.max()), definition.isHierarchical(),
                 mirror == null || mirror == fieldId ? null : String.valueOf(mirror));
+    }
+
+    private static CustomField otherFieldOf(RelationDefinition definition, RelationSide side) {
+        if (definition.isSymmetric()) return null;
+        return side == RelationSide.SOURCE ? definition.getTargetField() : definition.getSourceField();
     }
 
     private static RelationSide sideOf(RelationDefinition definition, Long fieldId) {
@@ -82,10 +90,11 @@ public class RelationFieldDescriber {
      * says of the field itself stays: whether it is a configurable field, and, when the rules accept any kind, the
      * kinds its type implies.
      */
+    @Transactional(readOnly = true)
     public FieldResource resolve(FieldResource resource, CustomField field, long projectId) {
         if (!"RELATION".equals(resource.answerType()) || field.getId() == null) return resource;
         FieldResource.Relation base = resource.relation();
-        return describe(field, projectId)
+        return describeWithin(field, projectId)
                 .map(rules -> new FieldResource.Relation(
                         rules.targetTypes().isEmpty() && base != null ? base.targetTypes() : rules.targetTypes(),
                         rules.qualified(), base == null || base.configurable(), rules.cardinality(),

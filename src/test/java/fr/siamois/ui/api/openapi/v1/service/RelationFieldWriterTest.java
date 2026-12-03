@@ -71,7 +71,8 @@ class RelationFieldWriterTest {
 
     @Test
     void anItemWithoutATypeNeedsTheFieldToAcceptOneKind() {
-        assertThatThrownBy(() -> writer.write(field, owner, new AnswerInput(null, null, List.of(57), null), PROJECT))
+        AnswerInput input = new AnswerInput(null, null, List.of(57), null);
+        assertThatThrownBy(() -> writer.write(field, owner, input, PROJECT))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("resourceType");
     }
@@ -115,8 +116,8 @@ class RelationFieldWriterTest {
 
     @Test
     void anUpdateNeedsTheLinkItModifies() {
-        assertThatThrownBy(() -> writer.write(field, owner, new AnswerInput(null, null, null, null,
-                List.of(Map.of("resourceId", 5))), PROJECT))
+        AnswerInput input = new AnswerInput(null, null, null, null, List.of(Map.of("resourceId", 5)));
+        assertThatThrownBy(() -> writer.write(field, owner, input, PROJECT))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("link.id");
     }
 
@@ -153,7 +154,8 @@ class RelationFieldWriterTest {
     void aRecordNotYetCreatedHasNoRelationToWrite() {
         owner.setId(null);
 
-        assertThatThrownBy(() -> writer.write(field, owner, new AnswerInput(null, null, List.of(57), null), PROJECT))
+        AnswerInput input = new AnswerInput(null, null, List.of(57), null);
+        assertThatThrownBy(() -> writer.write(field, owner, input, PROJECT))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("déjà créée");
     }
 

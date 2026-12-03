@@ -36,6 +36,14 @@ import java.util.*;
 @RequiredArgsConstructor
 public class FieldAnswerWireService {
 
+    // Discriminators of the fields typed by their target, before they were all served as RELATION.
+    private static final String LEGACY_RECORDING_UNIT = "SELECT_MULTIPLE_RECORDING_UNIT";
+    private static final String LEGACY_SPECIMEN = "SELECT_MULTIPLE_SPECIMEN";
+    private static final String LEGACY_CONTAINER = "SELECT_MULTIPLE_CONTAINER";
+    private static final String LEGACY_PHASE = "SELECT_MULTIPLE_PHASE";
+    private static final String LEGACY_STRATIGRAPHY = "SELECT_MULTIPLE_STRATIGRAPHY";
+    private static final String RECORDING_UNITS = "recording-units";
+
     private static final String SPATIAL_UNITS = "places";
 
     public static final String CONCEPTS = "concepts";
@@ -56,8 +64,8 @@ public class FieldAnswerWireService {
             case "SELECT_ONE_FROM_FIELD_CODE" -> "SELECT_ONE";
             case "SELECT_MULTIPLE_FROM_FIELD_CODE" -> "SELECT_MULTIPLE";
             // What points at a record is one answerType, whatever stores it (docs/modele-relations.md, §3.7).
-            case "SELECT_MULTIPLE_RECORDING_UNIT", "SELECT_MULTIPLE_SPECIMEN", "SELECT_MULTIPLE_CONTAINER",
-                 "SELECT_MULTIPLE_PHASE", "SELECT_MULTIPLE_STRATIGRAPHY" -> "RELATION";
+            case LEGACY_RECORDING_UNIT, LEGACY_SPECIMEN, LEGACY_CONTAINER,
+                 LEGACY_PHASE, LEGACY_STRATIGRAPHY -> "RELATION";
             default -> discriminator;
         };
     }
@@ -68,11 +76,11 @@ public class FieldAnswerWireService {
         String discriminator = Hibernate.getClass(field).getAnnotation(DiscriminatorValue.class) == null ? ""
                 : Hibernate.getClass(field).getAnnotation(DiscriminatorValue.class).value();
         return switch (discriminator) {
-            case "SELECT_MULTIPLE_RECORDING_UNIT" -> new FieldResource.Relation(List.of("recording-units"), false, false);
-            case "SELECT_MULTIPLE_SPECIMEN" -> new FieldResource.Relation(List.of("finds"), false, false);
-            case "SELECT_MULTIPLE_CONTAINER" -> new FieldResource.Relation(List.of("containers"), false, false);
-            case "SELECT_MULTIPLE_PHASE" -> new FieldResource.Relation(List.of("phases"), false, false);
-            case "SELECT_MULTIPLE_STRATIGRAPHY" -> new FieldResource.Relation(List.of("recording-units"), true, false);
+            case LEGACY_RECORDING_UNIT -> new FieldResource.Relation(List.of(RECORDING_UNITS), false, false);
+            case LEGACY_SPECIMEN -> new FieldResource.Relation(List.of("finds"), false, false);
+            case LEGACY_CONTAINER -> new FieldResource.Relation(List.of("containers"), false, false);
+            case LEGACY_PHASE -> new FieldResource.Relation(List.of("phases"), false, false);
+            case LEGACY_STRATIGRAPHY -> new FieldResource.Relation(List.of(RECORDING_UNITS), true, false);
             default -> null;
         };
     }
@@ -193,9 +201,9 @@ public class FieldAnswerWireService {
                  "SELECT_ADDRESS", "SELECT_ONE" ->
                     new SelectOneFieldAnswer(answerType, field, raw == null ? null : toResourceRef(answerType, first(raw), lang));
             case "SELECT_MULTIPLE_PERSON",
-                 "SELECT_MULTIPLE_RECORDING_UNIT", "SELECT_MULTIPLE_SPATIAL_UNIT_TREE", "SELECT_MULTIPLE_SPATIAL_UNIT",
-                 "SELECT_MULTIPLE_SPECIMEN", "SELECT_MULTIPLE_CONTAINER",
-                 "SELECT_MULTIPLE_PHASE", "SELECT_MULTIPLE", "SELECT_MULTIPLE_STRATIGRAPHY", "RELATION" ->
+                 LEGACY_RECORDING_UNIT, "SELECT_MULTIPLE_SPATIAL_UNIT_TREE", "SELECT_MULTIPLE_SPATIAL_UNIT",
+                 LEGACY_SPECIMEN, LEGACY_CONTAINER,
+                 LEGACY_PHASE, "SELECT_MULTIPLE", LEGACY_STRATIGRAPHY, "RELATION" ->
                     new SelectManyFieldAnswer(answerType, field, toResourceRefList(answerType, raw, lang));
             case "MEASUREMENT" -> new MeasurementFieldAnswer(answerType, field, toMeasurementRef(raw));
             default -> new TextFieldAnswer(answerType, field, raw != null ? raw.toString() : null);
@@ -231,7 +239,7 @@ public class FieldAnswerWireService {
         if (item instanceof SpatialUnitSummaryDTO s) return ref(s.getId(), SPATIAL_UNITS, s.getName());
         if (item instanceof PlaceSuggestionDTO s) return ref(s.getId(), SPATIAL_UNITS, s.getName());
         if (item instanceof SpatialUnitDTO s) return ref(s.getId(), SPATIAL_UNITS, s.getName());
-        if (item instanceof RecordingUnitSummaryDTO r) return ref(r.getId(), "recording-units", r.getFullIdentifier());
+        if (item instanceof RecordingUnitSummaryDTO r) return ref(r.getId(), RECORDING_UNITS, r.getFullIdentifier());
         if (item instanceof ActionUnitSummaryDTO a) return ref(a.getId(), "projects", a.getName());
         if (item instanceof ActionUnitDTO a) return ref(a.getId(), "projects", a.getName());
         if (item instanceof DocumentSummaryDTO d) return ref(d.getId(), "documents", d.getTitle() != null ? d.getTitle() : d.getIdentifier());

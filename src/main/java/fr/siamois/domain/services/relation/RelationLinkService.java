@@ -89,6 +89,10 @@ public class RelationLinkService {
 
     @Transactional(rollbackFor = Exception.class)
     public Result create(CreateRequest request, PersonDTO caller, Set<Long> accessibleInstitutionIds) {
+        return createWithin(request, caller, accessibleInstitutionIds);
+    }
+
+    private Result createWithin(CreateRequest request, PersonDTO caller, Set<Long> accessibleInstitutionIds) {
         RelationDefinition definition = definitionRepository.findById(request.definitionId())
                 .orElseThrow(() -> new RelationLinkException(Reason.DEFINITION_NOT_FOUND,
                         "Relation inconnue : " + request.definitionId()));
@@ -175,17 +179,17 @@ public class RelationLinkService {
     public List<RuleViolation> apply(Changes changes, PersonDTO caller, Set<Long> accessibleInstitutionIds) {
         List<RuleViolation> warnings = new ArrayList<>();
         for (Long linkId : changes.removeLinkIds()) {
-            delete(linkId, changes.side(), caller, accessibleInstitutionIds);
+            deleteWithin(linkId, changes.side(), caller, accessibleInstitutionIds);
         }
         for (Modification change : changes.update()) {
             RelationLink link = linkOf(change.linkId());
             Long qualifier = change.qualifierGiven() ? change.qualifier() : qualifierAsRead(link, changes.side());
             boolean uncertain = change.uncertain() != null ? change.uncertain() : link.isUncertain();
-            warnings.addAll(update(change.linkId(), new UpdateRequest(changes.side(), qualifier, uncertain), caller,
+            warnings.addAll(updateWithin(change.linkId(), new UpdateRequest(changes.side(), qualifier, uncertain), caller,
                     accessibleInstitutionIds).warnings());
         }
         for (Addition addition : changes.add()) {
-            warnings.addAll(create(new CreateRequest(changes.definitionId(), changes.side(), changes.owner(),
+            warnings.addAll(createWithin(new CreateRequest(changes.definitionId(), changes.side(), changes.owner(),
                     addition.other(), addition.qualifier(), addition.uncertain()), caller,
                     accessibleInstitutionIds).warnings());
         }
@@ -203,6 +207,10 @@ public class RelationLinkService {
 
     @Transactional(rollbackFor = Exception.class)
     public Result update(Long linkId, UpdateRequest request, PersonDTO caller, Set<Long> accessibleInstitutionIds) {
+        return updateWithin(linkId, request, caller, accessibleInstitutionIds);
+    }
+
+    private Result updateWithin(Long linkId, UpdateRequest request, PersonDTO caller, Set<Long> accessibleInstitutionIds) {
         RelationLink link = linkOf(linkId);
         RelationDefinition definition = link.getDefinition();
         RelationEndpoint source = endpoint(new End(link.getSourceKind(), link.getSourceId()), accessibleInstitutionIds);
@@ -225,6 +233,10 @@ public class RelationLinkService {
 
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long linkId, RelationSide side, PersonDTO caller, Set<Long> accessibleInstitutionIds) {
+        deleteWithin(linkId, side, caller, accessibleInstitutionIds);
+    }
+
+    private void deleteWithin(Long linkId, RelationSide side, PersonDTO caller, Set<Long> accessibleInstitutionIds) {
         RelationLink link = linkOf(linkId);
         RelationEndpoint source = endpoint(new End(link.getSourceKind(), link.getSourceId()), accessibleInstitutionIds);
         RelationEndpoint target = endpoint(new End(link.getTargetKind(), link.getTargetId()), accessibleInstitutionIds);

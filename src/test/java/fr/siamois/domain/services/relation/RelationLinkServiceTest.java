@@ -406,7 +406,7 @@ class RelationLinkServiceTest {
         toUpdate.setQualifier(concept(201L));
         when(linkRepository.findById(900L)).thenReturn(Optional.of(toRemove));
         when(linkRepository.findById(901L)).thenReturn(Optional.of(toUpdate));
-        RelationEndpoint us7 = endpoint(RelationEndKind.RECORDING_UNIT, 7L, PROJECT, 100L);
+        endpoint(RelationEndKind.RECORDING_UNIT, 7L, PROJECT, 100L);
         RelationEndpoint us30 = endpoint(RelationEndKind.RECORDING_UNIT, 30L, PROJECT, 100L);
 
         // The update names neither a qualifier nor an uncertainty: the link keeps both.
@@ -422,9 +422,9 @@ class RelationLinkServiceTest {
         verify(linkRepository).saveAndFlush(created.capture());
         assertThat(created.getValue().getTargetId()).isEqualTo(30L);
         assertThat(created.getValue().getQualifier().getId()).isEqualTo(202L);
-        org.mockito.InOrder order = org.mockito.Mockito.inOrder(linkRepository);
-        order.verify(linkRepository).delete(toRemove);
-        order.verify(linkRepository).saveAndFlush(any());
+        org.mockito.InOrder writes = org.mockito.Mockito.inOrder(linkRepository);
+        writes.verify(linkRepository).delete(toRemove);
+        writes.verify(linkRepository).saveAndFlush(any());
     }
 
     @Test

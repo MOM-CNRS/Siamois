@@ -24,7 +24,7 @@ class RecordingUnitRelationGraphServiceTest {
         return new ResourceRef(id, "recording-units", "US " + id);
     }
 
-    private static ResourceRef strati(String id, String position) {
+    private static ResourceRef strati(String id) {
         return new ResourceRef(id, "recording-units", "US " + id, new ResourceRef.Link(
                 Long.valueOf(id.replaceAll("\\D", "0").hashCode() & 0xFFFF), null, false));
     }
@@ -45,9 +45,9 @@ class RecordingUnitRelationGraphServiceTest {
     void groupsTheRelationsByZone() {
         stub(RelationField.RECORDING_UNIT_PARENTS, List.of(plain("1")), 1);
         stub(RelationField.RECORDING_UNIT_CHILDREN, List.of(plain("2"), plain("3")), 2);
-        stub(RelationField.RECORDING_UNIT_ANTERIOR, List.of(strati("4", "anterior"), strati("7", "anterior")), 2);
-        stub(RelationField.RECORDING_UNIT_SYNCHRONOUS, List.of(strati("5", "synchronous")), 1);
-        stub(RelationField.RECORDING_UNIT_POSTERIOR, List.of(strati("6", "posterior")), 1);
+        stub(RelationField.RECORDING_UNIT_ANTERIOR, List.of(strati("4"), strati("7")), 2);
+        stub(RelationField.RECORDING_UNIT_SYNCHRONOUS, List.of(strati("5")), 1);
+        stub(RelationField.RECORDING_UNIT_POSTERIOR, List.of(strati("6")), 1);
 
         RecordingUnitRelationGraphResource graph = service.graphOf(unit(), "fr");
 
@@ -98,7 +98,7 @@ class RecordingUnitRelationGraphServiceTest {
 
     @Test
     void cutsAZoneAndKeepsItsTotal() {
-        List<ResourceRef> many = new ArrayList<>(IntStream.range(0, 40).mapToObj(i -> strati("a" + i, "anterior")).toList());
+        List<ResourceRef> many = new ArrayList<>(IntStream.range(0, 40).mapToObj(i -> strati("a" + i)).toList());
         stub(RelationField.RECORDING_UNIT_PARENTS, List.of(), 0);
         stub(RelationField.RECORDING_UNIT_CHILDREN, List.of(), 0);
         stub(RelationField.RECORDING_UNIT_ANTERIOR, many, 40);
@@ -115,7 +115,7 @@ class RecordingUnitRelationGraphServiceTest {
 
     @Test
     void fullGraph_carriesUpTo300UnitsPerZone_andTheLinksBetweenNeighboursButNotTheCenters() {
-        List<ResourceRef> many = new ArrayList<>(IntStream.range(0, 400).mapToObj(i -> strati(String.valueOf(1000 + i), "anterior")).toList());
+        List<ResourceRef> many = new ArrayList<>(IntStream.range(0, 400).mapToObj(i -> strati(String.valueOf(1000 + i))).toList());
         stub(RelationField.RECORDING_UNIT_PARENTS, List.of(plain("1")), 1);
         stub(RelationField.RECORDING_UNIT_CHILDREN, List.of(plain("2")), 1);
         stub(RelationField.RECORDING_UNIT_ANTERIOR, many, 400);

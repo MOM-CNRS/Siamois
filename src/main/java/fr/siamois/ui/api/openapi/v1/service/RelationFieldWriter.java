@@ -61,6 +61,13 @@ public class RelationFieldWriter {
     private final RelationRuleService ruleService;
     private final ProjectApiService projectApiService;
 
+    /** What one answer changes: the links to create, to modify and to remove. */
+    private static final class Plan {
+        final List<Addition> additions = new ArrayList<>();
+        final List<Modification> modifications = new ArrayList<>();
+        final Set<Long> removals = new LinkedHashSet<>();
+    }
+
     /** One item of an answer: a record at the other end, and/or the link, with what it says of the link. */
     private record Item(@Nullable Long targetId, @Nullable String resourceType, @Nullable Long linkId,
                         boolean qualifierGiven, @Nullable Long qualifier, @Nullable Boolean uncertain) {
@@ -86,19 +93,17 @@ public class RelationFieldWriter {
 
         List<RelationLink> mine = linksOf(definition, ownerEnd, side);
         FieldAnswerMaps.Delta delta = FieldAnswerMaps.delta(entry);
-        List<Addition> additions = new ArrayList<>();
-        List<Modification> modifications = new ArrayList<>();
-        Set<Long> removals = new LinkedHashSet<>();
+        Plan plan = new Plan();
         if (delta != null) {
-            readDelta(delta, definition, rules, side, ownerEnd, mine, additions, modifications, removals);
+            readDelta(delta, definition, rules, side, ownerEnd, mine, plan);
         } else {
             Object raw = FieldAnswerMaps.unwrap(entry);
             if (raw == null) return;
-            readValues(raw, definition, rules, side, ownerEnd, mine, additions, modifications, removals);
+            readValues(raw, definition, rules, side, ownerEnd, mine, plan);
         }
         var caller = projectApiService.requireCaller();
         List<RuleViolation> warnings = linkService.apply(new RelationLinkService.Changes(definition.getId(), side,
-                ownerEnd, additions, modifications, new ArrayList<>(removals)), caller.person(),
+                ownerEnd, plan.additions, plan.modifications, new ArrayList<>(plan.removals)), caller.person(),
                 caller.accessibleInstitutionIds());
         warnings.forEach(w -> log.info("Relation {} : {}", definition.getId(), w.message()));
     }
@@ -106,35 +111,33 @@ public class RelationFieldWriter {
     // ---- reading the request ----
 
     private void readDelta(FieldAnswerMaps.Delta delta, RelationDefinition definition, RelationRuleSet rules,
-                           RelationSide side, End owner, List<RelationLink> mine, List<Addition> additions,
-                           List<Modification> modifications, Set<Long> removals) {
+                           RelationSide side, End owner, List<RelationLink> mine, Plan plan) {
         for (Object raw : delta.remove()) {
             Item item = item(raw);
             if (item.linkId() != null) {
-                removals.add(item.linkId());
+                plan.removals.add(item.linkId());
                 continue;
             }
             End other = otherEnd(item, definition, rules, side);
-            mine.stream().filter(l -> sameEnd(otherOf(l, owner), other)).forEach(l -> removals.add(l.getId()));
+            mine.stream().filter(l -> sameEnd(otherOf(l, owner), other)).forEach(l -> plan.removals.add(l.getId()));
         }
         for (Object raw : delta.update()) {
             Item item = item(raw);
             if (item.linkId() == null) throw badRequest("update demande link.id pour nommer le lien à modifier");
-            modifications.add(new Modification(item.linkId(), item.qualifierGiven(), item.qualifier(), item.uncertain()));
+            plan.modifications.add(new Modification(item.linkId(), item.qualifierGiven(), item.qualifier(), item.uncertain()));
         }
         for (Object raw : delta.add()) {
             Item item = item(raw);
             End other = otherEnd(item, definition, rules, side);
             // Adding what a simple relation already holds changes nothing, as for any other multi-valued answer.
             if (definition.isSimple() && mine.stream().anyMatch(l -> sameEnd(otherOf(l, owner), other))) continue;
-            additions.add(new Addition(other, item.qualifier(), Boolean.TRUE.equals(item.uncertain())));
+            plan.additions.add(new Addition(other, item.qualifier(), Boolean.TRUE.equals(item.uncertain())));
         }
     }
 
     /** The whole value: the links it names are kept (or modified), the others created, the ones left out removed. */
     private void readValues(Object raw, RelationDefinition definition, RelationRuleSet rules, RelationSide side,
-                            End owner, List<RelationLink> mine, List<Addition> additions,
-                            List<Modification> modifications, Set<Long> removals) {
+                            End owner, List<RelationLink> mine, Plan plan) {
         List<?> list = raw instanceof List<?> l ? l : List.of(raw);
         Set<Long> kept = new HashSet<>();
         for (Object each : list) {
@@ -142,7 +145,7 @@ public class RelationFieldWriter {
             if (item.linkId() != null) {
                 kept.add(item.linkId());
                 if (item.qualifierGiven() || item.uncertain() != null) {
-                    modifications.add(new Modification(item.linkId(), item.qualifierGiven(), item.qualifier(),
+                    plan.modifications.add(new Modification(item.linkId(), item.qualifierGiven(), item.qualifier(),
                             item.uncertain()));
                 }
                 continue;
@@ -153,14 +156,19 @@ public class RelationFieldWriter {
             if (existing != null) {
                 kept.add(existing.getId());
                 if (item.qualifierGiven() || item.uncertain() != null) {
-                    modifications.add(new Modification(existing.getId(), item.qualifierGiven(), item.qualifier(),
+                    plan.modifications.add(new Modification(existing.getId(), item.qualifierGiven(), item.qualifier(),
                             item.uncertain()));
                 }
             } else {
-                additions.add(new Addition(other, item.qualifier(), Boolean.TRUE.equals(item.uncertain())));
+                plan.additions.add(new Addition(other, item.qualifier(), Boolean.TRUE.equals(item.uncertain())));
             }
         }
-        mine.stream().map(RelationLink::getId).filter(id -> !kept.contains(id)).forEach(removals::add);
+        mine.stream().map(RelationLink::getId).filter(id -> !kept.contains(id)).forEach(plan.removals::add);
+    }
+
+    /** The id a reference carries, as resourceId or as id. */
+    private static Object idOf(java.util.Map<?, ?> reference) {
+        return reference.get(RESOURCE_ID) != null ? reference.get(RESOURCE_ID) : reference.get("id");
     }
 
     private static Item item(Object raw) {
@@ -168,7 +176,7 @@ public class RelationFieldWriter {
             return new Item(longOf(raw), null, null, false, null, null);
         }
         if (!(raw instanceof java.util.Map<?, ?> map)) throw badRequest("Valeur de relation illisible : " + raw);
-        Object id = map.get(RESOURCE_ID) != null ? map.get(RESOURCE_ID) : map.get("id");
+        Object id = idOf(map);
         String type = map.get("resourceType") instanceof String s ? s : null;
         Long linkId = null;
         boolean qualifierGiven = false;
@@ -178,8 +186,7 @@ public class RelationFieldWriter {
             linkId = longOf(link.get("id"));
             qualifierGiven = link.containsKey("qualifier");
             Object q = link.get("qualifier");
-            qualifier = q instanceof java.util.Map<?, ?> qm ? longOf(qm.get(RESOURCE_ID) != null ? qm.get(RESOURCE_ID)
-                    : qm.get("id")) : longOf(q);
+            qualifier = q instanceof java.util.Map<?, ?> qm ? longOf(idOf(qm)) : longOf(q);
             uncertain = link.get("uncertain") instanceof Boolean b ? b : null;
         }
         Long target = longOf(id);

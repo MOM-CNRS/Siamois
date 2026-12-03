@@ -114,10 +114,9 @@ public class FieldAnswerPatchService {
     private final FieldDefaultResolver fieldDefaultResolver;
     private final FieldConfigurationService fieldConfigurationService;
 
-    /** Writes the configurable relation fields; absent where a test builds the service by hand. */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    /** Writes the configurable relation fields; lazy, as it reaches back to the field catalog. */
     @org.springframework.context.annotation.Lazy
-    private RelationFieldWriter relationFieldWriter;
+    private final RelationFieldWriter relationFieldWriter;
 
     /**
      * @param dto           the entity DTO to write system fields onto
@@ -193,8 +192,8 @@ public class FieldAnswerPatchService {
         for (CustomField field : fieldSource.getAllFields()) {
             values.put(field.getId(), formService.readAnswerValueForApi(viewModelOf(response, field)));
         }
-        Patch patch = new Patch(dto, fieldSource, effectiveForm, response, projectId, strict, values,
-                typeConceptIdOf(dto));
+        Patch patch = new Patch(dto, fieldSource, effectiveForm, response, projectId, strict, values);
+        patch.typeConceptId = typeConceptIdOf(dto);
         if (answers != null) {
             for (Map.Entry<String, ?> entry : answers.entrySet()) {
                 applyEntry(entry, patch);
@@ -253,13 +252,13 @@ public class FieldAnswerPatchService {
         final Long projectId;
         final boolean strict;
         final Map<Long, Object> values;
-        final Long typeConceptId;
+        Long typeConceptId;
         final List<CustomField> written = new ArrayList<>();
         final Map<CustomField, CustomFieldAnswerViewModel> touchedAdditional = new HashMap<>();
         final List<CustomField> clearedSystemFields = new ArrayList<>();
 
         Patch(Object dto, FieldSource fieldSource, FormUiDto effectiveForm, CustomFormResponseViewModel response,
-              Long projectId, boolean strict, Map<Long, Object> values, Long typeConceptId) {
+              Long projectId, boolean strict, Map<Long, Object> values) {
             this.dto = dto;
             this.fieldSource = fieldSource;
             this.effectiveForm = effectiveForm;
@@ -267,7 +266,6 @@ public class FieldAnswerPatchService {
             this.projectId = projectId;
             this.strict = strict;
             this.values = values;
-            this.typeConceptId = typeConceptId;
         }
     }
 

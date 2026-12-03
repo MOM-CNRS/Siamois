@@ -51,7 +51,9 @@ function isResolvedResource(value: unknown): value is ResolvedResourceLike {
 export function qualifiedLabel(label: string, link: RelationLinkLike | null | undefined): string {
   if (!link) return label;
   const concept = link.qualifier?.label;
-  return `${concept ? `${concept} ` : ""}${label}${link.uncertain ? " ?" : ""}`;
+  const before = concept ? `${concept} ` : "";
+  const after = link.uncertain ? " ?" : "";
+  return `${before}${label}${after}`;
 }
 
 /** A reference value as {id, label, resourceType}, whichever shape it arrived in; null otherwise. */

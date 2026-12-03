@@ -115,11 +115,16 @@ public record RelationRuleSet(RelationDefinition definition,
     public Limits limitsOf(RelationSide side) {
         if (definition.isSymmetric()) {
             // One field, both ends: the tighter maximum of the two applies, the larger minimum.
-            Integer max = source.max() == null ? target.max() : target.max() == null ? source.max()
-                    : Integer.valueOf(Math.min(source.max(), target.max()));
-            return new Limits(Math.max(source.min(), target.min()), max);
+            return new Limits(Math.max(source.min(), target.min()), tighter(source.max(), target.max()));
         }
         return side == RelationSide.SOURCE ? source : target;
+    }
+
+    /** The tighter of two maximums, null meaning unlimited. */
+    private static Integer tighter(Integer a, Integer b) {
+        if (a == null) return b;
+        if (b == null) return a;
+        return Math.min(a, b);
     }
 
     /** Whether one side accepts the record's kind at all, whatever its type. */
