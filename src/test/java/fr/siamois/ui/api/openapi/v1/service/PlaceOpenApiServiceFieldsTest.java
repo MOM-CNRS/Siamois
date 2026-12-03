@@ -28,13 +28,14 @@ class PlaceOpenApiServiceFieldsTest {
     private static final String PARCEL_NUMBER = String.valueOf(SpatialUnit.PARCEL_NUMBER_FIELD.getId());
     private static final String COMMENTS = String.valueOf(SpatialUnit.COMMENTS_FIELD.getId());
     private static final String GEOM = String.valueOf(SpatialUnit.GEOM_FIELD.getId());
+    private static final String COMMUNE = String.valueOf(SpatialUnit.COMMUNE_FIELD.getId());
 
     @Test
     void aPlaceListShowsEveryFormFieldButTheAddress() {
         List<String> ids = PlaceOpenApiService.listableFields().stream()
                 .map(CustomField::getId).map(String::valueOf).toList();
 
-        assertThat(ids).containsExactlyInAnyOrder(NAME, TYPE, NUMBER, INSEE, LOCALITY, SHOM, STREET, POSTCODE, CITY, SECTION, PARCEL_NUMBER, COMMENTS, GEOM).doesNotContain(ADDRESS);
+        assertThat(ids).containsExactlyInAnyOrder(NAME, TYPE, NUMBER, INSEE, LOCALITY, SHOM, STREET, POSTCODE, CITY, SECTION, PARCEL_NUMBER, COMMENTS, GEOM, COMMUNE).doesNotContain(ADDRESS);
     }
 
     @Test
@@ -46,8 +47,8 @@ class PlaceOpenApiServiceFieldsTest {
 
     @Test
     void allMeansEveryListableField() {
-        assertThat(PlaceOpenApiService.requestedFieldIds("all")).containsExactlyInAnyOrder(NAME, TYPE, NUMBER, INSEE, LOCALITY, SHOM, STREET, POSTCODE, CITY, SECTION, PARCEL_NUMBER, COMMENTS, GEOM);
-        assertThat(PlaceOpenApiService.requestedFieldIds(" ALL ")).containsExactlyInAnyOrder(NAME, TYPE, NUMBER, INSEE, LOCALITY, SHOM, STREET, POSTCODE, CITY, SECTION, PARCEL_NUMBER, COMMENTS, GEOM);
+        assertThat(PlaceOpenApiService.requestedFieldIds("all")).containsExactlyInAnyOrder(NAME, TYPE, NUMBER, INSEE, LOCALITY, SHOM, STREET, POSTCODE, CITY, SECTION, PARCEL_NUMBER, COMMENTS, GEOM, COMMUNE);
+        assertThat(PlaceOpenApiService.requestedFieldIds(" ALL ")).containsExactlyInAnyOrder(NAME, TYPE, NUMBER, INSEE, LOCALITY, SHOM, STREET, POSTCODE, CITY, SECTION, PARCEL_NUMBER, COMMENTS, GEOM, COMMUNE);
     }
 
     @Test

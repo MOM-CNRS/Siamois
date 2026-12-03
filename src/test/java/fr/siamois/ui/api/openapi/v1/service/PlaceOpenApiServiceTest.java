@@ -36,9 +36,12 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import fr.siamois.ui.api.openapi.v1.resource.form.ResourceRef;
+import fr.siamois.utils.context.ExecutionContextHolder;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -839,6 +842,127 @@ class PlaceOpenApiServiceTest {
         service.deletePlace(caller, 5L, "fr");
 
         verify(spatialUnitService).deleteIfUnused(5L, java.util.Set.of());
+    }
+
+    // --- the commune of a parcel or an address ---
+
+    private SpatialUnitDTO placeOfTheOrganization(long id) {
+        SpatialUnitDTO place = new SpatialUnitDTO();
+        place.setId(id);
+        place.setCreatedByInstitution(institution);
+        return place;
+    }
+
+    private void editorOf(SpatialUnitDTO place) throws SpatialUnitAlreadyExistsException {
+        when(spatialUnitService.findById(place.getId())).thenReturn(place);
+        when(profilePermissionService.hasOrganizationPermission(any(UserInfo.class), eq(PermissionConstants.ORGANIZATION_MANAGE_PLACES)))
+                .thenReturn(true);
+        when(spatialUnitService.updatePlace(any(UserInfo.class), eq(place.getId()), any(), any(), any())).thenReturn(place);
+    }
+
+    @Test
+    void updatePlace_communeId_setsTheCommuneAsTheCaller() throws SpatialUnitAlreadyExistsException {
+        SpatialUnitDTO parcel = placeOfTheOrganization(5L);
+        editorOf(parcel);
+        when(spatialUnitService.findById(9L)).thenReturn(placeOfTheOrganization(9L));
+        PlacePatchRequest patch = new PlacePatchRequest();
+        patch.setCommuneId(9L);
+        UserInfo before = new UserInfo(null, new PersonDTO(), "en");
+        ExecutionContextHolder.set(before);
+        doAnswer(call -> {
+            assertThat(ExecutionContextHolder.get().getUser()).isSameAs(caller.person());
+            return null;
+        }).when(spatialUnitService).setCommune(5L, 9L);
+
+        service.updatePlace(caller, 5L, patch, "fr");
+
+        verify(spatialUnitService).setCommune(5L, 9L);
+        assertThat(ExecutionContextHolder.get()).isSameAs(before);
+        ExecutionContextHolder.set(null);
+    }
+
+    @Test
+    void updatePlace_explicitNullCommuneId_removesTheCommune() throws SpatialUnitAlreadyExistsException {
+        editorOf(placeOfTheOrganization(5L));
+        PlacePatchRequest patch = new PlacePatchRequest();
+        patch.setCommuneId(null);
+
+        service.updatePlace(caller, 5L, patch, "fr");
+
+        verify(spatialUnitService).setCommune(5L, null);
+        verify(spatialUnitService, never()).findById(9L);
+    }
+
+    @Test
+    void updatePlace_withoutCommuneId_leavesTheCommuneAlone() throws SpatialUnitAlreadyExistsException {
+        editorOf(placeOfTheOrganization(5L));
+        PlacePatchRequest patch = new PlacePatchRequest();
+        patch.setName("Autre");
+
+        service.updatePlace(caller, 5L, patch, "fr");
+
+        verify(spatialUnitService, never()).setCommune(anyLong(), any());
+    }
+
+    @Test
+    void updatePlace_aCommuneOfAnotherOrganization_is400() throws SpatialUnitAlreadyExistsException {
+        editorOf(placeOfTheOrganization(5L));
+        SpatialUnitDTO foreign = new SpatialUnitDTO();
+        foreign.setId(9L);
+        InstitutionDTO other = new InstitutionDTO();
+        other.setId(institution.getId() + 1);
+        foreign.setCreatedByInstitution(other);
+        when(spatialUnitService.findById(9L)).thenReturn(foreign);
+        PlacePatchRequest patch = new PlacePatchRequest();
+        patch.setCommuneId(9L);
+
+        assertThatThrownBy(() -> service.updatePlace(caller, 5L, patch, "fr"))
+                .isInstanceOfSatisfying(ResponseStatusException.class, e -> assertThat(e.getStatusCode().value()).isEqualTo(400));
+        verify(spatialUnitService, never()).setCommune(anyLong(), any());
+    }
+
+    @Test
+    void updatePlace_aPlaceThatIsNotACommune_is400() throws SpatialUnitAlreadyExistsException {
+        editorOf(placeOfTheOrganization(5L));
+        when(spatialUnitService.findById(9L)).thenReturn(placeOfTheOrganization(9L));
+        doThrow(new IllegalArgumentException("pas une commune")).when(spatialUnitService).setCommune(5L, 9L);
+        PlacePatchRequest patch = new PlacePatchRequest();
+        patch.setCommuneId(9L);
+
+        assertThatThrownBy(() -> service.updatePlace(caller, 5L, patch, "fr"))
+                .isInstanceOfSatisfying(ResponseStatusException.class, e -> assertThat(e.getStatusCode().value()).isEqualTo(400));
+    }
+
+    @Test
+    void getPlaceById_answersTheCommuneAsAReference() {
+        SpatialUnitDTO parcel = placeOfTheOrganization(5L);
+        parcel.setName("Parcelle DA 154");
+        when(spatialUnitService.findById(5L)).thenReturn(parcel);
+        PlaceResource mapped = new PlaceResource();
+        mapped.setResourceType("places");
+        when(placeOpenApiMapper.toResource(parcel, "fr")).thenReturn(mapped);
+        when(langService.localeForApiLang("fr")).thenReturn(Locale.FRENCH);
+        SpatialUnitSummaryDTO commune = new SpatialUnitSummaryDTO();
+        commune.setId(9L);
+        commune.setName("Chartres");
+        when(spatialUnitService.communesOf(List.of(5L))).thenReturn(Map.of(5L, commune));
+
+        PlaceResource result = service.getPlaceById(caller, 5L, "fr");
+
+        assertThat(result.getAnswers().get(String.valueOf(SpatialUnit.COMMUNE_FIELD.getId())))
+                .isEqualTo(new ResourceRef("9", "places", "Chartres"));
+    }
+
+    @Test
+    void getPlaceById_aPlaceWithoutCommuneAnswersNothingForIt() {
+        SpatialUnitDTO parcel = placeOfTheOrganization(5L);
+        when(spatialUnitService.findById(5L)).thenReturn(parcel);
+        when(placeOpenApiMapper.toResource(parcel, "fr")).thenReturn(new PlaceResource());
+        when(langService.localeForApiLang("fr")).thenReturn(Locale.FRENCH);
+
+        PlaceResource result = service.getPlaceById(caller, 5L, "fr");
+
+        assertThat(result.getAnswers()).containsEntry(String.valueOf(SpatialUnit.COMMUNE_FIELD.getId()), null);
     }
 
     // --- getPlaceById ---

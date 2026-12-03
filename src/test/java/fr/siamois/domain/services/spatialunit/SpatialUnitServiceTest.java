@@ -264,8 +264,6 @@ class SpatialUnitServiceTest {
         // Mock the repository and services
         when(institutionService.createOrGetSettingsOf(userInfo.getInstitution()))
                 .thenReturn(new InstitutionSettings());
-        when(spatialUnitRepository.findByNameAndInstitution(name, userInfo.getInstitution().getId()))
-                .thenReturn(Optional.empty());
         when(conceptService.saveOrGetConcept(type))
                 .thenReturn(new Concept());
         when(spatialUnitRepository.save(any(SpatialUnit.class)))
@@ -307,7 +305,6 @@ class SpatialUnitServiceTest {
         unit.setName("X");
         unit.setType(new ConceptDTO());
         unit.setParents(new HashSet<>(Set.of(parent)));
-        when(spatialUnitRepository.findByNameAndInstitution("X", 1L)).thenReturn(Optional.empty());
         when(institutionService.createOrGetSettingsOf(institutionDTO)).thenReturn(new InstitutionSettings());
         when(conceptService.saveOrGetConcept(any(ConceptDTO.class))).thenReturn(new Concept());
         when(institutionService.findById(anyLong())).thenReturn(institutionDTO);
@@ -320,38 +317,24 @@ class SpatialUnitServiceTest {
 
 
     @Test
-    void save_SpatialUnitAlreadyExistsException() {
-        // Arrange
-        InstitutionDTO institutionDTO = new InstitutionDTO(); institutionDTO.setId(3L);
-        institutionDTO.setName("Test Institution"); // Set a name to avoid "null" in the message
-        UserInfo userInfo = new UserInfo(institutionDTO, new PersonDTO(), "fr");
-
-        String name = "SpatialUnitName";
-        ConceptDTO type = new ConceptDTO();
-        List<SpatialUnitSummaryDTO> parents = List.of(new SpatialUnitSummaryDTO(spatialUnit1DTO));
+    void save_neverLooksAtTheNames_homonymousPlacesCanCoexist() throws SpatialUnitAlreadyExistsException {
+        InstitutionDTO institutionDTO = new InstitutionDTO(); institutionDTO.setId(1L);
+        PersonDTO person = new PersonDTO(); person.setId(1L);
+        UserInfo userInfo = new UserInfo(institutionDTO, person, "fr");
         SpatialUnitDTO unit = new SpatialUnitDTO();
-        unit.setName(name);
-        unit.setType(type);
-        unit.setChildren(new HashSet<>());
-        unit.setParents(new HashSet<>(parents));
+        unit.setName("Saint-Denis");
+        unit.setType(new ConceptDTO());
+        when(institutionService.createOrGetSettingsOf(institutionDTO)).thenReturn(new InstitutionSettings());
+        when(conceptService.saveOrGetConcept(any(ConceptDTO.class))).thenReturn(new Concept());
+        when(institutionService.findById(anyLong())).thenReturn(institutionDTO);
+        when(personService.findById(anyLong())).thenReturn(new Person());
+        when(spatialUnitRepository.save(any(SpatialUnit.class))).thenReturn(spatialUnit1);
+        when(spatialUnitMapper.convert(any(SpatialUnit.class))).thenReturn(spatialUnit1DTO);
 
-        when(spatialUnitRepository.findByNameAndInstitution(anyString(), anyLong()))
-                .thenReturn(Optional.of(spatialUnit1));
+        spatialUnitService.save(userInfo, unit);
 
-        // Expected exception message
-        String expectedMessage = String.format(
-                "Spatial Unit with name %s already exist in institution %s",
-                name,
-                institutionDTO.getName()
-        );
-
-        // Act & Assert
-        SpatialUnitAlreadyExistsException exception = assertThrows(
-                SpatialUnitAlreadyExistsException.class,
-                () -> spatialUnitService.save(userInfo, unit)
-        );
-
-        assertEquals(expectedMessage, exception.getMessage());
+        verify(spatialUnitRepository, never()).findByNameAndInstitution(any(), any());
+        verify(spatialUnitRepository).save(any(SpatialUnit.class));
     }
 
 
@@ -1436,7 +1419,6 @@ class SpatialUnitServiceTest {
 
         when(spatialUnitRepository.findById(5L)).thenReturn(Optional.of(existing));
         when(spatialUnitMapper.convert(any(SpatialUnit.class))).thenReturn(dto);
-        when(spatialUnitRepository.findByNameAndInstitution("Nouveau", 10L)).thenReturn(Optional.empty());
         when(spatialUnitMapper.invertConvert(any(SpatialUnitDTO.class))).thenAnswer(invocation -> {
             SpatialUnitDTO input = invocation.getArgument(0);
             SpatialUnit unit = new SpatialUnit();
@@ -1485,26 +1467,24 @@ class SpatialUnitServiceTest {
     }
 
     @Test
-    void updatePlace_duplicateName_throws() {
+    void updatePlace_renamingToAnExistingName_isAllowed() throws SpatialUnitAlreadyExistsException {
         InstitutionDTO institution = new InstitutionDTO();
         institution.setId(10L);
-        institution.setName("Org");
         UserInfo userInfo = new UserInfo(institution, new PersonDTO(), "fr");
 
         SpatialUnit existing = new SpatialUnit();
         existing.setId(5L);
-        SpatialUnit other = new SpatialUnit();
-        other.setId(6L);
-
         SpatialUnitDTO dto = new SpatialUnitDTO();
         dto.setId(5L);
-
         when(spatialUnitRepository.findById(5L)).thenReturn(Optional.of(existing));
         when(spatialUnitMapper.convert(existing)).thenReturn(dto);
-        when(spatialUnitRepository.findByNameAndInstitution("Doublon", 10L)).thenReturn(Optional.of(other));
+        when(spatialUnitMapper.invertConvert(any(SpatialUnitDTO.class))).thenReturn(existing);
+        when(spatialUnitRepository.save(existing)).thenReturn(existing);
 
-        assertThrows(SpatialUnitAlreadyExistsException.class,
-                () -> spatialUnitService.updatePlace(userInfo, 5L, "Doublon", null, null));
+        spatialUnitService.updatePlace(userInfo, 5L, "Doublon", null, null);
+
+        assertEquals("Doublon", dto.getName());
+        verify(spatialUnitRepository, never()).findByNameAndInstitution(any(), any());
     }
 
     @Test
@@ -1623,15 +1603,118 @@ class SpatialUnitServiceTest {
     }
 
     @Test
-    void findExistingForSuggestion_fallsBackToTheNameWhenNoPlaceHasTheInseeCode() {
+    void findExistingForSuggestion_aCodedSuggestionNeverFallsBackToTheName() {
+        when(spatialUnitRepository.findFirstByInseeCodeAndTypeIdAndCreatedByInstitutionId("97411", 417L, 10L))
+                .thenReturn(java.util.Optional.empty());
+
+        assertTrue(spatialUnitService.findExistingForSuggestion(10L, "Saint-Denis", "97411", 417L).isEmpty());
+        verify(spatialUnitRepository, never()).findByNameTypeAndInstitution(any(), any(), any());
+    }
+
+    @Test
+    void findExistingForSuggestion_anUncodedPlaceIsFoundByNameAndType() {
         SpatialUnit entity = new SpatialUnit();
         SpatialUnitDTO dto = new SpatialUnitDTO();
-        dto.setId(6L);
-        when(spatialUnitRepository.findFirstByInseeCodeAndTypeIdAndCreatedByInstitutionId("28085", 417L, 10L))
-                .thenReturn(java.util.Optional.empty());
-        when(spatialUnitRepository.findByNameAndInstitution("Chartres", 10L)).thenReturn(java.util.Optional.of(entity));
+        dto.setId(7L);
+        when(spatialUnitRepository.findByNameTypeAndInstitution("12 Rue X", 500L, 10L)).thenReturn(List.of(entity));
         when(spatialUnitMapper.convert(entity)).thenReturn(dto);
 
-        assertEquals(dto, spatialUnitService.findExistingForSuggestion(10L, "Chartres", "28085", 417L).orElseThrow());
+        assertEquals(dto, spatialUnitService.findExistingForSuggestion(10L, "12 Rue X", null, 500L).orElseThrow());
+    }
+
+    @Test
+    void setCommune_refusesAPlaceThatIsNotACommune() {
+        SpatialUnit notCommune = new SpatialUnit();
+        Concept type = new Concept();
+        type.setExternalId("1165");
+        notCommune.setType(type);
+        when(spatialUnitRepository.findById(9L)).thenReturn(Optional.of(notCommune));
+
+        assertThrows(IllegalArgumentException.class, () -> spatialUnitService.setCommune(5L, 9L));
+        verify(hierarchy, never()).setCommune(anyLong(), any());
+    }
+
+    private SpatialUnit communeEntity(String name, String code) {
+        SpatialUnit commune = new SpatialUnit();
+        commune.setName(name);
+        commune.setInseeCode(code);
+        Concept type = new Concept();
+        type.setExternalId(SpatialUnit.SYSTEM_THESAURUS_COMMUNE);
+        commune.setType(type);
+        return commune;
+    }
+
+    private SpatialUnit placeOfType(String typeExternalId, String city, String code) {
+        SpatialUnit place = new SpatialUnit();
+        Concept type = new Concept();
+        type.setExternalId(typeExternalId);
+        place.setType(type);
+        place.setAddressCity(city);
+        place.setInseeCode(code);
+        return place;
+    }
+
+    @Test
+    void setCommune_writesTheCommuneAsTheParentOfTheCommuneHierarchy() {
+        when(spatialUnitRepository.findById(9L)).thenReturn(Optional.of(communeEntity("Chartres", "28085")));
+        when(spatialUnitRepository.findById(5L)).thenReturn(Optional.empty());
+
+        spatialUnitService.setCommune(5L, 9L);
+        spatialUnitService.setCommune(5L, null);
+
+        verify(hierarchy).setCommune(5L, 9L);
+        verify(hierarchy).setCommune(5L, null);
+    }
+
+    @Test
+    void setCommune_aParcelAlwaysTakesTheNameAndTheCodeOfItsCommune() {
+        SpatialUnit parcel = placeOfType(SpatialUnit.SYSTEM_THESAURUS_PARCEL, "Ancienne", "00000");
+        when(spatialUnitRepository.findById(9L)).thenReturn(Optional.of(communeEntity("Chartres", "28085")));
+        when(spatialUnitRepository.findById(5L)).thenReturn(Optional.of(parcel));
+
+        spatialUnitService.setCommune(5L, 9L);
+
+        assertEquals("Chartres", parcel.getAddressCity());
+        assertEquals("28085", parcel.getInseeCode());
+        verify(spatialUnitRepository).save(parcel);
+    }
+
+    @Test
+    void setCommune_anAddressKeepsItsOwnCityAndCode() {
+        SpatialUnit address = placeOfType("1167", "Paris 4e", "75104");
+        when(spatialUnitRepository.findById(9L)).thenReturn(Optional.of(communeEntity("Paris", "75056")));
+        when(spatialUnitRepository.findById(5L)).thenReturn(Optional.of(address));
+
+        spatialUnitService.setCommune(5L, 9L);
+
+        assertEquals("Paris 4e", address.getAddressCity());
+        assertEquals("75104", address.getInseeCode());
+    }
+
+    @Test
+    void setCommune_anAddressWithoutCityOrCodeTakesThemFromItsCommune() {
+        SpatialUnit address = placeOfType("1167", null, "");
+        when(spatialUnitRepository.findById(9L)).thenReturn(Optional.of(communeEntity("Paris", "75056")));
+        when(spatialUnitRepository.findById(5L)).thenReturn(Optional.of(address));
+
+        spatialUnitService.setCommune(5L, 9L);
+
+        assertEquals("Paris", address.getAddressCity());
+        assertEquals("75056", address.getInseeCode());
+    }
+
+    @Test
+    void communesOf_readsTheCommuneOfEachPlaceThatHasOne() {
+        SpatialUnit commune = new SpatialUnit();
+        commune.setId(9L);
+        SpatialUnitSummaryDTO summary = new SpatialUnitSummaryDTO();
+        summary.setId(9L);
+        summary.setName("Chartres");
+        when(hierarchy.communeIdsOf(List.of(5L, 6L))).thenReturn(Map.of(5L, 9L));
+        when(spatialUnitRepository.findAllById(Set.of(9L))).thenReturn(List.of(commune));
+        when(spatialUnitSummaryMapper.convert(commune)).thenReturn(summary);
+
+        assertEquals(Map.of(5L, summary), spatialUnitService.communesOf(List.of(5L, 6L)));
+        assertTrue(spatialUnitService.communesOf(List.of()).isEmpty());
     }
 }

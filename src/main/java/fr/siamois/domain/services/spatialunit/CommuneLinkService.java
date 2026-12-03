@@ -17,10 +17,10 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Links an address or a parcel to its commune when the commune can be told from the address: the commune is looked up
- * in the INSEE reference by name and postcode, then in the organization by INSEE code (else by name among the
- * communes that have no code yet) and created when it is not there. Never a reason to fail what called it: when the
- * commune cannot be told, nothing is linked.
+ * Links an address or a parcel to its commune: the commune is looked up in the INSEE reference by name and postcode,
+ * then in the organization by INSEE code, and created when it is not there. When the code cannot be verified the
+ * commune is never matched by its name: a new one, named as the address says, is created. Never a reason to fail what
+ * called it: on an error nothing is linked.
  */
 @Slf4j
 @Service
@@ -47,12 +47,13 @@ public class CommuneLinkService {
             if (!spatialUnitService.communesOf(List.of(placeId)).isEmpty()) {
                 return Optional.empty();
             }
-            Optional<PlaceSuggestionDTO> official = geoApiService.findCommune(city, postcode);
-            if (official.isEmpty()) {
+            // The INSEE code of the commune, when the reference can tell it; else the commune is only named by the address.
+            PlaceSuggestionDTO official = geoApiService.findCommune(city, postcode).orElseGet(() -> unverified(city));
+            if (official.getName() == null || official.getName().isBlank()) {
                 log.debug("No commune told from the address of place {} ({} {})", placeId, postcode, city);
                 return Optional.empty();
             }
-            long communeId = findOrCreate(info, official.get());
+            long communeId = findOrCreate(info, official);
             UserInfo previous = ExecutionContextHolder.get();
             ExecutionContextHolder.set(info);
             try {
@@ -67,24 +68,29 @@ public class CommuneLinkService {
         }
     }
 
+    /** A commune known by the name of the address only: no INSEE code to check it against. */
+    private static PlaceSuggestionDTO unverified(String city) {
+        PlaceSuggestionDTO named = new PlaceSuggestionDTO();
+        named.setName(city == null ? null : city.trim());
+        return named;
+    }
+
     /**
-     * The commune of the organization with this INSEE code, else the one of that name that has no code yet (which
-     * gets it), else a new one.
+     * The commune of the organization with this INSEE code, else a new one. A commune whose code cannot be verified
+     * is never matched by its name (homonyms): it is created.
      */
     private long findOrCreate(UserInfo info, PlaceSuggestionDTO official)
             throws fr.siamois.domain.models.exceptions.spatialunit.SpatialUnitAlreadyExistsException {
         Long institutionId = info.getInstitution().getId();
-        // One creation of a given commune at a time in an organization: the second finds the first's.
-        spatialUnitRepository.lockForCreation("commune:" + institutionId + ":" + official.getCode());
         SpatialUnitDTO draft = communeProvider.draftOf(new ExternalPlace(official.getName(), official.getCode(), null));
-        Optional<SpatialUnitDTO> existing = spatialUnitService.findExistingForSuggestion(
-                institutionId, draft.getName(), draft.getInseeCode(), draft.getType().getId());
-        if (existing.isPresent()) {
-            SpatialUnitDTO found = existing.get();
-            if (found.getInseeCode() == null || found.getInseeCode().isBlank()) {
-                spatialUnitService.updatePlaceDetails(found.getId(), d -> d.setInseeCode(draft.getInseeCode()));
+        if (official.getCode() != null && !official.getCode().isBlank()) {
+            // One creation of a given commune at a time in an organization: the second finds the first's.
+            spatialUnitRepository.lockForCreation("commune:" + institutionId + ":" + official.getCode());
+            Optional<SpatialUnitDTO> existing = spatialUnitService.findExistingForSuggestion(
+                    institutionId, draft.getName(), official.getCode(), draft.getType().getId());
+            if (existing.isPresent()) {
+                return existing.get().getId();
             }
-            return found.getId();
         }
         return spatialUnitService.save(info, draft).getId();
     }

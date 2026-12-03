@@ -92,10 +92,13 @@ public class EntityLinkGuard {
                     new Link(L_PHASES, PREFIX + "specimen_phase WHERE fk_specimen_id = :id"),
                     new Link(L_STUDIES, PREFIX + "study_specimen WHERE fk_specimen_id = :id")),
             Kind.SPATIAL_UNIT, List.of(
-                    // The hierarchy of the places is in relation_link too: this one link covers it.
+                    // The hierarchy of the places is in relation_link too: this one link covers it. The commune of a
+                    // parcel or an address (the commune relation, -219 -> -218) does not block deleting the parcel or
+                    // the address, whose link goes with it; a commune that still has places does.
                     new Link("des fiches reliées (hiérarchie ou autre relation)", PREFIX + "relation_link "
                             + "WHERE ((source_kind = 'SPATIAL_UNIT' AND source_id = :id) "
-                            + "OR (target_kind = 'SPATIAL_UNIT' AND target_id = :id))",
+                            + "OR (target_kind = 'SPATIAL_UNIT' AND target_id = :id AND fk_relation_definition_id IS DISTINCT FROM "
+                            + "(SELECT relation_definition_id FROM relation_definition WHERE fk_source_field_id = -219)))",
                             "source_kind = 'SPATIAL_UNIT' AND target_kind = 'SPATIAL_UNIT' "
                                     + "AND source_id IN (:alongside) AND target_id IN (:alongside)"),
                     new Link(L_RECORDING_UNITS, PREFIX + "recording_unit WHERE fk_spatial_unit_id = :id"),

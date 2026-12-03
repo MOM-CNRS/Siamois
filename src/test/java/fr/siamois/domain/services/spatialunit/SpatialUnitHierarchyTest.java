@@ -34,7 +34,9 @@ class SpatialUnitHierarchyTest {
 
     SpatialUnitHierarchyTest() {
         when(index.sides()).thenReturn(Map.of(SpatialUnitHierarchy.CHILDREN_FIELD_ID,
-                new RelationFieldIndex.Side(7L, RelationSide.SOURCE, false, false)));
+                new RelationFieldIndex.Side(7L, RelationSide.SOURCE, false, false),
+                SpatialUnitHierarchy.COMMUNE_CHILDREN_FIELD_ID,
+                new RelationFieldIndex.Side(9L, RelationSide.SOURCE, false, false)));
         when(index.hierarchicalDefinitionIds()).thenReturn(Set.of(8L));
     }
 
@@ -142,5 +144,59 @@ class SpatialUnitHierarchyTest {
         assertThat(captor.getAllValues().get(0).removeLinkIds()).containsExactly(100L);
         assertThat(captor.getAllValues().get(0).side()).isEqualTo(RelationSide.SOURCE);
         assertThat(captor.getAllValues().get(1).side()).isEqualTo(RelationSide.TARGET);
+    }
+
+    @Test
+    void theCommuneRelationIsADefinitionOfItsOwn() {
+        assertThat(hierarchy.communeDefinitionId()).isEqualTo(9L);
+    }
+
+    @Test
+    void withoutTheCommuneFieldTheRelationIsNotDefined() {
+        when(index.sides()).thenReturn(Map.of());
+        assertThatThrownBy(hierarchy::communeDefinitionId).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void communeIdsAreReadFromTheCommuneDefinitionOnly() {
+        when(tree.parentEdges(eq(List.of(9L)), any(), any())).thenReturn(edges(5L, 1L, 6L, 2L));
+
+        assertThat(hierarchy.communeIdsOf(List.of(5L, 6L, 7L))).isEqualTo(Map.of(5L, 1L, 6L, 2L));
+    }
+
+    @Test
+    void setCommuneReplacesTheCommuneOfThePlaceOnItsDefinition() {
+        ExecutionContextHolder.set(new UserInfo(null, new PersonDTO(), "fr"));
+        // the place 5 has the commune 1 (link 100); it moves to the commune 2
+        when(tree.linkIds(eq(List.of(9L)), any(), eq(5L), eq(true))).thenReturn(edges(100L, 1L));
+
+        hierarchy.setCommune(5L, 2L);
+
+        ArgumentCaptor<RelationLinkService.Changes> captor = ArgumentCaptor.forClass(RelationLinkService.Changes.class);
+        verify(links).apply(captor.capture(), any(), any());
+        assertThat(captor.getValue().definitionId()).isEqualTo(9L);
+        assertThat(captor.getValue().side()).isEqualTo(RelationSide.TARGET);
+        assertThat(captor.getValue().removeLinkIds()).containsExactly(100L);
+        assertThat(captor.getValue().add()).extracting(a -> a.other().id()).containsExactly(2L);
+    }
+
+    @Test
+    void setCommuneToNullRemovesIt() {
+        ExecutionContextHolder.set(new UserInfo(null, new PersonDTO(), "fr"));
+        when(tree.linkIds(eq(List.of(9L)), any(), eq(5L), eq(true))).thenReturn(edges(100L, 1L));
+
+        hierarchy.setCommune(5L, null);
+
+        ArgumentCaptor<RelationLinkService.Changes> captor = ArgumentCaptor.forClass(RelationLinkService.Changes.class);
+        verify(links).apply(captor.capture(), any(), any());
+        assertThat(captor.getValue().removeLinkIds()).containsExactly(100L);
+        assertThat(captor.getValue().add()).isEmpty();
+    }
+
+    @Test
+    void theCommuneHierarchyIsPartOfTheTree() {
+        when(index.hierarchicalDefinitionIds()).thenReturn(Set.of(9L));
+
+        assertThat(hierarchy.definitionIds()).containsExactlyInAnyOrder(7L, 9L);
     }
 }

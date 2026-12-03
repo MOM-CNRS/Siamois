@@ -10,6 +10,7 @@ import fr.siamois.domain.services.placesource.ExternalPlace;
 import fr.siamois.domain.services.placesource.PlaceSourceConfigResolver;
 import fr.siamois.domain.services.placesource.PlaceSourceProvider;
 import fr.siamois.domain.services.placesource.PlaceSourceRegistry;
+import fr.siamois.domain.services.spatialunit.CommuneLinkService;
 import fr.siamois.domain.services.spatialunit.SpatialUnitService;
 import fr.siamois.domain.services.vocabulary.LabelService;
 import fr.siamois.dto.api.AccessibleProjectForApi;
@@ -49,6 +50,7 @@ class PlaceSuggestionApiServiceTest {
     @Mock private ProfilePermissionService profilePermissionService;
     @Mock private PlaceSourceConfigResolver configResolver;
     @Mock private LabelService labelService;
+    @Mock private CommuneLinkService communeLinkService;
     @Mock private PlaceSourceProvider insee;
     @Mock private PlaceSourceProvider geoplat;
 
@@ -66,7 +68,8 @@ class PlaceSuggestionApiServiceTest {
         lenient().when(insee.type()).thenReturn(communeConcept);
         lenient().when(geoplat.type()).thenReturn(communeConcept);
         service = new PlaceSuggestionApiService(projectApiService, spatialUnitService, institutionService,
-                profilePermissionService, new PlaceSourceRegistry(List.of(insee, geoplat)), configResolver, labelService);
+                profilePermissionService, new PlaceSourceRegistry(List.of(insee, geoplat)), configResolver, labelService,
+                communeLinkService);
         caller = new ProjectApiCaller(new PersonDTO(), Set.of(10L), List.of());
     }
 
@@ -317,6 +320,58 @@ class PlaceSuggestionApiServiceTest {
         ArgumentCaptor<SpatialUnitDTO> captor = ArgumentCaptor.forClass(SpatialUnitDTO.class);
         verify(spatialUnitService).save(any(), captor.capture());
         assertSame(draft, captor.getValue());
+    }
+
+    @Test
+    void fromSuggestion_newAddress_isLinkedToItsCommune() throws Exception {
+        stubAllowedCreation();
+        SpatialUnitDTO draft = addressDraft();
+        when(geoplat.draftOf(any())).thenReturn(draft);
+        when(spatialUnitService.findExistingForSuggestion(any(), any(), any(), any())).thenReturn(Optional.empty());
+        when(spatialUnitService.save(any(), any())).thenReturn(place(11L, "12 Rue de Rivoli, 75004 Paris", null, 10L));
+
+        service.fromSuggestion(caller, request("GEOPLAT", "12 Rue de Rivoli, 75004 Paris"), "fr");
+
+        verify(communeLinkService).linkFromAddress(any(UserInfo.class), eq(11L), eq("Paris"), eq("75004"));
+    }
+
+    @Test
+    void fromSuggestion_existingAddress_isLinkedToItsCommuneToo() throws Exception {
+        stubAllowedCreation();
+        when(geoplat.draftOf(any())).thenReturn(addressDraft());
+        when(spatialUnitService.findExistingForSuggestion(any(), any(), any(), any()))
+                .thenReturn(Optional.of(place(9L, "12 Rue de Rivoli, 75004 Paris", null, 10L)));
+
+        service.fromSuggestion(caller, request("GEOPLAT", "12 Rue de Rivoli, 75004 Paris"), "fr");
+
+        verify(communeLinkService).linkFromAddress(any(UserInfo.class), eq(9L), eq("Paris"), eq("75004"));
+    }
+
+    @Test
+    void fromSuggestion_aCommuneHasNoAddressToLinkFrom() throws Exception {
+        stubAllowedCreation();
+        SpatialUnitDTO draft = new SpatialUnitDTO();
+        draft.setName("Lyon");
+        draft.setInseeCode("69123");
+        when(insee.draftOf(any())).thenReturn(draft);
+        when(spatialUnitService.findExistingForSuggestion(any(), any(), any(), any())).thenReturn(Optional.empty());
+        when(spatialUnitService.save(any(), any())).thenReturn(place(11L, "Lyon", "69123", 10L));
+
+        service.fromSuggestion(caller, request("INSEE", "Lyon"), "fr");
+
+        verifyNoInteractions(communeLinkService);
+    }
+
+    private static SpatialUnitDTO addressDraft() {
+        SpatialUnitDTO draft = new SpatialUnitDTO();
+        draft.setName("12 Rue de Rivoli, 75004 Paris");
+        FullAddress address = new FullAddress();
+        address.setCity("Paris");
+        address.setPostcode("75004");
+        draft.setAddress(address);
+        draft.setAddressCity("Paris");
+        draft.setAddressPostcode("75004");
+        return draft;
     }
 
     private void stubAllowedCreation() {

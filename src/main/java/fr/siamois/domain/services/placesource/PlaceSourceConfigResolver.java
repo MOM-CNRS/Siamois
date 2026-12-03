@@ -3,6 +3,7 @@ package fr.siamois.domain.services.placesource;
 import fr.siamois.domain.models.actionunit.ActionUnit;
 import fr.siamois.domain.models.form.rules.FieldRules;
 import fr.siamois.domain.models.form.rules.PlaceSourceSpec;
+import fr.siamois.domain.models.spatialunit.SpatialUnit;
 import fr.siamois.ui.form.dto.CustomColUiDto;
 import fr.siamois.ui.form.dto.FormUiDto;
 import org.springframework.lang.Nullable;
@@ -26,7 +27,15 @@ public class PlaceSourceConfigResolver {
      * @return the field's sources, none when it has none or does not exist
      */
     public List<PlaceSourceSpec> forField(long fieldId, @Nullable String projectId, @Nullable String typeId) {
-        FormUiDto form = ActionUnit.DETAILS_FORM;
+        // The project form, then the places' (the commune of a parcel or an address): the field ids do not overlap.
+        for (FormUiDto form : new FormUiDto[]{ActionUnit.DETAILS_FORM, SpatialUnit.DETAILS_FORM}) {
+            List<PlaceSourceSpec> found = sourcesOf(form, fieldId);
+            if (!found.isEmpty()) return found;
+        }
+        return List.of();
+    }
+
+    private static List<PlaceSourceSpec> sourcesOf(FormUiDto form, long fieldId) {
         if (form == null || form.getLayout() == null) return List.of();
         return form.getLayout().stream()
                 .flatMap(panel -> panel.getRows().stream())

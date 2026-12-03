@@ -632,7 +632,7 @@ public class SpatialUnit extends TraceableEntity implements ArkEntity {
 
     /** External id, in the system thesaurus, of the types commune, parcel and address. */
     public static final String SYSTEM_THESAURUS_COMMUNE = "1164";
-    private static final String SYSTEM_THESAURUS_PARCEL = "1165";
+    public static final String SYSTEM_THESAURUS_PARCEL = "1165";
     private static final String SYSTEM_THESAURUS_ADDRESS = "1167";
 
     @Transient

@@ -557,12 +557,12 @@ public class SpatialUnitService implements ArkEntityService {
                 return byCode.map(spatialUnitMapper::convert);
             }
         }
-        if (typeId == null) {
+        if (coded || typeId == null) {
+            // A code that finds nothing is a place that does not exist yet: names are not unique (homonymous
+            // communes), they never stand for a code.
             return Optional.empty();
         }
-        // Names are not unique (homonymous communes): the name only identifies a place of the same type that names
-        // no other code than the suggestion's, never one that is another commune.
-        return spatialUnitRepository.findByNameTypeAndInstitution(name, typeId, institutionId, coded).stream().findFirst()
+        return spatialUnitRepository.findByNameTypeAndInstitution(name, typeId, institutionId).stream().findFirst()
                 .map(spatialUnitMapper::convert);
     }
 
@@ -590,21 +590,44 @@ public class SpatialUnitService implements ArkEntityService {
 
     /**
      * Makes {@code communeId} the commune of the place (parcel or address), or removes it when null: the commune is
-     * the place's parent on the commune hierarchy. Needs a user in the execution context.
+     * the place's parent on the commune hierarchy. Needs a user in the execution context. The commune's name and INSEE
+     * code are also kept on the place (a parcel's always, an address's when it has none), which is what the exports and
+     * the searches by INSEE code read.
      *
      * @throws IllegalArgumentException when the commune is not a commune, or is in another institution
      */
     @Transactional
     @CacheEvict({"InstitutionHasRootChildrenSU", "ParentHasRootChildrenSU"})
     public void setCommune(long placeId, Long communeId) {
+        SpatialUnit commune = null;
         if (communeId != null) {
-            SpatialUnit commune = spatialUnitRepository.findById(communeId)
+            commune = spatialUnitRepository.findById(communeId)
                     .orElseThrow(() -> new IllegalArgumentException("Commune introuvable : " + communeId));
             if (commune.getType() == null || !SpatialUnit.SYSTEM_THESAURUS_COMMUNE.equals(commune.getType().getExternalId())) {
                 throw new IllegalArgumentException("Le lieu " + communeId + " n'est pas une commune");
             }
         }
         hierarchy.setCommune(placeId, communeId);
+        if (commune != null) {
+            copyCommuneTo(placeId, commune);
+        }
+    }
+
+    private void copyCommuneTo(long placeId, SpatialUnit commune) {
+        spatialUnitRepository.findById(placeId).ifPresent(place -> {
+            boolean parcel = place.getType() != null && SpatialUnit.SYSTEM_THESAURUS_PARCEL.equals(place.getType().getExternalId());
+            if (parcel || isBlank(place.getAddressCity())) {
+                place.setAddressCity(commune.getName());
+            }
+            if (!isBlank(commune.getInseeCode()) && (parcel || isBlank(place.getInseeCode()))) {
+                place.setInseeCode(commune.getInseeCode());
+            }
+            spatialUnitRepository.save(place);
+        });
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     private PlaceSuggestionDTO mapToSuggestion(SpatialUnit entity) {
