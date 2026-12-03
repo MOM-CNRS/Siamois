@@ -21,7 +21,11 @@ public final class FieldAnswerMaps {
      * Ids to add to and remove from a multi-valued answer — what an {@link AnswerInput} with
      * {@code add}/{@code remove} asks for, instead of a whole new list.
      */
-    public record Delta(List<Object> add, List<Object> remove) {
+    public record Delta(List<Object> add, List<Object> remove, List<Object> update) {
+
+        public Delta(List<Object> add, List<Object> remove) {
+            this(add, remove, List.of());
+        }
 
         /**
          * {@code current} with {@code remove} taken out and {@code added} appended (those not
@@ -68,23 +72,27 @@ public final class FieldAnswerMaps {
     public static Delta delta(Object raw) {
         List<?> add = null;
         List<?> remove = null;
+        List<?> update = null;
         boolean setsValues = false;
         if (raw instanceof AnswerInput ai) {
             add = ai.add();
             remove = ai.remove();
+            update = ai.update();
             setsValues = ai.values() != null;
         } else if (raw instanceof Map<?, ?> map) {
             add = listOf(map.get("add"), "add");
             remove = listOf(map.get("remove"), "remove");
+            update = listOf(map.get("update"), "update");
             setsValues = map.get(VALUES) != null;
         }
-        if (add == null && remove == null) return null;
+        if (add == null && remove == null && update == null) return null;
         if (setsValues) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "values et add/remove ne se combinent pas dans une même réponse");
         }
         return new Delta(add == null ? List.of() : List.copyOf(add.stream().filter(Objects::nonNull).toList()),
-                remove == null ? List.of() : List.copyOf(remove.stream().filter(Objects::nonNull).toList()));
+                remove == null ? List.of() : List.copyOf(remove.stream().filter(Objects::nonNull).toList()),
+                update == null ? List.of() : List.copyOf(update.stream().filter(Objects::nonNull).toList()));
     }
 
     @Nullable

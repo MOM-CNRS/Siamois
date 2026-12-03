@@ -1496,7 +1496,7 @@ class SpecimenServiceTest {
             specimen.setId(100L);
             when(specimenRepository.findAll(any(Specification.class)))
                     .thenReturn(List.of(specimen));
-            when(recordingUnitRepository.findAncestorClosure(new Long[]{100L}))
+            when(specimenRepository.findAncestorClosure(new Long[]{100L}))
                     .thenReturn(List.of(100L, 200L));
             when(specimenRepository.findAll(any(Specification.class), eq(pageable)))
                     .thenReturn(new PageImpl<>(List.of(specimen)));
@@ -1505,7 +1505,7 @@ class SpecimenServiceTest {
             specimenService.searchSpecimen(institution, filters, pageable);
 
             verify(specimenRepository).findAll(any(Specification.class));
-            verify(recordingUnitRepository).findAncestorClosure(new Long[]{100L});
+            verify(specimenRepository).findAncestorClosure(new Long[]{100L});
             assertThat(filters.getAncestorClosure()).isNotNull();
             assertEquals(Set.of(100L), filters.getMatchIds());
         }
@@ -1520,7 +1520,7 @@ class SpecimenServiceTest {
 
             when(specimenRepository.findAll(any(Specification.class)))
                     .thenReturn(List.of(s1, s2));
-            when(recordingUnitRepository.findAncestorClosure(any(Long[].class)))
+            when(specimenRepository.findAncestorClosure(any(Long[].class)))
                     .thenReturn(List.of(10L, 20L, 30L));
             when(specimenRepository.findAll(any(Specification.class), eq(pageable)))
                     .thenReturn(new PageImpl<>(List.of()));
@@ -1548,7 +1548,7 @@ class SpecimenServiceTest {
 
             Page<SpecimenDTO> result = specimenService.searchSpecimen(institution, filters, pageable);
 
-            verify(recordingUnitRepository, never()).findAncestorClosure(any());
+            verify(specimenRepository, never()).findAncestorClosure(any());
             assertTrue(result.isEmpty());
             assertThat(filters.getAncestorClosure()).isNotNull();
             assertTrue(filters.getAncestorClosure().isEmpty());

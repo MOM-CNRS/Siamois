@@ -211,13 +211,20 @@ public class RelationOpenApiService {
         RelationLink link = result.link();
         Long qualifier = link.getQualifier() != null ? link.getQualifier().getId() : null;
         Long mirror = qualifier != null
-                ? ruleService.rulesFor(link.getDefinition().getId(), link.getProjectId()).mirrorOf(qualifier)
+                ? rulesOfLink(link).mirrorOf(qualifier)
                 : null;
         return new RelationLinkResponse(link.getId(), link.getDefinition().getId(),
                 new RelationEndResponse(typeOf(link.getSourceKind()), link.getSourceId()),
                 new RelationEndResponse(typeOf(link.getTargetKind()), link.getTargetId()),
                 qualifier, mirror, link.isUncertain(),
                 result.warnings().stream().map(RelationOpenApiService::violationOf).toList());
+    }
+
+    /** The rules a link obeys: those of its project, or of its institution when it belongs to none. */
+    private RelationRuleSet rulesOfLink(RelationLink link) {
+        return link.getProjectId() != null
+                ? ruleService.rulesFor(link.getDefinition().getId(), link.getProjectId())
+                : ruleService.rulesForInstitution(link.getDefinition().getId(), link.getInstitutionId());
     }
 
     public static RuleViolationResponse violationOf(RuleViolation violation) {
@@ -253,7 +260,7 @@ public class RelationOpenApiService {
                 rules.kinds().stream().map(k -> new RelationRulesRequest.AcceptedKind(nameOf(k.side()), typeOf(k.kind()),
                         k.subtypeId())).toList(),
                 sorted.entrySet().stream().map(e -> new RelationRulesRequest.MirrorPair(e.getKey(), e.getValue())).toList(),
-                rules.excludedDefinitionIds());
+                rules.excludedDefinitionIds(), rules.crossProject());
     }
 
     private static RelationRuleService.RuleSpec specOf(@Nullable RelationRulesRequest body) {
@@ -271,7 +278,7 @@ public class RelationOpenApiService {
         }
         return new RelationRuleService.RuleSpec(Boolean.TRUE.equals(body.noCycle()),
                 Boolean.TRUE.equals(body.sourceUnique()), Boolean.TRUE.equals(body.targetUnique()), kinds, mirrors,
-                body.exclusions() == null ? List.of() : body.exclusions());
+                body.exclusions() == null ? List.of() : body.exclusions(), Boolean.TRUE.equals(body.crossProject()));
     }
 
     /** A project names its own institution; an institution must be one the caller belongs to. */

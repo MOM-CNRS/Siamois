@@ -69,7 +69,7 @@ public class RelationRuleService {
      */
     public record RuleSpec(boolean noCycle, boolean sourceUnique, boolean targetUnique,
                            List<RelationRuleSet.AcceptedKind> kinds, Map<Long, Long> mirrorByConcept,
-                           List<Long> excludedDefinitionIds) {
+                           List<Long> excludedDefinitionIds, boolean crossProject) {
 
         public RuleSpec {
             kinds = List.copyOf(kinds);
@@ -77,10 +77,23 @@ public class RelationRuleService {
             excludedDefinitionIds = List.copyOf(excludedDefinitionIds);
         }
 
+        /** A rule set that does not accept links between two projects. */
+        public RuleSpec(boolean noCycle, boolean sourceUnique, boolean targetUnique,
+                        List<RelationRuleSet.AcceptedKind> kinds, Map<Long, Long> mirrorByConcept,
+                        List<Long> excludedDefinitionIds) {
+            this(noCycle, sourceUnique, targetUnique, kinds, mirrorByConcept, excludedDefinitionIds, false);
+        }
+
         public static RuleSpec of(RelationRuleSet rules) {
             return new RuleSpec(rules.noCycle(), rules.sourceUnique(), rules.targetUnique(), rules.kinds(),
-                    rules.mirrorByConcept(), rules.excludedDefinitionIds());
+                    rules.mirrorByConcept(), rules.excludedDefinitionIds(), rules.crossProject());
         }
+    }
+
+    /** The rules the links of an institution that belong to no project obey: its own, else the platform default. */
+    @Transactional(readOnly = true)
+    public RelationRuleSet rulesForInstitution(Long definitionId, long institutionId) {
+        return ruleResolver.rulesForInstitution(definition(definitionId), institutionId);
     }
 
     /** The rules a project's links obey, whichever scope they come from. */
@@ -154,6 +167,8 @@ public class RelationRuleService {
         rule.setNoCycle(normalized.noCycle());
         rule.setSourceUnique(normalized.sourceUnique());
         rule.setTargetUnique(normalized.targetUnique());
+        // Only the scopes whose links can span projects carry the flag: a project's rules never do.
+        rule.setCrossProject(scope.projectId() == null && normalized.crossProject());
         RelationRule saved = ruleRepository.save(rule);
         kindRepository.deleteByRuleId(saved.getId());
         mirrorRepository.deleteByRuleId(saved.getId());
@@ -168,7 +183,8 @@ public class RelationRuleService {
     List<RuleViolation> checkAgainstLinks(RelationDefinition definition, RuleSpec spec, List<Long> projectIds) {
         if (projectIds.isEmpty()) return List.of();
         RelationRuleSet rules = new RelationRuleSet(definition, null, spec.noCycle(), spec.sourceUnique(),
-                spec.targetUnique(), spec.kinds(), spec.mirrorByConcept(), spec.excludedDefinitionIds());
+                spec.targetUnique(), spec.kinds(), spec.mirrorByConcept(), spec.excludedDefinitionIds(),
+                spec.crossProject());
         List<RelationLink> links = linkRepository.findOfProjects(definition.getId(), projectIds);
         List<RuleViolation> violations = new ArrayList<>();
 
@@ -282,7 +298,8 @@ public class RelationRuleService {
             }
         }
         return new RuleSpec(spec.noCycle() || definition.isHierarchical(), spec.sourceUnique(), spec.targetUnique(),
-                spec.kinds(), spec.mirrorByConcept(), List.copyOf(new TreeSet<>(spec.excludedDefinitionIds())));
+                spec.kinds(), spec.mirrorByConcept(), List.copyOf(new TreeSet<>(spec.excludedDefinitionIds())),
+                spec.crossProject());
     }
 
     private void writeContent(RelationRule rule, RuleSpec spec) {

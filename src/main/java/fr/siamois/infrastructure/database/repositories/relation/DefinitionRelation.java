@@ -22,7 +22,7 @@ import java.util.Map;
 public record DefinitionRelation(long definitionId, RelationSide side, boolean symmetric, boolean complex,
                                  RelationEndKind ownerKind) implements RelationSource {
 
-    /** Each kind a link can reach, with its table, id column and label. Places are not accepted yet. */
+    /** Each kind a link can reach, with its table, id column and label. */
     private static final String FULL_IDENTIFIER = "t.full_identifier";
     private static final String IDENTIFIER = "t.identifier";
 
@@ -33,7 +33,8 @@ public record DefinitionRelation(long definitionId, RelationSide side, boolean s
             RelationEndKind.CONTAINER, new String[]{"container", "container_id", IDENTIFIER, "containers"},
             RelationEndKind.DOCUMENT, new String[]{"siamois_document", "document_id", IDENTIFIER, "documents"},
             RelationEndKind.STUDY, new String[]{"study", "study_id", IDENTIFIER, "studies"},
-            RelationEndKind.ACTION_UNIT, new String[]{"action_unit", "action_unit_id", FULL_IDENTIFIER, "projects"});
+            RelationEndKind.ACTION_UNIT, new String[]{"action_unit", "action_unit_id", FULL_IDENTIFIER, "projects"},
+            RelationEndKind.SPATIAL_UNIT, new String[]{"spatial_unit", "spatial_unit_id", "t.name", "places"});
 
     /**
      * The mirror of the stored qualifier in the rule set the link's project follows: the project's own, else its
@@ -42,10 +43,9 @@ public record DefinitionRelation(long definitionId, RelationSide side, boolean s
     static final String MIRROR_JOIN = "LEFT JOIN LATERAL (SELECT m.fk_mirror_concept_id AS mirror_id "
             + "FROM relation_rule_mirror_concept m WHERE m.fk_concept_id = l.fk_qualifier_concept_id "
             + "AND m.fk_relation_rule_id = (SELECT r.relation_rule_id FROM relation_rule r "
-            + "JOIN action_unit au ON au.action_unit_id = l.fk_action_unit_id "
             + "WHERE r.fk_relation_definition_id = l.fk_relation_definition_id "
-            + "AND (r.fk_action_unit_id = au.action_unit_id "
-            + "OR (r.fk_action_unit_id IS NULL AND r.fk_institution_id = au.fk_institution_id) "
+            + "AND (r.fk_action_unit_id = l.fk_action_unit_id "
+            + "OR (r.fk_action_unit_id IS NULL AND r.fk_institution_id = l.fk_institution_id) "
             + "OR r.fk_institution_id IS NULL) "
             + "ORDER BY r.fk_action_unit_id IS NULL, r.fk_institution_id IS NULL LIMIT 1)) mq ON TRUE ";
 
@@ -102,10 +102,10 @@ public record DefinitionRelation(long definitionId, RelationSide side, boolean s
         return true;
     }
 
-    /** Written through /relation-links, never through the owner's answers. */
+    /** Written through the owner's answers (add, update, remove, values) as through /relation-links. */
     @Override
     public boolean readOnly() {
-        return true;
+        return false;
     }
 
     /** The kind of record an owner class is, for the classes that can own a relation field. */
@@ -118,6 +118,7 @@ public record DefinitionRelation(long definitionId, RelationSide side, boolean s
             case "Document" -> RelationEndKind.DOCUMENT;
             case "Study" -> RelationEndKind.STUDY;
             case "ActionUnit" -> RelationEndKind.ACTION_UNIT;
+            case "SpatialUnit" -> RelationEndKind.SPATIAL_UNIT;
             default -> throw new IllegalArgumentException("No relation owner kind for " + ownerType.getName());
         };
     }

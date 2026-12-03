@@ -46,6 +46,7 @@ class RelationEndpointResolverTest {
     @Mock private DocumentRepository documentRepository;
     @Mock private StudyRepository studyRepository;
     @Mock private ActionUnitRepository actionUnitRepository;
+    @Mock private fr.siamois.infrastructure.database.repositories.SpatialUnitRepository spatialUnitRepository;
 
     @InjectMocks private RelationEndpointResolver resolver;
 
@@ -110,11 +111,10 @@ class RelationEndpointResolverTest {
     }
 
     @Test
-    void aMissingRecordAPlaceOrNoIdFindNothing() {
+    void aMissingRecordOrNoIdFindNothing() {
         when(phaseRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThat(resolver.find(RelationEndKind.PHASE, 99L)).isEmpty();
-        assertThat(resolver.find(RelationEndKind.SPATIAL_UNIT, 1L)).isEmpty();
         assertThat(resolver.find(null, 1L)).isEmpty();
         assertThat(resolver.find(RelationEndKind.PHASE, null)).isEmpty();
     }
@@ -147,9 +147,8 @@ class RelationEndpointResolverTest {
     }
 
     @Test
-    void findAllOfNoIdOrOfPlacesReadsNothing() {
+    void findAllOfNoIdReadsNothing() {
         assertThat(resolver.findAll(RelationEndKind.RECORDING_UNIT, List.of())).isEmpty();
-        assertThat(resolver.findAll(RelationEndKind.SPATIAL_UNIT, List.of(1L))).isEmpty();
         verifyNoInteractions(recordingUnitRepository);
     }
 

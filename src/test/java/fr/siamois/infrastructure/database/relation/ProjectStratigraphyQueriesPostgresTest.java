@@ -139,8 +139,9 @@ class ProjectStratigraphyQueriesPostgresTest {
 
     private void link(long inProject, long definition, long sourceId, long targetId, boolean uncertain) {
         jdbc.update("INSERT INTO relation_link (fk_relation_definition_id, fk_action_unit_id, source_kind, source_id, "
-                + "target_kind, target_id, uncertain, simple) VALUES (?, ?, 'RECORDING_UNIT', ?, 'RECORDING_UNIT', ?, ?, false)",
-                definition, inProject, sourceId, targetId, uncertain);
+                + "target_kind, target_id, uncertain, simple, fk_institution_id) VALUES (?, ?, 'RECORDING_UNIT', ?, "
+                + "'RECORDING_UNIT', ?, ?, false, (SELECT fk_institution_id FROM action_unit WHERE action_unit_id = ?))",
+                definition, inProject, sourceId, targetId, uncertain, inProject);
     }
 
     private long id(String sql) {

@@ -7,6 +7,7 @@ import fr.siamois.domain.models.relation.RelationEndKind;
 import fr.siamois.domain.models.specimen.Specimen;
 import fr.siamois.domain.models.vocabulary.Concept;
 import fr.siamois.infrastructure.database.repositories.ContainerRepository;
+import fr.siamois.infrastructure.database.repositories.SpatialUnitRepository;
 import fr.siamois.infrastructure.database.repositories.DocumentRepository;
 import fr.siamois.infrastructure.database.repositories.PhaseRepository;
 import fr.siamois.infrastructure.database.repositories.StudyRepository;
@@ -25,7 +26,7 @@ import java.util.Optional;
 /**
  * Loads the record at an end of a link, whatever its kind, with what the checks need to know about it, and in
  * particular its project (docs/modele-relations.md, §3.5): the project of a record of a project, the project
- * itself for a project. Places belong to no project and are not accepted for now.
+ * itself for a project. A place belongs to no project: its institution alone places it.
  */
 @Service
 @RequiredArgsConstructor
@@ -38,6 +39,7 @@ public class RelationEndpointResolver {
     private final DocumentRepository documentRepository;
     private final StudyRepository studyRepository;
     private final ActionUnitRepository actionUnitRepository;
+    private final SpatialUnitRepository spatialUnitRepository;
 
     @Transactional(readOnly = true)
     public Optional<RelationEndpoint> find(RelationEndKind kind, Long id) {
@@ -57,7 +59,8 @@ public class RelationEndpointResolver {
                     idOf(e.getActionUnit()), e.getType()));
             case ACTION_UNIT -> actionUnitRepository.findById(id).map(e -> endpoint(kind, e.getId(), e,
                     e.getId(), e.getType()));
-            case SPATIAL_UNIT -> Optional.empty();
+            case SPATIAL_UNIT -> spatialUnitRepository.findById(id).map(e -> endpoint(kind, e.getId(), e,
+                    null, e.getType()));
         };
     }
 
@@ -81,7 +84,8 @@ public class RelationEndpointResolver {
                     endpoint(kind, e.getId(), e, idOf(e.getActionUnit()), e.getType())));
             case ACTION_UNIT -> actionUnitRepository.findAllById(ids).forEach(e -> found.put(e.getId(),
                     endpoint(kind, e.getId(), e, e.getId(), e.getType())));
-            case SPATIAL_UNIT -> { /* no place is accepted yet */ }
+            case SPATIAL_UNIT -> spatialUnitRepository.findAllById(ids).forEach(e -> found.put(e.getId(),
+                    endpoint(kind, e.getId(), e, null, e.getType())));
         }
         return found;
     }

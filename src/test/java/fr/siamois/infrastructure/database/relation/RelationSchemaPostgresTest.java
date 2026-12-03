@@ -93,6 +93,34 @@ class RelationSchemaPostgresTest {
     }
 
     @Test
+    void aLinkToAPlaceHasNoProjectAndGoesWithThePlace() throws SQLException {
+        try (Connection c = PostgresTestDatabase.connect()) {
+            long place = insert(c, "INSERT INTO spatial_unit (fk_created_by, fk_institution_id, validation_status, name) "
+                    + "VALUES (" + person + ", " + institution + ", 'INCOMPLETE', 'place') RETURNING spatial_unit_id");
+            execute(c, "INSERT INTO relation_link (fk_relation_definition_id, fk_institution_id, source_kind, source_id, "
+                    + "target_kind, target_id, simple) VALUES (" + simpleDefinition + ", " + institution
+                    + ", 'STUDY', " + studyA + ", 'SPATIAL_UNIT', " + place + ", true)");
+            assertThat(count(c, "SELECT count(*) FROM relation_link WHERE target_kind = 'SPATIAL_UNIT' AND target_id = "
+                    + place + " AND fk_action_unit_id IS NULL")).isEqualTo(1);
+
+            execute(c, "DELETE FROM spatial_unit WHERE spatial_unit_id = " + place);
+
+            assertThat(count(c, "SELECT count(*) FROM relation_link WHERE target_kind = 'SPATIAL_UNIT' AND target_id = "
+                    + place)).isZero();
+        }
+    }
+
+    @Test
+    void aLinkMustBelongToAnInstitution() throws SQLException {
+        try (Connection c = PostgresTestDatabase.connect()) {
+            assertThatThrownBy(() -> execute(c, "INSERT INTO relation_link (fk_relation_definition_id, "
+                    + "source_kind, source_id, target_kind, target_id, simple) VALUES (" + simpleDefinition
+                    + ", 'STUDY', " + studyA + ", 'STUDY', " + studyB + ", true)"))
+                    .isInstanceOf(SQLException.class).hasMessageContaining("fk_institution_id");
+        }
+    }
+
+    @Test
     void aSimpleLinkCannotBeStoredTwice() throws SQLException {
         try (Connection c = PostgresTestDatabase.connect()) {
             link(c, simpleDefinition, studyA, studyB);
@@ -229,8 +257,10 @@ class RelationSchemaPostgresTest {
 
     private static void link(Connection c, long definition, long source, long target) throws SQLException {
         try (PreparedStatement statement = c.prepareStatement("INSERT INTO relation_link "
-                + "(fk_relation_definition_id, fk_action_unit_id, source_kind, source_id, target_kind, target_id, simple) "
-                + "SELECT d.relation_definition_id, " + linkProject + ", 'STUDY', ?, 'STUDY', ?, d.kind = 'SIMPLE' "
+                + "(fk_relation_definition_id, fk_action_unit_id, source_kind, source_id, target_kind, target_id, simple, "
+                + "fk_institution_id) "
+                + "SELECT d.relation_definition_id, " + linkProject + ", 'STUDY', ?, 'STUDY', ?, d.kind = 'SIMPLE', "
+                + "(SELECT fk_institution_id FROM action_unit WHERE action_unit_id = " + linkProject + ") "
                 + "FROM relation_definition d WHERE d.relation_definition_id = ?")) {
             statement.setLong(1, source);
             statement.setLong(2, target);

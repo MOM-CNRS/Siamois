@@ -83,9 +83,7 @@ public class ProjectDeletionService {
 
     /** Counts that must be zero: links of project content to things that are not part of the project. */
     private static final List<Cross> OTHER_BLOCKERS = List.of(
-            new Cross("des mouvements de mobiliers", "specimen_movement", C_SPECIMEN, SP, C_SPECIMEN, SP),
-            new Cross("des groupes de mobiliers", "specimen_group_attribution",
-                    C_SPECIMEN, SP, C_SPECIMEN, SP)
+            new Cross("des mouvements de mobiliers", "specimen_movement", C_SPECIMEN, SP, C_SPECIMEN, SP)
     );
 
     private record LinkDeletion(String table, String column, String set) {

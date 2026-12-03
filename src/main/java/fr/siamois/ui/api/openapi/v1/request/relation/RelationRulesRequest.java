@@ -17,7 +17,14 @@ public record RelationRulesRequest(
         @Schema(description = "Paires qualificatif / miroir, un à un")
         List<MirrorPair> mirrors,
         @Schema(description = "Définitions exclusives de celle-ci : une même paire ne peut pas être reliée par les deux")
-        List<Long> exclusions) {
+        List<Long> exclusions,
+        @Schema(description = "Accepter les liens entre deux projets (portées institution et plateforme seulement)")
+        Boolean crossProject) {
+
+    public RelationRulesRequest(Boolean noCycle, Boolean sourceUnique, Boolean targetUnique,
+                                List<AcceptedKind> accepted, List<MirrorPair> mirrors, List<Long> exclusions) {
+        this(noCycle, sourceUnique, targetUnique, accepted, mirrors, exclusions, null);
+    }
 
     @Schema(description = "Un type de fiche accepté d'un côté")
     public record AcceptedKind(

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!--
+    Specimen groups were never exposed by the application (no screen, no API, no import). The tables are dropped
+    rather than carried into the relation model.
+    -->
+
+    <changeSet id="2026-12-03-1-drop-specimen-group" author="Gregory Bliault">
+        <sql>
+            DROP TABLE IF EXISTS public.specimen_group_attribution_aud;
+            DROP TABLE IF EXISTS public.specimen_group_attribution;
+            DROP TABLE IF EXISTS public.specimen_group_aud;
+            DROP TABLE IF EXISTS public.specimen_group;
+        </sql>
+    </changeSet>
+</databaseChangeLog>

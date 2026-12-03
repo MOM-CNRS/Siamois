@@ -60,6 +60,13 @@ public class RelationRule {
     @Column(name = "target_unique", nullable = false)
     private boolean targetUnique;
 
+    /**
+     * Links between two projects are accepted. Meaningful for the institution and platform scopes only: a link
+     * between two projects obeys no project's rules. Links to a place need no such rule.
+     */
+    @Column(name = "cross_project", nullable = false)
+    private boolean crossProject;
+
     public boolean isPlatformDefault() {
         return institution == null && actionUnit == null;
     }

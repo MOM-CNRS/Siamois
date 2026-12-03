@@ -149,7 +149,7 @@ public class RelationFieldService {
                 : conceptRef(row.conceptId(), row.conceptExternalId(), conceptLabels);
         return new ResourceRef(id, relation.resourceType(), row.label(), new ResourceRef.StratigraphicQualifier(
                 concept, row.role(), positionOf(row), row.conceptDirection(), row.asynchronous(), row.uncertain(),
-                row.linkId()));
+                row.linkId()), linkOf(row, concept));
     }
 
     /**
@@ -162,7 +162,14 @@ public class RelationFieldService {
                 : conceptRef(row.conceptId(), row.conceptExternalId(), conceptLabels);
         String side = relation.symmetric() ? null : relation.side().name().toLowerCase();
         return new ResourceRef(String.valueOf(row.targetId()), row.role(), row.label(),
-                new ResourceRef.StratigraphicQualifier(concept, side, null, null, null, row.uncertain(), row.linkId()));
+                new ResourceRef.StratigraphicQualifier(concept, side, null, null, null, row.uncertain(), row.linkId()),
+                linkOf(row, concept));
+    }
+
+    /** The link a row is, when it comes from one (a stored relation link, not a column of the owner's table). */
+    private static ResourceRef.Link linkOf(Row row, ResourceRef concept) {
+        return row.linkId() == null ? null
+                : new ResourceRef.Link(row.linkId(), concept, Boolean.TRUE.equals(row.uncertain()));
     }
 
     /**

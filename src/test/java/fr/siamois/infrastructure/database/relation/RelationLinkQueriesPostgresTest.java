@@ -190,15 +190,17 @@ class RelationLinkQueriesPostgresTest {
 
     private long link(long definition, long sourceId, long targetId, boolean uncertain) {
         return id("INSERT INTO relation_link (fk_relation_definition_id, fk_action_unit_id, source_kind, source_id, "
-                + "target_kind, target_id, uncertain, simple) VALUES (" + definition + ", " + project
+                + "target_kind, target_id, uncertain, simple, fk_institution_id) VALUES (" + definition + ", " + project
                 + ", 'RECORDING_UNIT', " + sourceId + ", 'RECORDING_UNIT', " + targetId + ", " + uncertain
-                + ", false) RETURNING relation_link_id");
+                + ", false, (SELECT fk_institution_id FROM action_unit WHERE action_unit_id = " + project
+                + ")) RETURNING relation_link_id");
     }
 
     private void linkIn(long inProject, long definition, long sourceId, long targetId) {
         jdbc.update("INSERT INTO relation_link (fk_relation_definition_id, fk_action_unit_id, source_kind, source_id, "
-                + "target_kind, target_id, simple) VALUES (?, ?, 'RECORDING_UNIT', ?, 'RECORDING_UNIT', ?, false)",
-                definition, inProject, sourceId, targetId);
+                + "target_kind, target_id, simple, fk_institution_id) VALUES (?, ?, 'RECORDING_UNIT', ?, "
+                + "'RECORDING_UNIT', ?, false, (SELECT fk_institution_id FROM action_unit WHERE action_unit_id = ?))",
+                definition, inProject, sourceId, targetId, inProject);
     }
 
     private long project(long person, long ofInstitution) {

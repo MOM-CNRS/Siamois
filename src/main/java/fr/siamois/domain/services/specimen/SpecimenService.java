@@ -878,7 +878,7 @@ public class SpecimenService implements ArkEntityService {
                 .toList();
         Set<Long> closure = matchIds.isEmpty()
                 ? Collections.emptySet()
-                : new HashSet<>(recordingUnitRepository.findAncestorClosure(matchIds.toArray(Long[]::new)));
+                : new HashSet<>(specimenRepository.findAncestorClosure(matchIds.toArray(Long[]::new)));
         filters.setAncestorClosure(closure);
         filters.setMatchIds(new HashSet<>(matchIds));
         return closure;

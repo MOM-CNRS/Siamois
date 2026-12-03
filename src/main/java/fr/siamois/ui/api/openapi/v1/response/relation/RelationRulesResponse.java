@@ -16,5 +16,12 @@ public record RelationRulesResponse(
         boolean targetUnique,
         List<RelationRulesRequest.AcceptedKind> accepted,
         List<RelationRulesRequest.MirrorPair> mirrors,
-        List<Long> exclusions) {
+        List<Long> exclusions,
+        @Schema(description = "Les liens entre deux projets sont acceptés") boolean crossProject) {
+
+    public RelationRulesResponse(Long definition, String scope, boolean own, boolean noCycle, boolean sourceUnique,
+                                 boolean targetUnique, List<RelationRulesRequest.AcceptedKind> accepted,
+                                 List<RelationRulesRequest.MirrorPair> mirrors, List<Long> exclusions) {
+        this(definition, scope, own, noCycle, sourceUnique, targetUnique, accepted, mirrors, exclusions, false);
+    }
 }

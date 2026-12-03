@@ -51,7 +51,10 @@ public class RelationWriteAuthorizer {
             case DOCUMENT -> byProject(endpoint, person, institution, DOCUMENTS);
             case STUDY -> byProject(endpoint, person, institution, STUDIES);
             case ACTION_UNIT -> profilePermissionService.hasActionUnitWritePermission(person, institution, endpoint.id());
-            case SPATIAL_UNIT -> false;
+            case SPATIAL_UNIT -> profilePermissionService.hasInstancePermission(person,
+                    PermissionConstants.INSTANCE_MANAGE_ORGANIZATIONS_PLACES)
+                    || profilePermissionService.hasOrganizationPermission(person, institution,
+                    PermissionConstants.ORGANIZATION_MANAGE_PLACES);
         };
     }
 

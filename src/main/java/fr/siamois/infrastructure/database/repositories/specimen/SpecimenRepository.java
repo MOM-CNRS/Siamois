@@ -319,8 +319,17 @@ public interface SpecimenRepository extends JpaRepository<Specimen, Long>, Revis
     @Query(nativeQuery = true, value = "SELECT COUNT(*) FROM specimen_movement WHERE fk_specimen_id = :specimenId")
     long countMovementsBySpecimenId(@Param("specimenId") long specimenId);
 
-    @Query(nativeQuery = true, value = "SELECT COUNT(*) FROM specimen_group_attribution WHERE fk_specimen_id = :specimenId")
-    long countGroupAttributionsBySpecimenId(@Param("specimenId") long specimenId);
+    /** The given finds and all their ancestors in the finds hierarchy (a tree search keeps the matches and their ancestors). */
+    @Query(nativeQuery = true, value = """
+            WITH RECURSIVE ascend(id) AS (
+                SELECT seed FROM unnest(CAST(:seedIds AS BIGINT[])) AS seed
+                UNION
+                SELECT h.fk_parent_id
+                FROM specimen_hierarchy h JOIN ascend a ON h.fk_child_id = a.id
+            )
+            SELECT id FROM ascend
+            """)
+    List<Long> findAncestorClosure(@Param("seedIds") Long[] seedIds);
 
     /**
      * The geometry of each given find as GeoJSON in WGS84 (for the map view), whatever SRID it was

@@ -183,13 +183,11 @@ public class RelationFieldDrawerBean implements Serializable {
 
     // ---- what the view reads ----
 
-    /** The kinds a relation can link: every kind of record of a project; places are not accepted yet. */
+    /** The kinds a relation can link: every kind of record, places included. */
     public List<KindOption> getKindOptions() {
         List<KindOption> options = new ArrayList<>();
         for (RelationEndKind kind : RelationEndKind.values()) {
-            if (kind != RelationEndKind.SPATIAL_UNIT) {
-                options.add(new KindOption(kind.name(), langBean.msg("relation.kind." + kind.name())));
-            }
+            options.add(new KindOption(kind.name(), langBean.msg("relation.kind." + kind.name())));
         }
         return options;
     }

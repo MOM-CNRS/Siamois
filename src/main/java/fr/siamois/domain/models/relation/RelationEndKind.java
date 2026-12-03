@@ -13,6 +13,6 @@ public enum RelationEndKind {
     CONTAINER,
     DOCUMENT,
     STUDY,
-    /** Places do not belong to a project: not accepted at either end for now (docs/modele-relations.md, §10). */
+    /** Places belong to no project: a link to one obeys the rules of its institution (docs/modele-relations.md, §3.5). */
     SPATIAL_UNIT
 }

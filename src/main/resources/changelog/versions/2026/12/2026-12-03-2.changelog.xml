@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!--
+    Links between projects and links to places (docs/modele-relations.md, §3.5 and §4).
+
+    A link now always has an institution: both of its records belong to it. It has a project only when both records
+    belong to that same project; a link between two projects, or to a place (which belongs to none), has none, and
+    obeys the rules of its institution, else the platform default. relation_rule.cross_project says whether the rule set
+    accepts links between two projects (institution and platform scopes only).
+    -->
+
+    <changeSet id="2026-12-03-2-relation-link-institution" author="Gregory Bliault">
+        <sql>
+            ALTER TABLE public.relation_link ADD COLUMN fk_institution_id bigint;
+            UPDATE public.relation_link l
+               SET fk_institution_id = au.fk_institution_id
+              FROM public.action_unit au
+             WHERE au.action_unit_id = l.fk_action_unit_id;
+            ALTER TABLE public.relation_link ALTER COLUMN fk_institution_id SET NOT NULL;
+            ALTER TABLE public.relation_link
+                ADD CONSTRAINT fk_relation_link_institution FOREIGN KEY (fk_institution_id)
+                    REFERENCES public.institution (institution_id) ON DELETE CASCADE;
+            ALTER TABLE public.relation_link ALTER COLUMN fk_action_unit_id DROP NOT NULL;
+            CREATE INDEX idx_relation_link_institution
+                ON public.relation_link (fk_institution_id, fk_relation_definition_id);
+            ALTER TABLE public.relation_link_aud ADD COLUMN fk_institution_id bigint;
+            ALTER TABLE public.relation_link_aud ADD COLUMN fk_institution_id_mod boolean;
+        </sql>
+    </changeSet>
+
+    <changeSet id="2026-12-03-2-relation-rule-cross-project" author="Gregory Bliault">
+        <sql>
+            ALTER TABLE public.relation_rule ADD COLUMN cross_project boolean NOT NULL DEFAULT false;
+            ALTER TABLE public.relation_rule_aud ADD COLUMN cross_project boolean;
+            ALTER TABLE public.relation_rule_aud ADD COLUMN cross_project_mod boolean;
+        </sql>
+    </changeSet>
+</databaseChangeLog>

@@ -18,6 +18,7 @@ import java.util.Objects;
  * @param kinds                 the kinds each side accepts; none on a side: any record
  * @param mirrorByConcept       qualifier concept id → its mirror's id; a concept with no pair is its own mirror
  * @param excludedDefinitionIds the definitions that cannot link the same pair
+ * @param crossProject          links between two projects are accepted (rules of an institution or the platform)
  */
 public record RelationRuleSet(RelationDefinition definition,
                               @Nullable RelationRule rule,
@@ -26,7 +27,16 @@ public record RelationRuleSet(RelationDefinition definition,
                               boolean targetUnique,
                               List<AcceptedKind> kinds,
                               Map<Long, Long> mirrorByConcept,
-                              List<Long> excludedDefinitionIds) {
+                              List<Long> excludedDefinitionIds,
+                              boolean crossProject) {
+
+    /** A rule set that does not accept links between two projects. */
+    public RelationRuleSet(RelationDefinition definition, @Nullable RelationRule rule, boolean noCycle,
+                           boolean sourceUnique, boolean targetUnique, List<AcceptedKind> kinds,
+                           Map<Long, Long> mirrorByConcept, List<Long> excludedDefinitionIds) {
+        this(definition, rule, noCycle, sourceUnique, targetUnique, kinds, mirrorByConcept, excludedDefinitionIds,
+                false);
+    }
 
     /** A kind one side accepts, narrowed to a type concept or not. */
     public record AcceptedKind(RelationSide side, RelationEndKind kind, @Nullable Long subtypeId) {
@@ -40,7 +50,7 @@ public record RelationRuleSet(RelationDefinition definition,
 
     /** No restriction at all: a definition with no rule set in any scope. */
     public static RelationRuleSet none(RelationDefinition definition) {
-        return new RelationRuleSet(definition, null, false, false, false, List.of(), Map.of(), List.of());
+        return new RelationRuleSet(definition, null, false, false, false, List.of(), Map.of(), List.of(), false);
     }
 
     /** Cycles are refused when the rule set says so, and always for a hierarchical relation. */

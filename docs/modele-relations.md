@@ -2,11 +2,19 @@
 
 Comment Siamois relie ses entités entre elles, et ce que deviennent les tables de relation actuelles.
 
-> **Statut : conception révisée le 26/11/2026 (modèle minimal, identité globale et règles par projet), non
-> implémentée.** Elle remplace la version du
-> 25/11/2026 (pivot d'entités, prédicats, catalogue de règles) et celle du 14/10/2026 (trois familles, une FK par type
-> d'entité dans `relation_link`). La branche `feat/relation-link`, qui implémentait la version du 14/10, n'est pas en
-> production : on n'en reprend que des morceaux de code. Points ouverts en §10.
+> **Statut (03/12/2026) : modèle implémenté et fusionné dans `main`.** Conception révisée le 26/11/2026 (modèle
+> minimal, identité globale et règles par projet). Sont livrés : définitions, règles par portée, liens polymorphes,
+> contrôles et API (PR MOM-CNRS/Siamois#910) ; la bascule de la stratigraphie sur `relation_link`, l'ancienne table
+> supprimée (§6) ; l'écran de configuration dans le tiroir de champ d'un projet et l'éditeur des champs relation sur
+> les fiches (§4.5) ; la vue en boîtes des relations d'une UE (PR MOM-CNRS/Siamois#913) et la stratigraphie du projet
+> (PR MOM-CNRS/Siamois#914 à #916). **Lot 1 en cours (03/12/2026)** : livrés sur la branche `feat/relations-lot1`
+> les liens entre deux projets et vers des lieux (portée institution, règle `cross_project`, §3.5), l'objet `link`
+> des valeurs et l'écriture d'un champ relation depuis la fiche (`add`, `update`, `remove`, `values`, §3.7), et la
+> suppression des groupes de mobilier (§7). **Pas encore implémentés** : le type `RELATION` unique et `field.relation`
+> (§3.7), la reprise des champs additionnels vers un projet ou un lieu (§7), la configuration des relations de lieux
+> au niveau de l'institution, et la migration des tables hiérarchiques (lot 2). Cette conception remplace la version du 25/11/2026 (pivot
+> d'entités, prédicats, catalogue de règles) et celle du 14/10/2026 (trois familles, une FK par type d'entité dans
+> `relation_link`), dont la branche `feat/relation-link` n'a fourni que des morceaux de code. Points ouverts en §10.
 
 ## 1. Principe
 
@@ -41,8 +49,9 @@ Restent **hors** de ce mécanisme : les liens vers des concepts et des personnes
 **Pourquoi ce découpage.** Ce qui est dans la définition fixe le sens des liens enregistrés : les liens pointent vers
 elle, une relation symétrique range ses paires, le qualificatif est stocké sur le lien. Le changer d'un projet à
 l'autre rendrait les liens incomparables entre projets. Le reste ne fait que contrôler la saisie. Comme **un lien relie
-toujours deux fiches du même projet** (§3.5), chaque lien n'obéit qu'aux règles de son projet : des règles différentes
-d'un projet à l'autre ne se contredisent jamais.
+toujours deux fiches de la même institution** (§3.5), un lien entre deux fiches d'un même projet obéit aux règles de
+son projet : des règles différentes d'un projet à l'autre ne se contredisent jamais. Un lien qui n'a pas de projet
+(entre deux projets, ou vers un lieu) obéit aux règles de son institution, ou à défaut à celles de la plateforme.
 
 Les règles ne peuvent pas vivre dans `field_form_config`, qui varie par type : les liens d'une relation obéissent aux
 mêmes règles dans un projet, quel que soit le formulaire où on les saisit.
@@ -143,7 +152,8 @@ son **miroir** (« est recoupé par »).
 
 ```
 relation_link (id, fk_relation_definition_id,
-               fk_action_unit_id,               -- le projet des deux fiches : il dit quelles règles le lien suit
+               fk_institution_id,               -- NOT NULL : l'institution des deux fiches
+               fk_action_unit_id,               -- le projet des deux fiches quand elles en partagent un, sinon NULL
                source_kind, source_id, target_kind, target_id,
                fk_qualifier_concept_id,         -- relation complexe : le qualificatif, vu de la source
                uncertain,                       -- NOT NULL, faux par défaut
@@ -167,15 +177,25 @@ relation_link (id, fk_relation_definition_id,
   portée comme les fiches, et des réponses ordinaires via une colonne `fk_relation_link_id` ajoutée à
   `form_config_answer`. Ce sont des ajouts de colonnes, sans migration des liens.
 - `relation_link` est **audité** (Envers).
-- **Même projet, implicitement** : les deux fiches appartiennent au même projet. Le projet de chaque extrémité est
-  résolu **par type**, en un seul endroit (`RelationEndpointResolver.resolveProjectId`) : UE, mobilier, phase,
-  contenant, étude et document portent `fk_action_unit_id` ; un projet est son propre projet. Le lien garde ce projet
-  (`fk_action_unit_id`) : c'est lui qui désigne les règles à suivre, et qui permet de vérifier une restriction de
-  règles contre les liens des projets concernés sans jointure sur chaque table métier. Les lieux, qui ne
-  dépendent pas d'un projet, ne sont pas acceptés pour l'instant (cas à traiter plus tard).
+- **Même institution, implicitement** : les deux fiches appartiennent à la même institution (sinon refus). Le projet
+  de chaque extrémité est résolu **par type**, en un seul endroit (`RelationEndpointResolver`) : UE, mobilier, phase,
+  contenant, étude et document portent `fk_action_unit_id` ; un projet est son propre projet ; un lieu n'en a pas.
+  - **Deux fiches du même projet** : le lien garde ce projet (`fk_action_unit_id`), qui désigne les règles à suivre
+    (projet, puis institution, puis plateforme) et permet de vérifier une restriction de règles contre les liens des
+    projets concernés sans jointure sur chaque table métier.
+  - **Deux fiches de deux projets** : le lien n'a pas de projet. Il n'est accepté que si les règles de l'institution
+    (à défaut de la plateforme) ont `cross_project` ; la règle est fausse par défaut et n'existe qu'à ces deux portées.
+  - **Une fiche et un lieu** : le lien n'a pas de projet et n'a besoin d'aucune règle `cross_project`. Le droit
+    d'écrire sur un lieu est celui de gérer les lieux de l'institution.
+  - Un lien sans projet obéit aux règles de son institution, à défaut de la plateforme. Ses contrôles (boucle, choix
+    unique, exclusion) se font sous un **verrou d'institution** au lieu du verrou de projet ; un lien de projet prend
+    lui aussi ce verrou quand ses règles acceptent `cross_project`, puisqu'un chemin peut alors traverser des projets.
+  - Les requêtes limitées à un projet (stratigraphie du projet, vérification d'une règle de projet) ignorent les liens
+    sans projet. Vérifier une règle d'institution contre ses liens sans projet reste à faire.
 - **Lecture** : un champ relation se lit comme les champs relation actuels (aperçu et total par fiche dans les listes,
   page des valeurs, filtre « a un lien vers » et tri par nombre de liens). Chaque côté lit les mêmes liens ; le
-  qualificatif vu de la cible est son miroir dans les règles du projet du lien.
+  qualificatif vu de la cible est son miroir dans les règles du projet du lien. Le format d'échange (lecture et
+  écriture) est en §3.7.
 - Un lien vers une fiche que l'utilisateur ne peut pas ouvrir reste visible ; l'ouvrir donne l'erreur que gère déjà le
   système de permissions.
 
@@ -221,6 +241,114 @@ est facultatif : un lien d'ordre sans qualificatif dit seulement « postérieur 
 L'ordre se modélise comme **une seule relation avec qualificatif**, pas comme plusieurs relations « Recoupe »,
 « Couvre »… : c'est ce qui permet au contrôle de boucle de voir toute la stratigraphie.
 
+### 3.7 Contrat d'API (v1)
+
+> **Décidé le 03/12/2026. Livré (branche `feat/relations-lot1`) : l'objet `link` des valeurs lues, `update`, et
+> l'écriture d'un champ `RELATION` par le `PATCH` de la fiche (`RelationFieldWriter` → `RelationLinkService.apply`,
+> mêmes contrôles que `/relation-links`). Pas encore livré : le type `RELATION` unique à la place des cinq
+> `SELECT_MULTIPLE_*`, `field.relation`, le retrait du `qualifier` stratigraphique et les révisions des deux fiches.
+> Ces trois derniers attendent la reprise des champs additionnels (§7) et la mise à jour du front et du mobile.**
+> Mot d'ordre : simplicité pour les clients de l'API et homogénéité de
+> l'API. On accepte **une rupture de lecture, faite une seule fois avant de figer la v1**, en même temps que la mise
+> à jour du client mobile ; l'écriture reste compatible.
+
+#### Aujourd'hui
+
+- **Lecture** : toute relation est déjà une valeur multiple. Système (`RelationField`) ou configurable
+  (`DefinitionRelation`), elle passe par `RelationSource` et sort en liste de `ResourceRef` avec `total`, `complete`
+  et le lien vers la page des valeurs (`MultiValue`, ou `SelectManyFieldAnswer` sur le détail). Mais elle sort sous
+  six `answerType` (`SELECT_MULTIPLE_RECORDING_UNIT`, `_PHASE`, `_CONTAINER`, `_SPECIMEN`, `_STRATIGRAPHY`,
+  `RELATION`), et la stratigraphie décrit son lien dans un `qualifier` qui lui est propre (`role`, `position`,
+  `conceptDirection`, `asynchronous`, `uncertain`, `linkId`). `RELATION` n'est pas déclaré parmi les sous-types de
+  `FieldAnswer` : l'OpenAPI ne l'annonce pas.
+- **Écriture** : deux modèles. Les parents et enfants d'UE et les champs référence personnalisés s'écrivent par le
+  `PATCH` de la fiche (`answers` : `values`, `add`, `remove`, ids nus ou `ResourceRef` lus). La stratigraphie et
+  les champs `RELATION` sont en lecture seule dans le `PATCH` et s'écrivent par `/relation-links`, un lien à la fois.
+
+#### Cible : un seul type, le lien comme objet
+
+**Tout champ qui pointe vers une autre fiche est de type `RELATION`.** Personnes et concepts restent des `SELECT_*` :
+ce sont des attributs, pas des liens entre fiches.
+
+- **Toujours une liste.** Le choix unique est une règle **par projet** (§3.3) : la forme d'une valeur ne peut pas en
+  dépendre, sinon un même champ changerait de schéma d'un projet à l'autre. C'est une contrainte annoncée dans la
+  description du champ.
+- **Chaque valeur garde la forme `ResourceRef`** des autres champs à sélection, et ajoute un objet `link`. Un client
+  qui lisait `values[].resourceId` continue de fonctionner.
+- **La description du champ** (`field.relation`) donne ce qu'un éditeur générique doit savoir, selon les règles du
+  projet de la fiche : types acceptés, qualifié ou non, choix unique, hiérarchique, champ miroir.
+
+```json
+"-12": {
+  "answerType": "RELATION",
+  "field": { "...": "...",
+    "relation": { "targetTypes": ["recording-units"], "qualified": false,
+                  "singleChoice": false, "hierarchical": true, "mirrorField": -13 } },
+  "values": [
+    { "resourceId": "57", "resourceType": "recording-units", "label": "UE 1003",
+      "href": "/api/v1/recording-units/57",
+      "link": { "id": 9001, "uncertain": false,
+                "qualifier": { "resourceId": "812", "resourceType": "concepts", "label": "coupe" } } }
+  ],
+  "total": 1, "complete": true
+}
+```
+
+Le `qualifier` stratigraphique disparaît : le champ (« Postérieur à », « Antérieur à », « Synchrone ») dit déjà de
+quel côté on lit le lien, et le qualificatif affiché est celui du côté du champ (son miroir vu de la cible, §3.4).
+
+#### Écriture : deux points d'entrée, une règle
+
+| L'interface part de… | Écriture |
+|---|---|
+| **une fiche** : formulaire, mobile, édition en masse, création avec réponses | `PATCH` de la fiche, `answers` : `add`, `update`, `remove`, `values` |
+| **un lien** : graphe, diagramme de Harris, liste des relations, détail d'un lien, plus tard son formulaire | `/relation-links` : `POST`, `PATCH /{id}`, `DELETE /{id}`, et un lot pour les vues |
+
+Depuis une fiche :
+
+```json
+"-328": {
+  "add":    [57, { "resourceType": "recording-units", "resourceId": "60",
+                   "link": { "qualifier": 812, "uncertain": true } }],
+  "update": [{ "link": { "id": 9001, "qualifier": 815 } }],
+  "remove": [{ "link": { "id": 9002 } }, 31]
+}
+```
+
+- **On écrit ce qu'on lit** : un item est un id nu ou la valeur reçue en lecture ; les clés en trop (`label`,
+  `href`) sont ignorées. `resourceType` n'est obligatoire que si le champ accepte plusieurs types. Les ids nus et les
+  anciens `fieldAnswers` du mobile restent acceptés.
+- **`update`**, propre aux relations, modifie un lien sans changer son id ni couper son historique.
+- **`remove`** retire par `link.id` quand l'item en a un, sinon par fiche cible (relation simple).
+- **`values`** remplace toute la liste : un item avec `link.id` est gardé ou modifié, un item sans est créé, un lien
+  absent est supprimé. Sur une liste tronquée (`complete: false`), seuls `add`, `update` et `remove` sont sûrs.
+- Plus tard, le formulaire du lien s'écrit avec le même format, imbriqué : `link.answers: { "<fieldId>": AnswerInput }`.
+
+Depuis un lien, `/relation-links` prend et rend **le même objet `link`** (`id`, `qualifier`, `uncertain`, plus tard
+`answers`), avec ses deux fiches. Le corps actuel de `POST` (`qualifier` et `uncertain` à plat) s'aligne sur cet
+objet.
+
+#### Ce qui reste commun aux deux voies
+
+1. **Un seul service** : `RelationLinkService`. Mêmes contrôles (§4), même erreur 400 avec la liste des liens en
+   cause, quel que soit le point d'entrée.
+2. **Les révisions des deux fiches montent.** Un lien écrit depuis A change aussi le champ miroir de B : sans ça, un
+   client hors ligne garderait pour B une valeur périmée.
+3. **Le même audit** (§8).
+4. **Une seule identité** : le `link.id` lu sur une fiche est celui de `/relation-links/{id}`, et inversement.
+
+#### Ce qui change pour les clients
+
+| Changement | Impact |
+|---|---|
+| `SELECT_MULTIPLE_RECORDING_UNIT`, `_PHASE`, `_CONTAINER`, `_SPECIMEN`, `_STRATIGRAPHY` deviennent `RELATION` | l'affichage se choisit d'après `field.relation.targetTypes`, plus d'après `answerType` |
+| le `qualifier` stratigraphique devient `link` | lecture des relations stratigraphiques à réécrire |
+| un champ `SELECT_ONE_*` vers une fiche, s'il migre, devient une liste | lire `values[0]` |
+| écriture | inchangée : ids nus, `add`, `remove` |
+
+Une fois ce contrat en place, la migration des tables (§7) devient invisible pour les clients : seul le stockage
+change.
+
 ## 4. Contrôles
 
 Principes communs : vérification dans le service d'écriture (donc aussi pour l'import et l'API) ; un lien incertain
@@ -231,7 +359,7 @@ compatibles ; une définition ne peut pas être modifiée d'une façon que ses l
 |---|---|
 | doublon (relation simple) | index unique partiel + contrôle applicatif |
 | choix unique, exclusion, boucle | contrôle applicatif sous verrou du projet |
-| même projet, fiche existante, types acceptés | résolution des deux extrémités par le service |
+| même institution, fiche existante, types acceptés, `cross_project` | résolution des deux extrémités par le service |
 
 ### 4.1 Interdire les boucles
 
@@ -404,6 +532,18 @@ n'en dépend que par `api.ts`. La liste des relations (`GET /recording-units/{id
 > Plusieurs champs sont déjà des miroirs sans le dire (les UE d'un projet ou d'une phase, le mobilier d'une UE ou d'un
 > contenant). Questions à trancher : quels champs restent des **rattachements** en colonne (projet, UE d'origine du
 > mobilier ?) et lesquels deviennent des relations ; les champs vers des **lieux** attendent la décision sur les lieux.
+>
+> **Ordre retenu (03/12/2026)** : le contrat d'API (§3.7) d'abord, puis l'écriture par le `PATCH` des relations
+> configurables déjà en place, sans rien migrer. Ensuite, table par table, en commençant par
+> `recording_unit_hierarchy` comme pilote : c'est déjà une paire de champs miroirs écrite par le `PATCH`. À reprendre
+> pour ce pilote : `HierarchyCycleGuard` (remplacé par le contrôle de boucle de la définition hiérarchique), la vue en
+> arbre, `NUM_PARENT`, `ID_PARENT` et le compteur `PARENT_RU` qui lisent le parent à la création,
+> `RecordingUnitDTO.parents` côté JSF ; mesurer les requêtes récursives avant et après. Puis `specimen_hierarchy`, les
+> relations système sans qualificatif (`recording_unit_phase`, `specimen_phase`, `specimen_container`, `study_*`),
+> enfin les champs référence personnalisés (`custom_field_answer_*_answers`), chacun devenant une définition simple
+> dont le miroir est créé sans être placé. Chaque migration garde les ids de champ ; SIAMOIS n'étant pas en
+> production, on bascule directement comme pour la stratigraphie, l'ancienne table restant en lecture seule une
+> livraison.
 
 Les tables ci-dessous **restent en place**, avec leur fonctionnement actuel. Si leur migration est décidée, elle se fera
 **plus tard, au cas par cas**, le jour où une relation configurée doit les remplacer :
@@ -412,7 +552,7 @@ Les tables ci-dessous **restent en place**, avec leur fonctionnement actuel. Si 
 |---|---|
 | `recording_unit_hierarchy`, `specimen_hierarchy`, `action_hierarchy`, `spatial_hierarchy`, `container.parent` | relations hiérarchiques ; la vue en arbre et `HierarchyCycleGuard` suivent. Mesurer les requêtes récursives avant |
 | `custom_field_answer_action_unit_answers`, `custom_field_answer_spatial_unit_answers` | relations (choix unique ou multiple) ; une ligne par valeur, les valeurs d'une même fiche réparties sur plusieurs formulaires étant fusionnées |
-| `recording_unit_phase`, `specimen_phase`, `specimen_container`, `action_unit_spatial_context`, `specimen_group_attribution`, `study_recording_unit`, `study_specimen` | relations système |
+| `recording_unit_phase`, `specimen_phase`, `specimen_container`, `action_unit_spatial_context`, `study_recording_unit`, `study_specimen` | relations système |
 | tables `*_document` | à trancher avec les documents |
 | liens vers des personnes et des concepts | inchangés |
 | `specimen.fk_recording_unit_id`, `siamois_document.fk_action_unit_id` | restent des colonnes : ce sont des rattachements, pas des liens |
@@ -449,8 +589,13 @@ Ouverts :
 
 - La migration des champs système qui pointent vers une autre fiche (§7) : lesquels restent des rattachements en
   colonne, lesquels deviennent des relations.
+- Contrat d'API (§3.7) : le point d'entrée par lot de `/relation-links` pour les vues (reprendre ou remplacer
+  `bulk/stratigraphy`) ; le sort des points d'entrée `parents` et `children` des UE (retirés, ou gardés une livraison
+  comme simples relais).
 
-- Les lieux, qui ne dépendent pas d'un projet : relations entre projets et lieux.
+- Les lieux : les liens vers un lieu et entre deux projets sont posés (§3.5). Reste la configuration d'un champ relation
+  sur la fiche lieu, au niveau de l'institution (le tiroir de champ ne sait aujourd'hui configurer que les fiches d'un
+  projet) et la vérification d'une règle d'institution contre ses liens sans projet.
 - Classement de `spatial_unit`, `container`, `siamois_document` : cœur ou module archéologie.
 - Phase : niveau de mise en séquences ou période chronologique indépendante ; la mise en séquences elle-même.
 - Documents : tables de liaison actuelles ou relation.
@@ -482,5 +627,8 @@ Plus tard (s'ajoutent sans migrer `relation_link`, sauf le pivot) :
    n'ont pas de base de données.
 5. **Bascule de la stratigraphie** (§6.1, §6.2) : étape 0 d'audit et d'inventaire, reprise, ancienne table gardée en
    lecture seule jusqu'à la livraison suivante.
-6. **Autres migrations** (§7), au cas par cas.
-7. **Phases et séquences comme sous-types d'UE** (§6.3) : revue du code, puis migration de `phase`.
+6. **Contrat d'API des relations** (§3.7), avant de figer la v1 : type `RELATION` unique, objet `link`, écriture
+   par le `PATCH` des fiches et par `/relation-links`, révision des deux fiches ; mise à jour du client mobile en
+   même temps.
+7. **Autres migrations** (§7), au cas par cas, en commençant par `recording_unit_hierarchy`.
+8. **Phases et séquences comme sous-types d'UE** (§6.3) : revue du code, puis migration de `phase`.

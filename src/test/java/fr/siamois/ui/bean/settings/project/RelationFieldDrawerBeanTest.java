@@ -207,7 +207,7 @@ class RelationFieldDrawerBeanTest {
         assertThat(draft.getValue().mirrorLabel()).isEqualTo("Contient relation.mirror.suffix");
         assertThat(draft.getValue().otherKinds()).containsExactly(RelationEndKind.SPECIMEN);
         assertThat(bean.isComplex()).isTrue();
-        assertThat(bean.getKindOptions()).hasSize(RelationEndKind.values().length - 1);
+        assertThat(bean.getKindOptions()).hasSize(RelationEndKind.values().length);
     }
 
     @Test

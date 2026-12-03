@@ -76,6 +76,7 @@ class RelationLinkServiceTest {
         when(conceptRepository.findById(anyLong())).thenAnswer(i -> Optional.of(concept(i.getArgument(0))));
         when(exclusionRepository.findDefinitionsExcluding(anyLong())).thenReturn(List.of());
         rules(order, RelationRuleSet.none(order));
+        when(ruleResolver.rulesForInstitution(order, INSTITUTION)).thenReturn(RelationRuleSet.none(order));
     }
 
     @Test
@@ -123,6 +124,46 @@ class RelationLinkServiceTest {
     @Test
     void refusesALinkFromARecordToItself() {
         assertRefused(new CreateRequest(10L, RelationSide.SOURCE, end(us12), end(us12), null, false), Reason.SELF_LINK);
+    }
+
+    @Test
+    void linksTwoProjectsWhenTheRulesOfTheInstitutionAcceptIt() {
+        RelationEndpoint elsewhere = endpoint(RelationEndKind.RECORDING_UNIT, 8L, 99L, 100L);
+        when(ruleResolver.rulesForInstitution(order, INSTITUTION)).thenReturn(new RelationRuleSet(order, null, true,
+                false, false, List.of(), Map.of(), List.of(), true));
+
+        RelationLink link = service.create(new CreateRequest(10L, RelationSide.SOURCE, end(us12), end(elsewhere),
+                null, false), caller, REACH).link();
+
+        assertThat(link.getProjectId()).isNull();
+        assertThat(link.getInstitutionId()).isEqualTo(INSTITUTION);
+        // The cycle check reads links of several projects: one lock for the whole institution.
+        verify(linkQueries).lockInstitution(INSTITUTION);
+        verify(linkQueries, never()).lockProject(anyLong());
+    }
+
+    @Test
+    void linksARecordToAPlaceWithoutAnyCrossProjectRule() {
+        RelationEndpoint place = new RelationEndpoint(RelationEndKind.SPATIAL_UNIT, 40L, new Object(), null,
+                concept(100L), INSTITUTION);
+        when(endpointResolver.find(RelationEndKind.SPATIAL_UNIT, 40L)).thenReturn(Optional.of(place));
+
+        RelationLink link = service.create(new CreateRequest(10L, RelationSide.SOURCE, end(us12), end(place), null,
+                false), caller, REACH).link();
+
+        assertThat(link.getProjectId()).isNull();
+        assertThat(link.getInstitutionId()).isEqualTo(INSTITUTION);
+        assertThat(link.getTargetKind()).isEqualTo(RelationEndKind.SPATIAL_UNIT);
+    }
+
+    @Test
+    void refusesTwoRecordsOfDifferentInstitutions() {
+        RelationEndpoint other = new RelationEndpoint(RelationEndKind.RECORDING_UNIT, 8L, new Object(), 99L,
+                concept(100L), 4L);
+        when(endpointResolver.find(RelationEndKind.RECORDING_UNIT, 8L)).thenReturn(Optional.of(other));
+
+        assertRefused(new CreateRequest(10L, RelationSide.SOURCE, end(us12), end(other), null, false),
+                Reason.ENDPOINT_NOT_FOUND);
     }
 
     @Test
@@ -246,7 +287,7 @@ class RelationLinkServiceTest {
         // US 5 already leads to US 12 through link 900.
         when(linkQueries.reaches(10L, RelationEndKind.RECORDING_UNIT, 5L, RelationEndKind.RECORDING_UNIT, 12L, true))
                 .thenReturn(true);
-        when(linkRepository.findOfProjects(10L, List.of(PROJECT))).thenReturn(List.of(
+        when(linkRepository.findOfInstitution(10L, INSTITUTION)).thenReturn(List.of(
                 stored(900L, 5L, 12L, false)));
 
         assertThatThrownBy(() -> service.create(new CreateRequest(10L, RelationSide.SOURCE, end(us12), end(us5),
@@ -265,7 +306,7 @@ class RelationLinkServiceTest {
         rules(order, rules(order, true, false, false, List.of(), Map.of(), List.of()));
         when(linkQueries.reaches(10L, RelationEndKind.RECORDING_UNIT, 5L, RelationEndKind.RECORDING_UNIT, 12L, false))
                 .thenReturn(true);
-        when(linkRepository.findOfProjects(10L, List.of(PROJECT))).thenReturn(List.of(stored(900L, 5L, 12L, true)));
+        when(linkRepository.findOfInstitution(10L, INSTITUTION)).thenReturn(List.of(stored(900L, 5L, 12L, true)));
 
         RelationLinkService.Result result = service.create(new CreateRequest(10L, RelationSide.SOURCE, end(us12),
                 end(us5), null, false), caller, REACH);
@@ -323,6 +364,49 @@ class RelationLinkServiceTest {
     }
 
     @Test
+    void applyingChangesRemovesThenUpdatesThenAdds() {
+        RelationLink toRemove = stored(900L, 12L, 7L, false);
+        RelationLink toUpdate = stored(901L, 12L, 5L, true);
+        toUpdate.setQualifier(concept(201L));
+        when(linkRepository.findById(900L)).thenReturn(Optional.of(toRemove));
+        when(linkRepository.findById(901L)).thenReturn(Optional.of(toUpdate));
+        RelationEndpoint us7 = endpoint(RelationEndKind.RECORDING_UNIT, 7L, PROJECT, 100L);
+        RelationEndpoint us30 = endpoint(RelationEndKind.RECORDING_UNIT, 30L, PROJECT, 100L);
+
+        // The update names neither a qualifier nor an uncertainty: the link keeps both.
+        var warnings = service.apply(new RelationLinkService.Changes(10L, RelationSide.SOURCE, end(us12),
+                List.of(new RelationLinkService.Addition(end(us30), 202L, false)),
+                List.of(new RelationLinkService.Modification(901L, false, null, null)), List.of(900L)), caller, REACH);
+
+        assertThat(warnings).isEmpty();
+        verify(linkRepository).delete(toRemove);
+        assertThat(toUpdate.getQualifier().getId()).isEqualTo(201L);
+        assertThat(toUpdate.isUncertain()).isTrue();
+        ArgumentCaptor<RelationLink> created = ArgumentCaptor.forClass(RelationLink.class);
+        verify(linkRepository).saveAndFlush(created.capture());
+        assertThat(created.getValue().getTargetId()).isEqualTo(30L);
+        assertThat(created.getValue().getQualifier().getId()).isEqualTo(202L);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(linkRepository);
+        order.verify(linkRepository).delete(toRemove);
+        order.verify(linkRepository).saveAndFlush(any());
+    }
+
+    @Test
+    void anUpdateReadsAKeptQualifierAsTheEditedSideShowsIt() {
+        rules(order, rules(order, false, false, false, List.of(), Map.of(201L, 301L), List.of()));
+        RelationLink link = stored(901L, 12L, 5L, false);
+        link.setQualifier(concept(201L));
+        when(linkRepository.findById(901L)).thenReturn(Optional.of(link));
+
+        // From the target ("Antérieur à"), the stored 201 is read 301: leaving it out must not rewrite it.
+        service.apply(new RelationLinkService.Changes(10L, RelationSide.TARGET, end(us5), List.of(),
+                List.of(new RelationLinkService.Modification(901L, false, null, true)), List.of()), caller, REACH);
+
+        assertThat(link.getQualifier().getId()).isEqualTo(201L);
+        assertThat(link.isUncertain()).isTrue();
+    }
+
+    @Test
     void deletingASymmetricLinkTakesTheRightToEditEitherRecord() {
         RelationDefinition synchrony = definition(11L, RelationKind.SIMPLE, true);
         RelationLink link = stored(902L, 5L, 12L, false);
@@ -376,6 +460,7 @@ class RelationLinkServiceTest {
         link.setId(id);
         link.setDefinition(order);
         link.setProjectId(PROJECT);
+        link.setInstitutionId(INSTITUTION);
         link.setSourceKind(RelationEndKind.RECORDING_UNIT);
         link.setSourceId(sourceId);
         link.setTargetKind(RelationEndKind.RECORDING_UNIT);

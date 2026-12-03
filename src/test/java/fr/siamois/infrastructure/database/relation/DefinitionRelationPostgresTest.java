@@ -157,9 +157,10 @@ class DefinitionRelationPostgresTest {
 
     private void link(long definition, long project, long source, long target, Long qualifier, boolean uncertain) {
         jdbc.update("INSERT INTO relation_link (fk_relation_definition_id, fk_action_unit_id, source_kind, source_id, "
-                        + "target_kind, target_id, fk_qualifier_concept_id, uncertain, simple) "
-                        + "VALUES (?, ?, 'RECORDING_UNIT', ?, 'RECORDING_UNIT', ?, ?, ?, ?)",
-                definition, project, source, target, qualifier, uncertain, definition == synchrony);
+                        + "target_kind, target_id, fk_qualifier_concept_id, uncertain, simple, fk_institution_id) "
+                        + "VALUES (?, ?, 'RECORDING_UNIT', ?, 'RECORDING_UNIT', ?, ?, ?, ?, "
+                        + "(SELECT fk_institution_id FROM action_unit WHERE action_unit_id = ?))",
+                definition, project, source, target, qualifier, uncertain, definition == synchrony, project);
     }
 
     private long definition(String kind, boolean symmetric) {
