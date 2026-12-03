@@ -7,6 +7,7 @@ import fr.siamois.domain.models.TraceableEntity;
 import fr.siamois.domain.models.ValidationStatus;
 import fr.siamois.domain.models.actionunit.ActionUnit;
 import fr.siamois.domain.models.ark.Ark;
+import fr.siamois.domain.models.form.customfield.spatialunit.CustomFieldSelectMultipleSpatialUnit;
 import fr.siamois.domain.models.form.customfield.CustomField;
 import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldInteger;
 import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldGeometry;
@@ -85,16 +86,15 @@ public class SpatialUnit extends TraceableEntity implements ArkEntity {
     @FieldCode
     public static final String TYPE_FIELD_CODE = "SIASU.TYPE";
 
-    @ManyToMany(fetch = FetchType.LAZY)
+    /**
+     * Not persisted: the hierarchy of the places lives on relation_link (see SpatialUnitHierarchy). These two sets only
+     * carry the parents / children a save asks for.
+     */
+    @jakarta.persistence.Transient
     @JsonIgnore
-    @JoinTable(
-            name="spatial_hierarchy",
-            joinColumns = { @JoinColumn(name = "fk_parent_id") },
-            inverseJoinColumns = { @JoinColumn(name = "fk_child_id") }
-    )
     private Set<SpatialUnit> children = new HashSet<>();
 
-    @ManyToMany(mappedBy = "children", fetch = FetchType.LAZY)
+    @jakarta.persistence.Transient
     @JsonIgnore
     private Set<SpatialUnit> parents = new HashSet<>();
 
@@ -427,6 +427,26 @@ public class SpatialUnit extends TraceableEntity implements ArkEntity {
             .build();
 
     /** The place's geometry, shown and edited as WKT (a MultiPolygon). */
+    /** "Fait partie de": the places this one belongs to (its parents). Not in a form: the hierarchy is read by the tree. */
+    @Transient
+    @JsonIgnore
+    public static final CustomFieldSelectMultipleSpatialUnit PARENTS_FIELD = CustomFieldSelectMultipleSpatialUnit.builder()
+            .label("common.field.parents")
+            .isSystemField(true)
+            .id(-216L)
+            .valueBinding("parents")
+            .build();
+
+    /** "Contient": the places within this one (its children). */
+    @Transient
+    @JsonIgnore
+    public static final CustomFieldSelectMultipleSpatialUnit CHILDREN_FIELD = CustomFieldSelectMultipleSpatialUnit.builder()
+            .label("common.field.children")
+            .isSystemField(true)
+            .id(-217L)
+            .valueBinding("children")
+            .build();
+
     @Transient
     @JsonIgnore
     public static final CustomFieldGeometry GEOM_FIELD = CustomFieldGeometry.of(-210L, GEOM_CONCEPT);

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!-- The hierarchy of the places is on relation_link (2026-12-06-1): the old table and its audit table go, without migration of the audit. -->
+    <changeSet id="2026-12-06-2-drop-spatial-hierarchy" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DO $do$
+            DECLARE v_missing integer;
+            BEGIN
+                IF to_regclass('public.spatial_hierarchy') IS NOT NULL THEN
+                    SELECT count(*) INTO v_missing FROM public.spatial_hierarchy h
+                    WHERE NOT EXISTS (SELECT 1 FROM public.relation_link l
+                                      WHERE l.source_kind = 'SPATIAL_UNIT' AND l.target_kind = 'SPATIAL_UNIT'
+                                        AND l.source_id = h.fk_parent_id AND l.target_id = h.fk_child_id);
+                    RAISE NOTICE 'Dropping spatial_hierarchy: % pairs are not in relation_link', v_missing;
+                END IF;
+            END
+            $do$;
+            DROP TABLE IF EXISTS public.spatial_hierarchy;
+            DROP TABLE IF EXISTS public.spatial_hierarchy_aud;
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

@@ -92,10 +92,12 @@ public class EntityLinkGuard {
                     new Link(L_PHASES, PREFIX + "specimen_phase WHERE fk_specimen_id = :id"),
                     new Link(L_STUDIES, PREFIX + "study_specimen WHERE fk_specimen_id = :id")),
             Kind.SPATIAL_UNIT, List.of(
-                    new Link("des lieux parents", PREFIX + "spatial_hierarchy WHERE fk_child_id = :id",
-                            PARENT_ALONGSIDE),
-                    new Link("des lieux enfants", PREFIX + "spatial_hierarchy WHERE fk_parent_id = :id",
-                            CHILD_ALONGSIDE),
+                    // The hierarchy of the places is in relation_link too: this one link covers it.
+                    new Link("des fiches reliées (hiérarchie ou autre relation)", PREFIX + "relation_link "
+                            + "WHERE ((source_kind = 'SPATIAL_UNIT' AND source_id = :id) "
+                            + "OR (target_kind = 'SPATIAL_UNIT' AND target_id = :id))",
+                            "source_kind = 'SPATIAL_UNIT' AND target_kind = 'SPATIAL_UNIT' "
+                                    + "AND source_id IN (:alongside) AND target_id IN (:alongside)"),
                     new Link(L_RECORDING_UNITS, PREFIX + "recording_unit WHERE fk_spatial_unit_id = :id"),
                     new Link("le contexte spatial d'un projet",
                             PREFIX + "action_unit_spatial_context WHERE fk_spatial_unit_id = :id"),

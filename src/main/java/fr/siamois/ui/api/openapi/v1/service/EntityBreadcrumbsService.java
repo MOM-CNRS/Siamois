@@ -242,9 +242,15 @@ public class EntityBreadcrumbsService {
     }
 
     private List<Long> placeParents(Long id) {
-        return entityManager.createQuery(
-                        "select p.id from SpatialUnit s join s.parents p where s.id = :id order by p.id", Long.class)
+        // The hierarchy of the places lives on relation_link: parents = sources of the links to this place.
+        @SuppressWarnings("unchecked")
+        List<Number> ids = entityManager.createNativeQuery(
+                        "SELECT DISTINCT l.source_id FROM relation_link l WHERE l.fk_relation_definition_id IN "
+                                + "(SELECT d.relation_definition_id FROM relation_definition d WHERE d.is_hierarchical AND d.kind = 'SIMPLE') "
+                                + "AND l.target_kind = 'SPATIAL_UNIT' AND l.source_kind = 'SPATIAL_UNIT' "
+                                + "AND l.target_id = :id ORDER BY l.source_id")
                 .setParameter("id", id).getResultList();
+        return ids.stream().map(Number::longValue).toList();
     }
 
     /** Result of a same-kind ancestor walk: root-first paths ending with the node itself. */

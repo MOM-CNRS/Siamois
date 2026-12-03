@@ -45,6 +45,8 @@ class ExportSourceReaderTest {
     @Mock private ContainerRepository containerRepository;
     @Mock private StudyRepository studyRepository;
     @Mock private RelationLinkRepository relationLinkRepository;
+    @Mock private fr.siamois.infrastructure.database.repositories.SpatialUnitRepository spatialUnitRepository;
+    @Mock private fr.siamois.domain.services.spatialunit.SpatialUnitHierarchy spatialUnitHierarchy;
 
     private ExportSourceReader reader;
     private ActionUnit project;
@@ -52,7 +54,8 @@ class ExportSourceReaderTest {
     @BeforeEach
     void setUp() {
         reader = new ExportSourceReader(actionUnitRepository, recordingUnitRepository, specimenRepository,
-                phaseRepository, documentRepository, containerRepository, studyRepository, relationLinkRepository);
+                phaseRepository, documentRepository, containerRepository, studyRepository, relationLinkRepository,
+                spatialUnitRepository, spatialUnitHierarchy);
         project = new ActionUnit();
         project.setId(PROJECT_ID);
     }
@@ -178,9 +181,10 @@ class ExportSourceReaderTest {
         SpatialUnit context = place(2L);
         SpatialUnit child = place(3L);
         SpatialUnit grandChild = place(4L);
-        main.getChildren().add(child);
-        child.getChildren().add(grandChild);
-        grandChild.getChildren().add(main); // cycle : ne doit pas boucler
+        // main > child > grandChild > main : a cycle, which must not loop
+        childrenOf(main, child);
+        childrenOf(child, grandChild);
+        childrenOf(grandChild, main);
         project.setMainLocation(main);
         project.setSpatialContext(new HashSet<>(Set.of(context, child)));
         when(actionUnitRepository.findById(PROJECT_ID)).thenReturn(Optional.of(project));
@@ -188,6 +192,11 @@ class ExportSourceReaderTest {
         List<ExportRow> rows = reader.read(new EntitySource(EntityKind.SPATIAL_UNIT, List.of()), PROJECT_ID);
 
         assertThat(rows).extracting(r -> ((SpatialUnit) r.entity()).getId()).containsExactlyInAnyOrder(1L, 2L, 3L, 4L);
+    }
+
+    private void childrenOf(SpatialUnit parent, SpatialUnit child) {
+        lenient().when(spatialUnitHierarchy.childIdsOf(parent.getId())).thenReturn(Set.of(child.getId()));
+        lenient().when(spatialUnitRepository.findAllById(Set.of(child.getId()))).thenReturn(List.of(child));
     }
 
     @Test

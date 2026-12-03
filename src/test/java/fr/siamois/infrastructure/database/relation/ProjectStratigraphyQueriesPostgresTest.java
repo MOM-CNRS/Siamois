@@ -104,7 +104,11 @@ class ProjectStratigraphyQueriesPostgresTest {
         long sector = place("Secteur 5");
         long trench = place("Sondage 1");
         long elsewhere = place("Ailleurs");
-        jdbc.update("INSERT INTO spatial_hierarchy (fk_parent_id, fk_child_id) VALUES (?, ?)", sector, trench);
+        // the hierarchy of the places lives on relation_link (system definition, source field -217): the parent is the source
+        long placeHierarchy = id("SELECT relation_definition_id FROM relation_definition WHERE fk_source_field_id = -217");
+        jdbc.update("INSERT INTO relation_link (fk_relation_definition_id, source_kind, source_id, target_kind, target_id, "
+                + "uncertain, simple, fk_institution_id) VALUES (?, 'SPATIAL_UNIT', ?, 'SPATIAL_UNIT', ?, false, true, ?)",
+                placeHierarchy, sector, trench, institution);
         long a = unit(project, "A", trench);
         long b = unit(project, "B", null);
         unit(project, "C", elsewhere);

@@ -16,7 +16,6 @@ import fr.siamois.domain.models.spatialunit.SpatialUnit;
 import fr.siamois.domain.models.vocabulary.Concept;
 import fr.siamois.domain.services.ArkEntityService;
 import fr.siamois.domain.services.EntityLinkGuard;
-import fr.siamois.domain.services.HierarchyCycleGuard;
 import fr.siamois.domain.services.InstitutionService;
 import fr.siamois.domain.services.ark.ArkService;
 import fr.siamois.domain.services.permissions.ProfilePermissionService;
@@ -36,7 +35,6 @@ import fr.siamois.infrastructure.database.repositories.specs.ExactMatchFirst;
 import fr.siamois.mapper.*;
 import fr.siamois.ui.api.openapi.v1.generic.response.geom.GeometryDTO;
 import fr.siamois.ui.api.openapi.v1.mapper.geom.GeometryDtoMapper;
-import fr.siamois.utils.HierarchyUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.Hibernate;
@@ -66,7 +64,7 @@ import java.util.stream.Collectors;
 public class SpatialUnitService implements ArkEntityService {
 
     private final EntityLinkGuard entityLinkGuard;
-    private final HierarchyCycleGuard hierarchyCycleGuard;
+    private final SpatialUnitHierarchy hierarchy;
 
     private final SpatialUnitRepository spatialUnitRepository;
     private final ConceptService conceptService;
@@ -169,6 +167,15 @@ public class SpatialUnitService implements ArkEntityService {
     }
 
 
+    private Set<Long> requireExisting(Set<Long> ids, String what) {
+        for (Long id : ids) {
+            if (!spatialUnitRepository.existsById(id)) {
+                throw new SpatialUnitNotFoundException(what + " SpatialUnit not found with id: " + id);
+            }
+        }
+        return ids;
+    }
+
     private static Set<Long> idsOf(Set<SpatialUnitSummaryDTO> units) {
         return units == null ? Set.of() : units.stream().map(SpatialUnitSummaryDTO::getId).collect(Collectors.toSet());
     }
@@ -221,36 +228,14 @@ public class SpatialUnitService implements ArkEntityService {
             spatialUnit.setArk(ark);
         }
 
-        // Gestion des enfants et parents
-        hierarchyCycleGuard.requireNoCycleThrough(HierarchyCycleGuard.Kind.SPATIAL_UNIT, spatialUnit.getId(),
-                idsOf(su.getParents()), idsOf(su.getChildren()));
-        if (su.getChildren() != null && !su.getChildren().isEmpty()) {
-            Set<SpatialUnit> children = new HashSet<>();
-            for (SpatialUnitSummaryDTO childDTO : su.getChildren()) {
-                SpatialUnit child = spatialUnitRepository.findById(childDTO.getId())
-                        .orElseThrow(() -> new SpatialUnitNotFoundException("Child SpatialUnit not found with id: " + childDTO.getId()));
-                children.add(child);
-                // Ajouter l'unité spatiale courante comme parent de l'enfant
-                child.getParents().add(spatialUnit);
-            }
-            spatialUnit.setChildren(children);
-        }
-
-        if (su.getParents() != null && !su.getParents().isEmpty()) {
-            Set<SpatialUnit> parents = new HashSet<>();
-            for (SpatialUnitSummaryDTO parentDTO : su.getParents()) {
-                SpatialUnit parent = spatialUnitRepository.findById(parentDTO.getId())
-                        .orElseThrow(() -> new SpatialUnitNotFoundException("Parent SpatialUnit not found with id: " + parentDTO.getId()));
-                parents.add(parent);
-                // Ajouter l'unité spatiale courante comme enfant du parent
-                parent.getChildren().add(spatialUnit);
-            }
-            spatialUnit.setParents(parents);
-        }
-
-
+        Set<Long> childIds = requireExisting(idsOf(su.getChildren()), "Child");
+        Set<Long> parentIds = requireExisting(idsOf(su.getParents()), "Parent");
 
         spatialUnit = spatialUnitRepository.save(spatialUnit);
+
+        // The hierarchy lives on relation_link: written once the place has its id
+        if (!childIds.isEmpty()) hierarchy.setChildren(spatialUnit.getId(), childIds);
+        if (!parentIds.isEmpty()) hierarchy.setParents(spatialUnit.getId(), parentIds);
 
         return spatialUnitMapper.convert(spatialUnit);
     }
@@ -346,7 +331,8 @@ public class SpatialUnitService implements ArkEntityService {
      * @return The count of children for the given SpatialUnit
      */
     public long countChildrenByParent(SpatialUnit spatialUnit) {
-        return spatialUnitRepository.countChildrenByParentId(spatialUnit.getId());
+        return hierarchy.countChildren(List.of(spatialUnit.getId())).stream()
+                .mapToLong(row -> ((Number) row[1]).longValue()).sum();
     }
 
     /**
@@ -356,7 +342,8 @@ public class SpatialUnitService implements ArkEntityService {
      * @return The count of parents for the given SpatialUnit
      */
     public long countParentsByChild(SpatialUnitDTO spatialUnit) {
-        return spatialUnitRepository.countParentsByChildId(spatialUnit.getId());
+        return hierarchy.countParents(List.of(spatialUnit.getId())).stream()
+                .mapToLong(row -> ((Number) row[1]).longValue()).sum();
     }
 
     /**
@@ -372,9 +359,10 @@ public class SpatialUnitService implements ArkEntityService {
     }
 
     private List<SpatialUnit> rootsOf(Long institutionId) {
-        return spatialUnitRepository.findAllOfInstitution(institutionId).stream()
-                .filter(spatialUnit -> spatialUnitRepository.countParentsByChildId(spatialUnit.getId()) == 0)
-                .toList();
+        List<SpatialUnit> places = spatialUnitRepository.findAllOfInstitution(institutionId);
+        Set<Long> withParent = hierarchy.countParents(places.stream().map(SpatialUnit::getId).toList()).stream()
+                .map(row -> ((Number) row[0]).longValue()).collect(Collectors.toSet());
+        return places.stream().filter(spatialUnit -> !withParent.contains(spatialUnit.getId())).toList();
     }
 
     public List<SpatialUnitSummaryDTO> findSummaryRootsOf(Long id) {
@@ -389,16 +377,20 @@ public class SpatialUnitService implements ArkEntityService {
      * @param id The id of the SpatialUnit to find children for
      * @return A list of direct children SpatialUnitDTO of the given SpatialUnit
      */
+    private List<SpatialUnit> childrenOf(Long id) {
+        return spatialUnitRepository.findAllByIdInOrderByCreationTimeDescIdDesc(hierarchy.childIdsOf(id));
+    }
+
     @Transactional(readOnly = true)
     public List<SpatialUnitDTO> findDirectChildrensOf(Long id) {
-        return spatialUnitRepository.findChildrensOf(id).stream()
+        return childrenOf(id).stream()
                 .map(spatialUnitMapper::convert)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public List<SpatialUnitSummaryDTO> findDirectChildrensSummaryOf(Long id) {
-        return spatialUnitRepository.findChildrensOf(id).stream()
+        return childrenOf(id).stream()
                 .map(spatialUnitSummaryMapper::convert)
                 .toList();
     }
@@ -412,7 +404,7 @@ public class SpatialUnitService implements ArkEntityService {
      */
     @Transactional(readOnly = true)
     public List<SpatialUnitDTO> findDirectParentsOf(Long id) {
-        return spatialUnitRepository.findParentsOf(id).stream()
+        return spatialUnitRepository.findAllByIdInOrderByCreationTimeDescIdDesc(hierarchy.parentIdsOf(id)).stream()
                 .map(spatialUnitMapper::convert)
                 .toList();
     }
@@ -453,7 +445,8 @@ public class SpatialUnitService implements ArkEntityService {
 
         List<SpatialUnit> descendants = rootIds.isEmpty()
                 ? List.of()
-                : spatialUnitRepository.findDescendantsUpToDepth(rootIds.toArray(Long[]::new), 10);
+                : spatialUnitRepository.findAllByIdInOrderByCreationTimeDescIdDesc(hierarchy.descendantsUpToDepth(rootIds, 10)).stream()
+                        .sorted(Comparator.comparing(SpatialUnit::getId)).toList();
 
         LinkedHashMap<Long, SpatialUnitSummaryDTO> byId = new LinkedHashMap<>();
         roots.forEach(su -> byId.put(su.getId(), spatialUnitSummaryMapper.convert(su)));
@@ -469,7 +462,8 @@ public class SpatialUnitService implements ArkEntityService {
      * @return True if they are children
      */
     public boolean existsChildrenByParentAndInstitution(Long parentId, Long institutionId) {
-        return spatialUnitRepository.existsChildrenByParentAndInstitution(parentId, institutionId);
+        Set<Long> childIds = hierarchy.childIdsOf(parentId);
+        return !childIds.isEmpty() && spatialUnitRepository.existsByIdInAndCreatedByInstitutionId(childIds, institutionId);
     }
 
     /**
@@ -479,12 +473,12 @@ public class SpatialUnitService implements ArkEntityService {
      */
     @Cacheable("InstitutionHasRootChildrenSU")
     public boolean existsRootChildrenByInstitution(Long institutionId) {
-        return spatialUnitRepository.existsRootChildrenByInstitution(institutionId);
+        return spatialUnitRepository.existsRootByInstitution(institutionId, hierarchy.definitionIds());
     }
 
     @Cacheable("ParentHasRootChildrenSU")
     public boolean existsRootChildrenByParent(Long spatialUnitId) {
-        return spatialUnitRepository.existsRootChildrenByParent(spatialUnitId);
+        return hierarchy.hasChild(spatialUnitId);
     }
 
     /**
@@ -725,9 +719,9 @@ public class SpatialUnitService implements ArkEntityService {
     /** Which of {@code pageIds} have children — only among {@code closure} when it is not null (a search narrowed the tree). */
     private List<Long> parentsHavingChildren(Collection<Long> pageIds, Collection<Long> closure) {
         if (closure == null) {
-            return spatialUnitRepository.findParentIdsHavingChildren(pageIds);
+            return List.copyOf(hierarchy.parentsHavingChildren(pageIds, null));
         }
-        return closure.isEmpty() ? List.of() : spatialUnitRepository.findParentIdsHavingChildrenAmong(pageIds, closure);
+        return closure.isEmpty() ? List.of() : List.copyOf(hierarchy.parentsHavingChildren(pageIds, closure));
     }
 
     /**
@@ -736,10 +730,10 @@ public class SpatialUnitService implements ArkEntityService {
      */
     public long countMatchesBelow(Long parentId, FilterDTO filterDTO) {
         if (!filterDTO.hasUserFilters()) {
-            return spatialUnitRepository.countDescendants(parentId);
+            return hierarchy.countDescendants(parentId);
         }
         Set<Long> matchIds = filterDTO.getMatchIds();
-        return matchIds == null || matchIds.isEmpty() ? 0L : spatialUnitRepository.countDescendantsAmong(parentId, matchIds);
+        return matchIds == null || matchIds.isEmpty() ? 0L : hierarchy.countDescendantsAmong(parentId, matchIds);
     }
 
     /** {@code matchIds} is null when no search is active (every row then counts as a match). */
@@ -829,7 +823,7 @@ public class SpatialUnitService implements ArkEntityService {
                 .toList();
         Set<Long> closure = matchIds.isEmpty()
                 ? Collections.emptySet()
-                : new HashSet<>(spatialUnitRepository.findAncestorClosure(matchIds.toArray(Long[]::new)));
+                : new HashSet<>(hierarchy.ancestorClosure(matchIds));
         filterDTO.setAncestorClosure(closure);
         filterDTO.setMatchIds(new HashSet<>(matchIds));
         return closure;
@@ -938,7 +932,6 @@ public class SpatialUnitService implements ArkEntityService {
                 .orElseThrow(() -> new SpatialUnitNotFoundException("SpatialUnit not found with ID: " + spatialUnitId));
 
         entityLinkGuard.requireNoLinks(EntityLinkGuard.Kind.SPATIAL_UNIT, spatialUnitId, "le lieu", alongside);
-        HierarchyUtils.detachFrom(spatialUnit, SpatialUnit::getParents, SpatialUnit::getChildren, SpatialUnit::getId, alongside);
 
         spatialUnitRepository.deleteById(spatialUnitId);
     }

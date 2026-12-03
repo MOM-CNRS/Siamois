@@ -1,7 +1,8 @@
 package fr.siamois.infrastructure.database.repositories.specs;
 
+import fr.siamois.domain.models.relation.RelationEndKind;
 import fr.siamois.domain.models.spatialunit.SpatialUnit;
-import jakarta.persistence.criteria.Join;
+import fr.siamois.domain.services.spatialunit.SpatialUnitHierarchy;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.lang.NonNull;
@@ -46,7 +47,7 @@ public class SpatialUnitSpec {
 
     @NonNull
     public static Specification<SpatialUnit> unitIsRoot() {
-        return ((root, query, criteriaBuilder) -> criteriaBuilder.isEmpty(root.get(PARENT_FILTER)));
+        return RelationLinkSpecs.hasNoParent(SpatialUnitHierarchy::definitionIdsOf, RelationEndKind.SPATIAL_UNIT);
     }
 
     /**
@@ -67,18 +68,12 @@ public class SpatialUnitSpec {
 
     @NonNull
     public static Specification<SpatialUnit> spatialUnitInSpatialUnit(Long id) {
-        return (root, query, criteriaBuilder) -> {
-            Join<SpatialUnit, SpatialUnit> parentsJoin = root.join(PARENT_FILTER);
-            return criteriaBuilder.equal(parentsJoin.get("id"), id);
-        };
+        return RelationLinkSpecs.hasParent(SpatialUnitHierarchy::definitionIdsOf, RelationEndKind.SPATIAL_UNIT, id);
     }
 
     @NonNull
     public static Specification<SpatialUnit> isChildOf(List<Long> parentIds) {
-        return (root, query, cb) -> {
-            Join<SpatialUnit, SpatialUnit> parentsJoin = root.join(PARENT_FILTER);
-            return cb.in(parentsJoin.get("id")).value(parentIds);
-        };
+        return RelationLinkSpecs.hasParentAmong(SpatialUnitHierarchy::definitionIdsOf, RelationEndKind.SPATIAL_UNIT, parentIds);
     }
 
     /**
