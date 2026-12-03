@@ -56,15 +56,14 @@ public class ActionUnit extends TraceableEntity implements ArkEntity {
     @Column(name = "action_unit_id", nullable = false)
     private Long id;
 
-    @ManyToMany
-    @JoinTable(
-            name = "action_hierarchy",
-            joinColumns = {@JoinColumn(name = "fk_parent_id")},
-            inverseJoinColumns = {@JoinColumn(name = "fk_child_id")}
-    )
+    /**
+     * Not persisted: the hierarchy of the projects lives on relation_link (see ActionUnitHierarchy). These two sets
+     * only carry the parents / children a save asks for.
+     */
+    @jakarta.persistence.Transient
     private Set<ActionUnit> children = new HashSet<>();
 
-    @ManyToMany(mappedBy = "children")
+    @jakarta.persistence.Transient
     private Set<ActionUnit> parents = new HashSet<>();
 
     @OneToMany(mappedBy = "actionUnit")
@@ -151,15 +150,6 @@ public class ActionUnit extends TraceableEntity implements ArkEntity {
     @Column(name = "full_identifier")
     protected String fullIdentifier;
 
-
-    /**
-     * This field is set to true when the action unit has children in the institution.
-     * The variable change is triggered when a new row is inserted in action_hierarchy
-     * and when this action_unit's id is the parent.
-     * The trigger trg_after_insert_au_hierarchy executes mark_au_as_not_leaf
-     */
-    @Column(name = "has_childrens", columnDefinition = "boolean default false")
-    protected boolean hasChildrens = false;
 
     // --------------- Documentation / administrative fields (SIAAU.*)
 
