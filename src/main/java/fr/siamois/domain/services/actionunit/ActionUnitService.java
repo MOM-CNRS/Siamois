@@ -78,6 +78,7 @@ public class ActionUnitService implements ArkEntityService {
 
 
     private final ActionUnitRepository actionUnitRepository;
+    private final ActionUnitHierarchy hierarchy;
     private final ProjectDeletionService projectDeletionService;
     private final RecordingUnitRepository recordingUnitRepository;
     private final ConceptService conceptService;
@@ -537,34 +538,6 @@ public class ActionUnitService implements ArkEntityService {
         return Objects.equals(action.getCreatedBy().getId(), person.getId());
     }
 
-    /**
-     * Get all the roots ActionUnit in the institution
-     *
-     * @param institutionId the institution id
-     * @return The list of ActionUnit associated with the institution
-     */
-    public List<ActionUnitDTO> findAllWithoutParentsByInstitution(Long institutionId) {
-        List<ActionUnit> res = actionUnitRepository.findRootsByInstitution(institutionId, 50L);
-        return res.stream()
-                .map(actionUnitMapper::convert)
-                .toList();
-    }
-
-    /**
-     * Get all ActionUnit in the institution that are the children of a given parent
-     *
-     * @param parentId      the parent id
-     * @param institutionId the institution id
-     * @return The list of ActionUnit associated with the institution and that are the children of a given parent
-     */
-    public List<ActionUnitDTO> findChildrenByParentAndInstitution(Long parentId, Long institutionId) {
-        List<ActionUnit> res = actionUnitRepository.findChildrenByParentAndInstitution(parentId, institutionId);
-        return res.stream()
-                .map(actionUnitMapper::convert)
-                .toList();
-    }
-
-
     @Cacheable(value = "MyActionUnits", key = "#member.id + '-' + #institution.id + '-' + #limit")
     public List<ActionUnitDTO> findByTeamMember(PersonDTO member, InstitutionDTO institution, long limit) {
         Specification<ActionUnit> specs = prepareSpecs(institution, new FilterDTO());
@@ -578,55 +551,6 @@ public class ActionUnitService implements ArkEntityService {
                 .toList();
     }
 
-
-    /**
-     * Does this unit has children?
-     *
-     * @param parentId      The parent ID
-     * @param institutionId the institution ID
-     * @return True if they are children
-     */
-    @Cacheable("ActionUnitHasChildrenInInstitution")
-    public boolean existsChildrenByParentAndInstitution(Long parentId, Long institutionId) {
-        return actionUnitRepository.existsChildrenByParentAndInstitution(parentId, institutionId);
-    }
-
-
-    /**
-     * Does the institution have action units?
-     *
-     * @param institutionId the institution ID
-     * @return True if they are children
-     */
-    @Cacheable("InstitutionHasRootChildrenAU")
-    public boolean existsRootChildrenByInstitution(Long institutionId) {
-        return actionUnitRepository.existsRootChildrenByInstitution(institutionId);
-    }
-
-    @Cacheable("InstitutionHasRootChildrenSU")
-    public boolean existsRootChildrenByRelatedSpatialUnit(Long spatialUnitId) {
-        return actionUnitRepository.existsRootChildrenByRelatedSpatialUnit(spatialUnitId);
-    }
-
-    public int countRootsInInstitution(Long institutionId) {
-        return actionUnitRepository.countRootsInInstitution(institutionId);
-    }
-
-    public List<ActionUnit> findRootsByInstitution(Long institutionId, int first, int pageSize) {
-        return actionUnitRepository.findRootsByInstitution(institutionId, first, pageSize);
-    }
-
-    public List<ActionUnit> findRootsByInstitutionAndName(Long institutionId, String name, int first, int pageSize) {
-        return actionUnitRepository.findRootsByInstitutionAndName(institutionId, name, first, pageSize);
-    }
-
-    public int countRootsByInstitutionAndName(Long institutionId, String name) {
-        return actionUnitRepository.countRootsByInstitutionAndName(institutionId, name);
-    }
-
-    public boolean isRoot(Long actionUnitId, Long institutionId) {
-        return actionUnitRepository.isRoot(actionUnitId, institutionId);
-    }
 
     public Page<ActionUnitDTO> searchActionUnits(InstitutionDTO institutionDTO, FilterDTO filters, Pageable pageable) {
         Specification<ActionUnit> specs = prepareSpecs(institutionDTO, filters);
@@ -754,7 +678,7 @@ public class ActionUnitService implements ArkEntityService {
                 .toList();
         Set<Long> closure = matchIds.isEmpty()
                 ? Collections.emptySet()
-                : new HashSet<>(actionUnitRepository.findAncestorClosure(matchIds.toArray(Long[]::new)));
+                : new HashSet<>(hierarchy.ancestorClosure(matchIds));
         filters.setAncestorClosure(closure);
         filters.setMatchIds(new HashSet<>(matchIds));
         return closure;
@@ -843,7 +767,7 @@ public class ActionUnitService implements ArkEntityService {
                 : countingMap(recordingUnitRepository.countRecordingUnitsGroupedByActionUnitIds(ids));
         Map<Long, Long> childrenByProject = ids.isEmpty()
                 ? Map.of()
-                : countingMap(actionUnitRepository.countChildActionUnitsByParentIds(ids));
+                : countingMap(hierarchy.countChildren(ids));
 
         List<AccessibleProjectForApi> mapped = page.getContent().stream()
                 .map(au -> new AccessibleProjectForApi(
@@ -918,12 +842,12 @@ public class ActionUnitService implements ArkEntityService {
 
             @Override
             public List<Object[]> parentEdges(Collection<Long> childIds) {
-                return actionUnitRepository.findParentEdges(childIds);
+                return hierarchy.parentEdges(childIds);
             }
 
             @Override
             public List<Object[]> childEdges(Collection<Long> parentIds) {
-                return actionUnitRepository.findChildEdges(parentIds);
+                return hierarchy.childEdges(parentIds);
             }
 
             @Override
@@ -1098,7 +1022,7 @@ public class ActionUnitService implements ArkEntityService {
         long projectId = dto.getId();
         List<Long> ids = List.of(projectId);
         Map<Long, Long> ruByProject = countingMap(recordingUnitRepository.countRecordingUnitsGroupedByActionUnitIds(ids));
-        Map<Long, Long> childrenByProject = countingMap(actionUnitRepository.countChildActionUnitsByParentIds(ids));
+        Map<Long, Long> childrenByProject = countingMap(hierarchy.countChildren(ids));
         return new AccessibleProjectForApi(
                 dto,
                 ruByProject.getOrDefault(projectId, 0L),
@@ -1126,8 +1050,7 @@ public class ActionUnitService implements ArkEntityService {
         if (!profilePermissionService.hasDeleteProjectPermission(info, actionUnitId)) {
             throw new ForbiddenOperationException("You are not allowed to delete this action unit");
         }
-        Map<Long, Long> childrenByProject = countingMap(
-                actionUnitRepository.countChildActionUnitsByParentIds(List.of(actionUnitId)));
+        Map<Long, Long> childrenByProject = countingMap(hierarchy.countChildren(List.of(actionUnitId)));
         if (childrenByProject.getOrDefault(actionUnitId, 0L) > 0) {
             throw new IllegalStateException("Impossible de supprimer : le projet contient des sous-projets");
         }
@@ -1143,7 +1066,6 @@ public class ActionUnitService implements ArkEntityService {
         personProfileAssignmentRepository.deleteAllByProfileActionUnitId(actionUnitId);
         profileRepository.deleteAllByActionUnitId(actionUnitId);
         recordingUnitIdLabelRepository.deleteAllByActionUnitId(actionUnitId);
-        actionUnitRepository.deleteHierarchyLinksForActionUnit(actionUnitId);
         actionUnitRepository.deleteSpatialContextLinksForActionUnit(actionUnitId);
         actionUnitRepository.deleteById(actionUnitId);
         projectDeletionService.deleteArks(arkIds);

@@ -14,6 +14,7 @@ import fr.siamois.domain.models.exceptions.permission.ForbiddenOperationExceptio
 import fr.siamois.domain.models.institution.Institution;
 import fr.siamois.domain.models.spatialunit.SpatialUnit;
 import fr.siamois.domain.models.vocabulary.Concept;
+import fr.siamois.domain.services.actionunit.ActionUnitHierarchy;
 import fr.siamois.domain.services.actionunit.ActionUnitService;
 import fr.siamois.domain.services.actionunit.DefaultProjectIdentifierConfigSeeder;
 import fr.siamois.domain.services.actionunit.ProjectIdentifierService;
@@ -74,6 +75,7 @@ class ActionUnitServiceTest {
 
 
     @Mock private ActionUnitRepository actionUnitRepository;
+    @Mock private ActionUnitHierarchy hierarchy;
     @Mock private RecordingUnitRepository recordingUnitRepository;
     @Mock private ConceptService conceptService;
     @Mock private ActionUnitMapper actionUnitMapper;
@@ -460,37 +462,6 @@ class ActionUnitServiceTest {
 
 
 
-
-    @Test
-    void existsChildrenByParentAndInstitution_shouldReturnTrue_whenChildrenExist() {
-        // Arrange
-        Long parentId = 1L;
-        Long institutionId = 10L;
-        when(actionUnitRepository.existsChildrenByParentAndInstitution(parentId, institutionId))
-                .thenReturn(true);
-
-        // Act
-        boolean result = actionUnitService.existsChildrenByParentAndInstitution(parentId, institutionId);
-
-        // Assert
-        assertTrue(result);
-        verify(actionUnitRepository, times(1))
-                .existsChildrenByParentAndInstitution(parentId, institutionId);
-    }
-
-    @Test
-    void existsRootChildrenByInstitution_ShouldReturnTrue_WhenChildrenExist() {
-        // Arrange
-        Long institutionId = 1L;
-        when(actionUnitRepository.existsRootChildrenByInstitution(institutionId))
-                .thenReturn(true);
-
-        // Act
-        boolean result = actionUnitService.existsRootChildrenByInstitution(institutionId);
-
-        // Assert
-        assertTrue(result, "La méthode doit retourner true si des enfants existent.");
-    }
 
     // --- Tests for findNextByInstitution ---
 
@@ -1027,7 +998,7 @@ class ActionUnitServiceTest {
 
     @Test
     void deleteProjectWithContent_throwsIllegalState_whenChildActionUnitsExist() {
-        when(actionUnitRepository.countChildActionUnitsByParentIds(List.of(1L)))
+        when(hierarchy.countChildren(List.of(1L)))
                 .thenReturn(Collections.singletonList(new Object[]{1L, 3L}));
 
         assertThrows(IllegalStateException.class,
@@ -1039,7 +1010,7 @@ class ActionUnitServiceTest {
 
     @Test
     void deleteProjectWithContent_propagatesCrossProjectRefusal_andDeletesNothing() {
-        when(actionUnitRepository.countChildActionUnitsByParentIds(List.of(1L))).thenReturn(List.of());
+        when(hierarchy.countChildren(List.of(1L))).thenReturn(List.of());
         when(actionUnitRepository.findById(1L)).thenReturn(Optional.of(new ActionUnit()));
         when(projectDeletionService.deleteContent(1L)).thenThrow(new IllegalStateException("liens"));
 
@@ -1051,7 +1022,7 @@ class ActionUnitServiceTest {
 
     @Test
     void deleteProjectWithContent_happyPath_deletesEverything() {
-        when(actionUnitRepository.countChildActionUnitsByParentIds(List.of(1L))).thenReturn(List.of());
+        when(hierarchy.countChildren(List.of(1L))).thenReturn(List.of());
         when(actionUnitRepository.findById(1L)).thenReturn(Optional.of(new ActionUnit()));
         when(projectDeletionService.deleteContent(1L)).thenReturn(List.of(9L));
 
@@ -1061,7 +1032,6 @@ class ActionUnitServiceTest {
         verify(personProfileAssignmentRepository).deleteAllByProfileActionUnitId(1L);
         verify(profileRepository).deleteAllByActionUnitId(1L);
         verify(recordingUnitIdLabelRepository).deleteAllByActionUnitId(1L);
-        verify(actionUnitRepository).deleteHierarchyLinksForActionUnit(1L);
         verify(actionUnitRepository).deleteSpatialContextLinksForActionUnit(1L);
         verify(actionUnitRepository).deleteById(1L);
         verify(projectDeletionService).deleteArks(List.of(9L));
@@ -1073,7 +1043,7 @@ class ActionUnitServiceTest {
         Ark ark = new Ark();
         ark.setInternalId(5L);
         project.setArk(ark);
-        when(actionUnitRepository.countChildActionUnitsByParentIds(List.of(1L))).thenReturn(List.of());
+        when(hierarchy.countChildren(List.of(1L))).thenReturn(List.of());
         when(actionUnitRepository.findById(1L)).thenReturn(Optional.of(project));
         when(projectDeletionService.deleteContent(1L)).thenReturn(List.of(9L));
 
@@ -1084,7 +1054,7 @@ class ActionUnitServiceTest {
 
     @Test
     void deleteProjectWithContent_throwsNotFound_whenTheProjectIsGone() {
-        when(actionUnitRepository.countChildActionUnitsByParentIds(List.of(1L))).thenReturn(List.of());
+        when(hierarchy.countChildren(List.of(1L))).thenReturn(List.of());
         when(actionUnitRepository.findById(1L)).thenReturn(Optional.empty());
 
         assertThrows(ActionUnitNotFoundException.class,
@@ -1141,18 +1111,6 @@ class ActionUnitServiceTest {
         assertEquals(6, actionUnitService.countByLocation(su));
     }
 
-    @Test
-    void countRootsInInstitution_delegatesToRepository() {
-        when(actionUnitRepository.countRootsInInstitution(8L)).thenReturn(11);
-        assertEquals(11, actionUnitService.countRootsInInstitution(8L));
-    }
-
-    @Test
-    void countRootsByInstitutionAndName_delegatesToRepository() {
-        when(actionUnitRepository.countRootsByInstitutionAndName(1L, "x")).thenReturn(2);
-        assertEquals(2, actionUnitService.countRootsByInstitutionAndName(1L, "x"));
-    }
-
     // ------------------------------------------------------------------
     // findAll* delegators that map entities to DTOs
     // ------------------------------------------------------------------
@@ -1178,71 +1136,9 @@ class ActionUnitServiceTest {
         assertThat(result).containsExactlyInAnyOrder(actionUnit1dto, actionUnit2dto);
     }
 
-    @Test
-    void findAllWithoutParentsByInstitution_mapsToDtos() {
-        when(actionUnitRepository.findRootsByInstitution(1L, 50L)).thenReturn(List.of(actionUnit1));
-        when(actionUnitMapper.convert(actionUnit1)).thenReturn(actionUnit1dto);
-
-        List<ActionUnitDTO> result = actionUnitService.findAllWithoutParentsByInstitution(1L);
-
-        assertEquals(List.of(actionUnit1dto), result);
-    }
-
-    @Test
-    void findChildrenByParentAndInstitution_mapsToDtos() {
-        when(actionUnitRepository.findChildrenByParentAndInstitution(1L, 2L)).thenReturn(List.of(actionUnit1));
-        when(actionUnitMapper.convert(actionUnit1)).thenReturn(actionUnit1dto);
-
-        List<ActionUnitDTO> result = actionUnitService.findChildrenByParentAndInstitution(1L, 2L);
-
-        assertEquals(List.of(actionUnit1dto), result);
-    }
-
-    @Test
-    void findRootsByInstitution_delegatesToRepository() {
-        when(actionUnitRepository.findRootsByInstitution(1L, 0, 10)).thenReturn(List.of(actionUnit1));
-        List<ActionUnit> result = actionUnitService.findRootsByInstitution(1L, 0, 10);
-        assertEquals(List.of(actionUnit1), result);
-    }
-
-    @Test
-    void findRootsByInstitutionAndName_delegatesToRepository() {
-        when(actionUnitRepository.findRootsByInstitutionAndName(1L, "n", 0, 5))
-                .thenReturn(List.of(actionUnit2));
-        List<ActionUnit> result = actionUnitService.findRootsByInstitutionAndName(1L, "n", 0, 5);
-        assertEquals(List.of(actionUnit2), result);
-    }
-
     // ------------------------------------------------------------------
     // exists* false branches (truthy ones already covered)
     // ------------------------------------------------------------------
-
-    @Test
-    void existsChildrenByParentAndInstitution_returnsFalseWhenRepositoryDoes() {
-        when(actionUnitRepository.existsChildrenByParentAndInstitution(1L, 2L)).thenReturn(false);
-        assertFalse(actionUnitService.existsChildrenByParentAndInstitution(1L, 2L));
-    }
-
-    @Test
-    void existsRootChildrenByInstitution_returnsFalseWhenRepositoryDoes() {
-        when(actionUnitRepository.existsRootChildrenByInstitution(1L)).thenReturn(false);
-        assertFalse(actionUnitService.existsRootChildrenByInstitution(1L));
-    }
-
-    @Test
-    void existsRootChildrenByRelatedSpatialUnit_delegatesToRepository() {
-        when(actionUnitRepository.existsRootChildrenByRelatedSpatialUnit(7L)).thenReturn(true);
-        assertTrue(actionUnitService.existsRootChildrenByRelatedSpatialUnit(7L));
-    }
-
-    @Test
-    void isRoot_delegatesToRepository_trueAndFalse() {
-        when(actionUnitRepository.isRoot(1L, 2L)).thenReturn(true);
-        when(actionUnitRepository.isRoot(3L, 4L)).thenReturn(false);
-
-        assertTrue(actionUnitService.isRoot(1L, 2L));
-        assertFalse(actionUnitService.isRoot(3L, 4L));
-    }
 
     // ------------------------------------------------------------------
     // toggleValidated — IllegalStateException on unknown status
@@ -1429,7 +1325,7 @@ class ActionUnitServiceTest {
         filters.add(ActionUnitSpec.NAME_FILTER, "match", FilterDTO.FilterType.CONTAINS);
 
         when(actionUnitRepository.findAll(any(Specification.class))).thenReturn(List.of(actionUnit1, actionUnit2));
-        when(actionUnitRepository.findAncestorClosure(any(Long[].class))).thenReturn(List.of(1L, 2L));
+        when(hierarchy.ancestorClosure(any())).thenReturn(List.of(1L, 2L));
         when(actionUnitRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(page);
         when(actionUnitMapper.convert(any(ActionUnit.class))).thenReturn(actionUnit1dto);
 
@@ -1453,7 +1349,7 @@ class ActionUnitServiceTest {
         Page<ActionUnitDTO> result = actionUnitService.searchActionUnits(inst, filters, pageable);
 
         assertTrue(result.getContent().isEmpty());
-        verify(actionUnitRepository, never()).findAncestorClosure(any(Long[].class));
+        verify(hierarchy, never()).ancestorClosure(any());
     }
 
     @Test
@@ -1495,7 +1391,7 @@ class ActionUnitServiceTest {
         filters.add(ActionUnitSpec.NAME_FILTER, "match", FilterDTO.FilterType.CONTAINS);
 
         when(actionUnitRepository.findAll(any(Specification.class))).thenReturn(List.of(actionUnit1, actionUnit2));
-        when(actionUnitRepository.findAncestorClosure(any(Long[].class))).thenReturn(List.of(1L, 2L));
+        when(hierarchy.ancestorClosure(any())).thenReturn(List.of(1L, 2L));
         when(actionUnitRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(page);
         when(actionUnitMapper.convert(any(ActionUnit.class))).thenReturn(actionUnit1dto);
 
@@ -1547,7 +1443,7 @@ class ActionUnitServiceTest {
         filters.add(ActionUnitSpec.NAME_FILTER, "x", FilterDTO.FilterType.CONTAINS);
 
         when(actionUnitRepository.findAll(any(Specification.class))).thenReturn(List.of(actionUnit1));
-        when(actionUnitRepository.findAncestorClosure(any(Long[].class))).thenReturn(List.of(1L, 5L));
+        when(hierarchy.ancestorClosure(any())).thenReturn(List.of(1L, 5L));
 
         Set<Long> result = actionUnitService.computeAncestorClosure(inst, filters);
 
@@ -1567,7 +1463,7 @@ class ActionUnitServiceTest {
         assertEquals(Set.of(7L, 8L), result);
         // No DB call: the closure was precomputed.
         verify(actionUnitRepository, never()).findAll(any(Specification.class));
-        verify(actionUnitRepository, never()).findAncestorClosure(any(Long[].class));
+        verify(hierarchy, never()).ancestorClosure(any());
     }
 
     // ------------------------------------------------------------------
@@ -1639,7 +1535,7 @@ class ActionUnitServiceTest {
         assertThat(page1.getContent()).isEmpty();
         assertThat(page1.getTotalElements()).isZero();
         verify(recordingUnitRepository, never()).countRecordingUnitsGroupedByActionUnitIds(any());
-        verify(actionUnitRepository, never()).countChildActionUnitsByParentIds(any());
+        verify(hierarchy, never()).countChildren(any());
     }
 
     @Test
@@ -1661,7 +1557,7 @@ class ActionUnitServiceTest {
                 .thenReturn(ruRows);
         List<Object[]> childRows = new ArrayList<>();
         childRows.add(new Object[]{1L, 1L});
-        when(actionUnitRepository.countChildActionUnitsByParentIds(List.of(1L, 2L)))
+        when(hierarchy.countChildren(List.of(1L, 2L)))
                 .thenReturn(childRows);
 
         Page<AccessibleProjectForApi> page1 = actionUnitService.findAccessibleProjects(
@@ -1677,7 +1573,7 @@ class ActionUnitServiceTest {
         assertThat(page1.getContent().get(1).recordingUnitCount()).isEqualTo(3L);
         assertThat(page1.getContent().get(1).childActionUnitCount()).isZero();
         verify(recordingUnitRepository).countRecordingUnitsGroupedByActionUnitIds(List.of(1L, 2L));
-        verify(actionUnitRepository).countChildActionUnitsByParentIds(List.of(1L, 2L));
+        verify(hierarchy).countChildren(List.of(1L, 2L));
     }
     // ------------------------------------------------------------------
     // findAccessibleProjectsTree (vue arbre de la liste des projets)
@@ -1707,7 +1603,7 @@ class ActionUnitServiceTest {
         when(actionUnitMapper.convert(actionUnit1)).thenReturn(actionUnit1dto);
         when(actionUnitMapper.convert(actionUnit2)).thenReturn(actionUnit2dto);
         // Project 1 has a sub-project 10, which the person can see; project 2 has a sub-project 20, which they cannot.
-        when(actionUnitRepository.findChildEdges(List.of(1L, 2L)))
+        when(hierarchy.childEdges(List.of(1L, 2L)))
                 .thenReturn(List.<Object[]>of(new Object[]{1L, 10L}, new Object[]{2L, 20L}));
         ActionUnit visibleSubProject = new ActionUnit();
         visibleSubProject.setId(10L);
@@ -1739,12 +1635,12 @@ class ActionUnitServiceTest {
                 .thenReturn(List.of(actionUnit2))
                 .thenReturn(List.of(actionUnit1))
                 .thenReturn(List.of(actionUnit2));
-        when(actionUnitRepository.findParentEdges(List.of(2L))).thenReturn(List.<Object[]>of(new Object[]{2L, 1L}));
-        when(actionUnitRepository.findParentEdges(List.of(1L))).thenReturn(List.of());
+        when(hierarchy.parentEdges(List.of(2L))).thenReturn(List.<Object[]>of(new Object[]{2L, 1L}));
+        when(hierarchy.parentEdges(List.of(1L))).thenReturn(List.of());
         when(actionUnitRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(actionUnit1), PageRequest.of(0, 20), 1));
         when(actionUnitMapper.convert(actionUnit1)).thenReturn(actionUnit1dto);
-        when(actionUnitRepository.findChildEdges(List.of(1L))).thenReturn(List.<Object[]>of(new Object[]{1L, 2L}));
+        when(hierarchy.childEdges(List.of(1L))).thenReturn(List.<Object[]>of(new Object[]{1L, 2L}));
 
         var treePage = actionUnitService.findAccessibleProjectsTree(projectTree(Set.of(10L), "x"));
 
@@ -1770,7 +1666,7 @@ class ActionUnitServiceTest {
         assertThat(treePage.getContent()).isEmpty();
         assertThat(treePage.getMatchCount()).isZero();
         verify(actionUnitRepository, never()).count(any(Specification.class));
-        verify(actionUnitRepository, never()).findParentEdges(any());
+        verify(hierarchy, never()).parentEdges(any());
     }
 
     @Test
@@ -1839,7 +1735,7 @@ class ActionUnitServiceTest {
         when(recordingUnitRepository.countRecordingUnitsGroupedByActionUnitIds(List.of(5L))).thenReturn(ruRows);
         List<Object[]> childRows = new ArrayList<>();
         childRows.add(new Object[]{5L, 2L});
-        when(actionUnitRepository.countChildActionUnitsByParentIds(List.of(5L))).thenReturn(childRows);
+        when(hierarchy.countChildren(List.of(5L))).thenReturn(childRows);
 
         AccessibleProjectForApi result = actionUnitService.findAccessibleProjectByKey("5", Set.of(100L));
 
@@ -2029,14 +1925,14 @@ class ActionUnitServiceTest {
 
         actionUnit1.setId(1L);
         when(actionUnitRepository.findAll(any(Specification.class))).thenReturn(List.of(actionUnit1));
-        when(actionUnitRepository.findAncestorClosure(new Long[]{1L})).thenReturn(List.of(1L));
+        when(hierarchy.ancestorClosure(List.of(1L))).thenReturn(List.of(1L));
         when(actionUnitRepository.count(any(Specification.class))).thenReturn(1L);
 
         int result = actionUnitService.countSearchResultsInSpatialUnit(inst, su, filters);
 
         assertEquals(1, result);
         verify(actionUnitRepository).findAll(any(Specification.class));
-        verify(actionUnitRepository).findAncestorClosure(new Long[]{1L});
+        verify(hierarchy).ancestorClosure(List.of(1L));
     }
 
     @Test
@@ -2052,7 +1948,7 @@ class ActionUnitServiceTest {
         int result = actionUnitService.countSearchResultsInSpatialUnit(inst, su, filters);
 
         assertEquals(0, result);
-        verify(actionUnitRepository, never()).findAncestorClosure(any());
+        verify(hierarchy, never()).ancestorClosure(any());
     }
 
     @Test
@@ -2068,7 +1964,7 @@ class ActionUnitServiceTest {
         actionUnitService.countSearchResultsInSpatialUnit(inst, su, filters);
 
         verify(actionUnitRepository, never()).findAll(any(Specification.class));
-        verify(actionUnitRepository, never()).findAncestorClosure(any());
+        verify(hierarchy, never()).ancestorClosure(any());
     }
 
     @Test
@@ -2498,7 +2394,7 @@ class ActionUnitServiceTest {
         when(actionUnitMapper.convert(actionUnit1)).thenReturn(actionUnit1dto);
         when(recordingUnitRepository.countRecordingUnitsGroupedByActionUnitIds(List.of(1L)))
                 .thenReturn(Collections.singletonList(new Object[]{1L, 4L}));
-        when(actionUnitRepository.countChildActionUnitsByParentIds(List.of(1L)))
+        when(hierarchy.countChildren(List.of(1L)))
                 .thenReturn(new ArrayList<>());
 
         Page<AccessibleProjectForApi> result = actionUnitService.findAccessibleProjects(
@@ -2623,7 +2519,7 @@ class ActionUnitServiceTest {
         when(actionUnitRepository.findById(5L)).thenReturn(Optional.of(actionUnit));
         when(actionUnitMapper.convert(actionUnit)).thenReturn(dto);
         when(recordingUnitRepository.countRecordingUnitsGroupedByActionUnitIds(List.of(5L))).thenReturn(null);
-        when(actionUnitRepository.countChildActionUnitsByParentIds(List.of(5L))).thenReturn(null);
+        when(hierarchy.countChildren(List.of(5L))).thenReturn(null);
 
         AccessibleProjectForApi result = actionUnitService.findAccessibleProjectByKey("5", Set.of(100L));
 
@@ -2644,7 +2540,7 @@ class ActionUnitServiceTest {
         truncatedAndNullRows.add(new Object[]{5L, null});    // count nul
         when(recordingUnitRepository.countRecordingUnitsGroupedByActionUnitIds(List.of(5L)))
                 .thenReturn(truncatedAndNullRows);
-        when(actionUnitRepository.countChildActionUnitsByParentIds(List.of(5L))).thenReturn(new ArrayList<>());
+        when(hierarchy.countChildren(List.of(5L))).thenReturn(new ArrayList<>());
 
         AccessibleProjectForApi result = actionUnitService.findAccessibleProjectByKey("5", Set.of(100L));
 

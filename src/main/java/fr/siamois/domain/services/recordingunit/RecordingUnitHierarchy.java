@@ -2,14 +2,13 @@ package fr.siamois.domain.services.recordingunit;
 
 import fr.siamois.domain.models.relation.RelationEndKind;
 import fr.siamois.domain.models.relation.RelationSide;
-import fr.siamois.domain.services.relation.HierarchyWriter;
 import fr.siamois.domain.services.relation.RelationFieldIndex;
+import fr.siamois.domain.services.relation.RelationHierarchy;
 import fr.siamois.domain.services.relation.RelationLinkService;
 import fr.siamois.domain.services.relation.RelationLinkService.Addition;
 import fr.siamois.domain.services.relation.RelationLinkService.Changes;
 import fr.siamois.domain.services.relation.RelationLinkService.End;
 import fr.siamois.infrastructure.database.repositories.relation.RelationTreeQueries;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
@@ -25,8 +24,7 @@ import java.util.Set;
  * {@code recording_unit_hierarchy} is neither read nor written any more.
  */
 @Component
-@RequiredArgsConstructor
-public class RecordingUnitHierarchy {
+public class RecordingUnitHierarchy extends RelationHierarchy {
 
     /** The system field "contient": its owner is the parent (source of the link). */
     public static final long CHILDREN_FIELD_ID = -320L;
@@ -36,9 +34,11 @@ public class RecordingUnitHierarchy {
     private static final java.util.concurrent.atomic.AtomicReference<RecordingUnitHierarchy> INSTANCE =
             new java.util.concurrent.atomic.AtomicReference<>();
 
-    private final RelationFieldIndex fieldIndex;
-    private final RelationTreeQueries treeQueries;
-    private final RelationLinkService linkService;
+    public RecordingUnitHierarchy(RelationFieldIndex fieldIndex, RelationTreeQueries treeQueries, RelationLinkService linkService) {
+        super(fieldIndex, treeQueries, linkService, KIND, CHILDREN_FIELD_ID,
+                "The recording unit hierarchy is not defined (changelog 2026-12-04-1)",
+                "Les unités d'enregistrement doivent appartenir au même projet");
+    }
 
     @jakarta.annotation.PostConstruct
     void register() {
@@ -60,74 +60,12 @@ public class RecordingUnitHierarchy {
         return INSTANCE.get().definitionIds();
     }
 
-    /** The system definition and every additional hierarchical field: the tree reads all of them, the source being the parent. */
-    public java.util.Collection<Long> definitionIds() {
-        java.util.Set<Long> ids = new java.util.HashSet<>(fieldIndex.hierarchicalDefinitionIds());
-        ids.add(definitionId());
-        return ids;
-    }
-
-    /** The system definition ("contient" / "fait partie de"): the one written, copied and shown in the system fields. */
-    public long definitionId() {
-        RelationFieldIndex.Side side = fieldIndex.sides().get(CHILDREN_FIELD_ID);
-        if (side == null) {
-            throw new IllegalStateException("The recording unit hierarchy is not defined (changelog 2026-12-04-1)");
-        }
-        return side.definitionId();
-    }
-
-    /** {@code [childId, parentId]} over every hierarchical definition: what the tree shows. */
-    public List<Object[]> parentEdges(Collection<Long> childIds) {
-        return treeQueries.parentEdges(definitionIds(), KIND, childIds);
-    }
-
-    /** {@code [parentId, childId]} over every hierarchical definition: what the tree shows. */
-    public List<Object[]> childEdges(Collection<Long> parentIds) {
-        return treeQueries.childEdges(definitionIds(), KIND, parentIds);
-    }
-
-    /** The system field's parents only ({@code [childId, parentId]}): the "parents" column of a unit. */
-    public List<Object[]> systemParentEdges(Collection<Long> childIds) {
-        return treeQueries.parentEdges(List.of(definitionId()), KIND, childIds);
-    }
-
-    /** The system field's children only ({@code [parentId, childId]}). */
-    public List<Object[]> systemChildEdges(Collection<Long> parentIds) {
-        return treeQueries.childEdges(List.of(definitionId()), KIND, parentIds);
-    }
-
     public List<Object[]> countParents(Collection<Long> ids) {
-        return treeQueries.countParents(List.of(definitionId()), KIND, ids);
+        return treeQueries().countParents(List.of(definitionId()), KIND, ids);
     }
 
     public List<Object[]> countChildren(Collection<Long> ids) {
-        return treeQueries.countChildren(List.of(definitionId()), KIND, ids);
-    }
-
-    /**
-     * The seeds and all their ancestors, each once, level by level: one indexed edge query per level (a handful), where
-     * the one-shot recursive query makes the planner read the whole of relation_link at each level (450 ms against 3 ms
-     * on 300 000 units, docs/mesures-hierarchie-relation.md).
-     */
-    public List<Long> ancestorClosure(Collection<Long> seeds) {
-        Set<Long> closure = new java.util.LinkedHashSet<>(seeds);
-        Set<Long> frontier = new HashSet<>(seeds);
-        while (!frontier.isEmpty()) {
-            Set<Long> parents = new HashSet<>();
-            for (Object[] edge : parentEdges(frontier)) parents.add(((Number) edge[1]).longValue());
-            parents.removeAll(closure);
-            closure.addAll(parents);
-            frontier = parents;
-        }
-        return List.copyOf(closure);
-    }
-
-    public long countDescendants(long id) {
-        return treeQueries.countDescendants(definitionIds(), KIND, id);
-    }
-
-    public long countDescendantsAmong(long id, Collection<Long> ids) {
-        return treeQueries.countDescendantsAmong(definitionIds(), KIND, id, ids);
+        return treeQueries().countChildren(List.of(definitionId()), KIND, ids);
     }
 
     public Set<Long> parentIdsOf(long childId) {
@@ -138,16 +76,6 @@ public class RecordingUnitHierarchy {
 
     // ---- writes: one grouped apply per record and side ----
 
-    /** Makes the parents of {@code childId} exactly {@code parentIds}. */
-    public void setParents(long childId, Set<Long> parentIds) {
-        writer().replace(definitionId(), childId, RelationSide.TARGET, parentIds, true);
-    }
-
-    /** Makes the children of {@code parentId} exactly {@code childIds}. */
-    public void setChildren(long parentId, Set<Long> childIds) {
-        writer().replace(definitionId(), parentId, RelationSide.SOURCE, childIds, false);
-    }
-
     public void addChild(long parentId, long childId) {
         writer().apply(new Changes(definitionId(), RelationSide.SOURCE, new End(KIND, parentId),
                 List.of(new Addition(new End(KIND, childId), null, false)), List.of(), List.of()));
@@ -155,13 +83,10 @@ public class RecordingUnitHierarchy {
 
     public void removeChild(long parentId, long childId) {
         long def = definitionId();
-        Long linkId = treeQueries.linkIds(List.of(def), KIND, parentId, false).stream()
+        Long linkId = treeQueries().linkIds(List.of(def), KIND, parentId, false).stream()
                 .filter(row -> ((Number) row[1]).longValue() == childId).map(row -> ((Number) row[0]).longValue())
                 .findFirst().orElseThrow(() -> new IllegalStateException("Aucune relation parent/enfant directe entre ces unités"));
         writer().apply(new Changes(def, RelationSide.SOURCE, new End(KIND, parentId), List.of(), List.of(), List.of(linkId)));
     }
 
-    private HierarchyWriter writer() {
-        return new HierarchyWriter(treeQueries, linkService, KIND, "Les unités d'enregistrement doivent appartenir au même projet");
-    }
 }

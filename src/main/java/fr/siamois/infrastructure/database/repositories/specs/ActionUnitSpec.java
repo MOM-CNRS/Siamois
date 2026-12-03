@@ -3,6 +3,8 @@ package fr.siamois.infrastructure.database.repositories.specs;
 import fr.siamois.dto.FilterDTO;
 import fr.siamois.domain.models.actionunit.ActionUnit;
 import fr.siamois.domain.models.permissions.*;
+import fr.siamois.domain.models.relation.RelationEndKind;
+import fr.siamois.domain.services.actionunit.ActionUnitHierarchy;
 import fr.siamois.domain.models.spatialunit.SpatialUnit;
 import fr.siamois.dto.entity.InstitutionDTO;
 import fr.siamois.dto.entity.PersonDTO;
@@ -98,16 +100,17 @@ public class ActionUnitSpec {
         });
     }
 
-    /** Projects that have {@code parentId} as a parent (action_hierarchy). */
+    /** Projects that have {@code parentId} as a parent (hierarchical links of relation_link). */
     @NonNull
     public static Specification<ActionUnit> hasParent(long parentId) {
-        return HierarchySpecs.hasParent(ActionUnit.class, "children", parentId);
+        return RelationLinkSpecs.hasParent(ActionUnitHierarchy::definitionIdsOf, RelationEndKind.ACTION_UNIT, parentId);
     }
 
     /** The root of the projects' tree inside a context: none of its parents is in {@code scope}. */
     @NonNull
     public static Specification<ActionUnit> hasNoParentIn(Specification<ActionUnit> scope) {
-        return HierarchySpecs.hasNoParentIn(ActionUnit.class, "children", scope);
+        return RelationLinkSpecs.hasNoParentIn(ActionUnit.class, ActionUnitHierarchy::definitionIdsOf,
+                RelationEndKind.ACTION_UNIT, scope, null);
     }
 
     @NonNull
@@ -120,7 +123,7 @@ public class ActionUnitSpec {
     }
 
     public static Specification<ActionUnit> unitIsRoot() {
-        return ((root, query, criteriaBuilder) -> criteriaBuilder.isEmpty(root.get("parents")));
+        return RelationLinkSpecs.hasNoParent(ActionUnitHierarchy::definitionIdsOf, RelationEndKind.ACTION_UNIT);
     }
 
     public static Specification<ActionUnit> idIn(java.util.Collection<Long> ids) {
