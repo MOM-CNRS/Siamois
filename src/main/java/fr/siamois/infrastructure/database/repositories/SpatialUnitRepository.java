@@ -63,9 +63,25 @@ public interface SpatialUnitRepository extends CrudRepository<SpatialUnit, Long>
     @Query(
             nativeQuery = true,
             value = "SELECT su.* FROM spatial_unit su " +
-                    "WHERE UPPER(su.name) = UPPER(:spatialUnitName) AND su.fk_institution_id = :institutionId"
+                    "WHERE UPPER(su.name) = UPPER(:spatialUnitName) AND su.fk_institution_id = :institutionId " +
+                    "ORDER BY su.spatial_unit_id LIMIT 1"
     )
     Optional<SpatialUnit> findByNameAndInstitution(String spatialUnitName, Long institutionId);
+
+    /** Holds an advisory lock until the end of the transaction: serializes the creations of one commune. */
+    @Query(value = "SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))) l", nativeQuery = true)
+    int lockForCreation(@Param("key") String key);
+
+    /**
+     * The places of a type and an institution with that name (names are not unique), oldest first. With
+     * {@code coded}, only those that name no INSEE code yet: a coded commune is another commune.
+     */
+    @Query("SELECT su FROM SpatialUnit su WHERE UPPER(su.name) = UPPER(:name) AND su.type.id = :typeId "
+            + "AND su.createdByInstitution.id = :institutionId "
+            + "AND (:coded = false OR su.inseeCode IS NULL OR su.inseeCode = '') ORDER BY su.id")
+    List<SpatialUnit> findByNameTypeAndInstitution(@Param("name") String name, @Param("typeId") Long typeId,
+                                                   @Param("institutionId") Long institutionId,
+                                                   @Param("coded") boolean coded);
 
     Optional<SpatialUnit> findFirstByInseeCodeAndTypeIdAndCreatedByInstitutionId(String inseeCode, Long typeId, Long institutionId);
 

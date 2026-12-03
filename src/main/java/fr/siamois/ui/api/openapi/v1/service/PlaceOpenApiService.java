@@ -1,6 +1,7 @@
 package fr.siamois.ui.api.openapi.v1.service;
 
 import fr.siamois.domain.models.UserInfo;
+import fr.siamois.utils.context.ExecutionContextHolder;
 import fr.siamois.domain.models.exceptions.spatialunit.SpatialUnitAlreadyExistsException;
 import fr.siamois.domain.models.exceptions.spatialunit.SpatialUnitNotFoundException;
 import fr.siamois.domain.models.form.customfield.CustomField;
@@ -216,6 +217,12 @@ public class PlaceOpenApiService {
         Set<String> requested = requestedFieldIds(fieldsParam);
         SpatialUnitService.TreeFlags flags = treeFilter == null ? null : spatialUnitService.treeFlags(
                 page.getContent().stream().map(SpatialUnitDTO::getId).filter(java.util.Objects::nonNull).toList(), treeFilter);
+        // The commune is read for the page at once, and only when a column asks for it.
+        Map<Long, SpatialUnitSummaryDTO> communes = requested != null
+                && requested.contains(String.valueOf(SpatialUnit.COMMUNE_FIELD.getId()))
+                ? spatialUnitService.communesOf(page.getContent().stream().map(SpatialUnitDTO::getId)
+                        .filter(java.util.Objects::nonNull).toList())
+                : Map.of();
         UserInfo userInfo = new UserInfo(institution, caller.person(), lang);
         ProjectResourcePermissions permissions = ProjectResourcePermissions.of(
                 profilePermissionService.hasOrganizationPermission(userInfo, PermissionConstants.ORGANIZATION_MANAGE_PLACES))
@@ -237,6 +244,7 @@ public class PlaceOpenApiService {
                     if (requested != null) {
                         // Only the columns asked for, as on every other list's `fields=`.
                         Map<String, Object> answers = new LinkedHashMap<>(buildPlaceAnswers(dto, resource.getType()));
+                        putCommune(answers, communes.get(dto.getId()));
                         answers.keySet().retainAll(requested);
                         resource.setAnswers(answers);
                     }
@@ -275,7 +283,9 @@ public class PlaceOpenApiService {
         resource.setFields(buildPlaceFieldsMetadataOnly(fieldSource, locale));
         // resource.getType() is already the resolved concept ref (placeOpenApiMapper.toResource
         // above) — reused here rather than re-resolving the same label a second time.
-        resource.setAnswers(buildPlaceAnswers(dto, resource.getType()));
+        Map<String, Object> answers = buildPlaceAnswers(dto, resource.getType());
+        putCommune(answers, spatialUnitService.communesOf(List.of(placeId)).get(placeId));
+        resource.setAnswers(answers);
 
         InstitutionDTO institution = dto.getCreatedByInstitution();
         UserInfo userInfo = new UserInfo(institution, caller.person(), lang);
@@ -333,6 +343,12 @@ public class PlaceOpenApiService {
                     new ResourceRef(resolvedType.getId(), "concepts", resolvedType.getResolvedLabel()));
         }
         return answers;
+    }
+
+    /** The commune of the place, as a reference to it (null when it has none), under the commune field. */
+    private static void putCommune(Map<String, Object> answers, SpatialUnitSummaryDTO commune) {
+        answers.put(String.valueOf(SpatialUnit.COMMUNE_FIELD.getId()),
+                commune == null ? null : new ResourceRef(String.valueOf(commune.getId()), "places", commune.getName()));
     }
 
     /**
@@ -449,7 +465,7 @@ public class PlaceOpenApiService {
         UserInfo userInfo = new UserInfo(institution, caller.person(), lang);
         boolean geomChange = patch.isGeomPresent() || patch.isGeomWktPresent();
         boolean fieldsChange = patch.getName() != null || patch.getTypeConceptId() != null || patch.getAddress() != null
-                || patch.isPlaceNumberPresent() || geomChange || patch.isTextDetailsPresent();
+                || patch.isPlaceNumberPresent() || geomChange || patch.isTextDetailsPresent() || patch.isCommuneIdPresent();
         boolean statusChange = ValidationOpenApiService.changes(dto.getValidationStatus(), patch.getValidationStatus());
         // A validator may change the status alone without the edit right; anything else needs it.
         if (fieldsChange || !statusChange) {
@@ -485,12 +501,35 @@ public class PlaceOpenApiService {
             if (patch.isTextDetailsPresent()) {
                 saved = spatialUnitService.updatePlaceDetails(placeId, details -> applyTextDetails(details, patch));
             }
+            if (patch.isCommuneIdPresent()) {
+                setCommune(userInfo, placeId, patch.getCommuneId(), institution);
+            }
             // After the save: it writes the entity's previous status back.
             validationOpenApiService.apply(SpatialUnit.class, placeId, patch.getValidationStatus(), caller.person());
             return new PlaceCreatedResponse.PlaceCreatedItem(
                     saved.getId(), saved.getName(), saved.getInseeCode(), saved.getPlaceNumber());
         } catch (SpatialUnitAlreadyExistsException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage(), e);
+        }
+    }
+
+    /** Writes the commune of the place as the caller, who is the user the hierarchy checks its permissions for. */
+    private void setCommune(UserInfo userInfo, long placeId, Long communeId, InstitutionDTO institution) {
+        if (communeId != null) {
+            SpatialUnitDTO commune = spatialUnitService.findById(communeId);
+            if (commune.getCreatedByInstitution() == null
+                    || !institution.getId().equals(commune.getCreatedByInstitution().getId())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La commune doit appartenir à la même organisation");
+            }
+        }
+        UserInfo previous = ExecutionContextHolder.get();
+        ExecutionContextHolder.set(userInfo);
+        try {
+            spatialUnitService.setCommune(placeId, communeId);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
+        } finally {
+            ExecutionContextHolder.set(previous);
         }
     }
 

@@ -194,14 +194,8 @@ public class SpatialUnitService implements ArkEntityService {
             "ParentHasRootChildrenSU"
     })
     public SpatialUnitDTO save(UserInfo info, SpatialUnitDTO su) throws SpatialUnitAlreadyExistsException {
+        // Names are not unique: communes have homonyms (Saint-Denis in the 93 and in the 974)
         String name = su.getName();
-
-        Optional<SpatialUnit> optSpatialUnit = spatialUnitRepository.findByNameAndInstitution(name, info.getInstitution().getId());
-        if (optSpatialUnit.isPresent())
-            throw new SpatialUnitAlreadyExistsException(
-                    "identifier",
-                    String.format("Spatial Unit with name %s already exist in institution %s", name, info.getInstitution().getName()));
-
 
         SpatialUnit spatialUnit = new SpatialUnit();
         spatialUnit.setName(name);
@@ -555,14 +549,62 @@ public class SpatialUnitService implements ArkEntityService {
      * else the one with the same name (names are unique per institution).
      */
     public Optional<SpatialUnitDTO> findExistingForSuggestion(Long institutionId, String name, String inseeCode, Long typeId) {
-        if (inseeCode != null && !inseeCode.isBlank() && typeId != null) {
+        boolean coded = inseeCode != null && !inseeCode.isBlank();
+        if (coded && typeId != null) {
             Optional<SpatialUnit> byCode = spatialUnitRepository
                     .findFirstByInseeCodeAndTypeIdAndCreatedByInstitutionId(inseeCode, typeId, institutionId);
             if (byCode.isPresent()) {
                 return byCode.map(spatialUnitMapper::convert);
             }
         }
-        return spatialUnitRepository.findByNameAndInstitution(name, institutionId).map(spatialUnitMapper::convert);
+        if (typeId == null) {
+            return Optional.empty();
+        }
+        // Names are not unique (homonymous communes): the name only identifies a place of the same type that names
+        // no other code than the suggestion's, never one that is another commune.
+        return spatialUnitRepository.findByNameTypeAndInstitution(name, typeId, institutionId, coded).stream().findFirst()
+                .map(spatialUnitMapper::convert);
+    }
+
+    /**
+     * The commune of each of the given places (parcels and addresses), for those that have one.
+     *
+     * @param placeIds the places
+     * @return the communes by place id
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, SpatialUnitSummaryDTO> communesOf(Collection<Long> placeIds) {
+        if (placeIds == null || placeIds.isEmpty()) return Map.of();
+        Map<Long, Long> communeIds = hierarchy.communeIdsOf(placeIds);
+        if (communeIds.isEmpty()) return Map.of();
+        Map<Long, SpatialUnitSummaryDTO> communes = new HashMap<>();
+        spatialUnitRepository.findAllById(new HashSet<>(communeIds.values()))
+                .forEach(c -> communes.put(c.getId(), spatialUnitSummaryMapper.convert(c)));
+        Map<Long, SpatialUnitSummaryDTO> out = new HashMap<>();
+        communeIds.forEach((place, commune) -> {
+            SpatialUnitSummaryDTO summary = communes.get(commune);
+            if (summary != null) out.put(place, summary);
+        });
+        return out;
+    }
+
+    /**
+     * Makes {@code communeId} the commune of the place (parcel or address), or removes it when null: the commune is
+     * the place's parent on the commune hierarchy. Needs a user in the execution context.
+     *
+     * @throws IllegalArgumentException when the commune is not a commune, or is in another institution
+     */
+    @Transactional
+    @CacheEvict({"InstitutionHasRootChildrenSU", "ParentHasRootChildrenSU"})
+    public void setCommune(long placeId, Long communeId) {
+        if (communeId != null) {
+            SpatialUnit commune = spatialUnitRepository.findById(communeId)
+                    .orElseThrow(() -> new IllegalArgumentException("Commune introuvable : " + communeId));
+            if (commune.getType() == null || !SpatialUnit.SYSTEM_THESAURUS_COMMUNE.equals(commune.getType().getExternalId())) {
+                throw new IllegalArgumentException("Le lieu " + communeId + " n'est pas une commune");
+            }
+        }
+        hierarchy.setCommune(placeId, communeId);
     }
 
     private PlaceSuggestionDTO mapToSuggestion(SpatialUnit entity) {
@@ -873,18 +915,9 @@ public class SpatialUnitService implements ArkEntityService {
                                       GeometryDTO newGeom,
                                       boolean updateGeom) throws SpatialUnitAlreadyExistsException {
         SpatialUnitDTO dto = loadDtoById(placeId);
-        Long institutionId = info.getInstitution().getId();
 
         if (newName != null) {
-            String trimmed = newName.trim();
-            Optional<SpatialUnit> existing = spatialUnitRepository.findByNameAndInstitution(trimmed, institutionId);
-            if (existing.isPresent() && !existing.get().getId().equals(placeId)) {
-                throw new SpatialUnitAlreadyExistsException(
-                        "identifier",
-                        String.format("Spatial Unit with name %s already exist in institution %s",
-                                trimmed, info.getInstitution().getName()));
-            }
-            dto.setName(trimmed);
+            dto.setName(newName.trim());
         }
         if (newType != null) {
             dto.setType(newType);

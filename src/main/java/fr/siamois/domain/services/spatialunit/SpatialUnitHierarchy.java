@@ -11,9 +11,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -31,6 +33,9 @@ public class SpatialUnitHierarchy {
     /** The system field "contient": its owner is the parent (source of the link). */
     public static final long CHILDREN_FIELD_ID = -217L;
     public static final long PARENTS_FIELD_ID = -216L;
+    /** "Commune" of a parcel or an address: its owner is the child (target); -219 is the commune's side, in no form. */
+    public static final long COMMUNE_FIELD_ID = -218L;
+    public static final long COMMUNE_CHILDREN_FIELD_ID = -219L;
     public static final RelationEndKind KIND = RelationEndKind.SPATIAL_UNIT;
 
     private static final AtomicReference<SpatialUnitHierarchy> INSTANCE = new AtomicReference<>();
@@ -166,6 +171,30 @@ public class SpatialUnitHierarchy {
     /** Makes the children of {@code parentId} exactly {@code childIds} on the system field. */
     public void setChildren(long parentId, Set<Long> childIds) {
         writer().replace(definitionId(), parentId, RelationSide.SOURCE, childIds, false);
+    }
+
+    /** The hierarchical definition of the commune of a parcel or an address (source = the commune). */
+    public long communeDefinitionId() {
+        RelationFieldIndex.Side side = fieldIndex.sides().get(COMMUNE_CHILDREN_FIELD_ID);
+        if (side == null) {
+            throw new IllegalStateException("The commune relation is not defined (changelog 2026-12-07-1)");
+        }
+        return side.definitionId();
+    }
+
+    /** {@code placeId -> communeId} for the places that have a commune. */
+    public Map<Long, Long> communeIdsOf(Collection<Long> placeIds) {
+        Map<Long, Long> out = new HashMap<>();
+        for (Object[] edge : treeQueries.parentEdges(List.of(communeDefinitionId()), KIND, placeIds)) {
+            out.put(((Number) edge[0]).longValue(), ((Number) edge[1]).longValue());
+        }
+        return out;
+    }
+
+    /** Makes the commune of the place {@code communeId}, or none when it is null. */
+    public void setCommune(long placeId, Long communeId) {
+        writer().replace(communeDefinitionId(), placeId, RelationSide.TARGET,
+                communeId == null ? Set.of() : Set.of(communeId), true);
     }
 
     private HierarchyWriter writer() {

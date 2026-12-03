@@ -61,4 +61,47 @@ public class GeoApiService {
                 })
                 .toList();
     }
+
+    /**
+     * The commune an address names: the one of that name whose postcodes include the address's, searched on
+     * geo.api.gouv.fr. Empty when there is none or when the name does not single one out (the service's search is
+     * approximate: only a commune whose name is the address's counts).
+     *
+     * @param name     the city of the address
+     * @param postcode the postcode of the address, which tells homonymous communes apart; may be blank
+     * @return the commune, with its INSEE code
+     */
+    public java.util.Optional<PlaceSuggestionDTO> findCommune(String name, String postcode) {
+        if (name == null || name.isBlank()) {
+            return java.util.Optional.empty();
+        }
+        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(BASE_URL).queryParam("nom", name.trim()).queryParam("limit", 10);
+        if (postcode != null && !postcode.isBlank()) {
+            builder.queryParam("codePostal", postcode.trim());
+        }
+        CommuneListResponse response = restTemplate.getForObject(builder.build().encode().toUri(), CommuneListResponse.class);
+        if (response == null) {
+            return java.util.Optional.empty();
+        }
+        String wanted = normalized(name);
+        List<PlaceSuggestionDTO> named = response.stream()
+                .filter(r -> r.getNom() != null && r.getCode() != null && normalized(r.getNom()).equals(wanted))
+                .map(r -> {
+                    PlaceSuggestionDTO dto = new PlaceSuggestionDTO();
+                    dto.setName(r.getNom());
+                    dto.setCode(r.getCode());
+                    dto.setSourceName("INSEE");
+                    return dto;
+                })
+                .toList();
+        return named.size() == 1 ? java.util.Optional.of(named.get(0)) : java.util.Optional.empty();
+    }
+
+    /** A name without case, accents, hyphens or apostrophes: "Saint-Étienne" and "saint etienne" are the same. */
+    static String normalized(String name) {
+        return java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9]", "");
+    }
 }
