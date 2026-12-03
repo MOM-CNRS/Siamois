@@ -64,8 +64,6 @@ public class EntityLinkGuard {
     private static final String L_RECORDING_UNITS = "des unités d'enregistrement";
 
     private static final String PREFIX = "SELECT COUNT(*) FROM ";
-    private static final String PARENT_ALONGSIDE = "fk_parent_id IN (:alongside)";
-    private static final String CHILD_ALONGSIDE = "fk_child_id IN (:alongside)";
 
     private static final Map<Kind, List<Link>> LINKS = Map.of(
             Kind.RECORDING_UNIT, List.of(
@@ -123,10 +121,12 @@ public class EntityLinkGuard {
                     new Link(L_SPECIMENS, PREFIX + "study_specimen WHERE fk_study_id = :id"),
                     new Link(L_DOCUMENTS, PREFIX + "study_document WHERE fk_study_id = :id")),
             Kind.CONTAINER, List.of(
-                    new Link("un contenant parent", PREFIX + "container WHERE container_id = :id AND fk_parent_id IS NOT NULL",
-                            PARENT_ALONGSIDE),
-                    new Link("des contenants enfants", PREFIX + "container WHERE fk_parent_id = :id",
-                            "container_id IN (:alongside)"),
+                    // The hierarchy of the containers is in relation_link: this one link covers it.
+                    new Link("des contenants parents ou enfants", PREFIX + "relation_link "
+                            + "WHERE ((source_kind = 'CONTAINER' AND source_id = :id) "
+                            + "OR (target_kind = 'CONTAINER' AND target_id = :id))",
+                            "source_kind = 'CONTAINER' AND target_kind = 'CONTAINER' "
+                                    + "AND source_id IN (:alongside) AND target_id IN (:alongside)"),
                     new Link(L_SPECIMENS, PREFIX + "specimen_container WHERE fk_container_id = :id"),
                     new Link(L_DOCUMENTS, PREFIX + "container_document WHERE fk_container_id = :id"))
     );

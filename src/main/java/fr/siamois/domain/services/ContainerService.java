@@ -48,7 +48,7 @@ import java.util.stream.Stream;
 public class ContainerService {
 
     private final EntityLinkGuard entityLinkGuard;
-    private final HierarchyCycleGuard hierarchyCycleGuard;
+    private final ContainerHierarchy hierarchy;
 
     private final ContainerRepository containerRepository;
     private final CustomFieldAnswerService customFieldAnswerService;
@@ -88,7 +88,7 @@ public class ContainerService {
                 .toList();
         Set<Long> closure = matchIds.isEmpty()
                 ? Collections.emptySet()
-                : new HashSet<>(containerRepository.findAncestorClosure(matchIds.toArray(Long[]::new)));
+                : new HashSet<>(hierarchy.ancestorClosure(matchIds));
         filters.setAncestorClosure(closure);
         filters.setMatchIds(new HashSet<>(matchIds));
         return closure;
@@ -172,16 +172,20 @@ public class ContainerService {
         }
 
         if (dto.getParentId() != null) {
-            if (entity.getId() != null) {
-                hierarchyCycleGuard.requireNoCycle(HierarchyCycleGuard.Kind.CONTAINER, dto.getParentId(), entity.getId());
-            }
             entity.setParent(containerRepository.findById(dto.getParentId())
                     .orElseThrow(() -> new IllegalArgumentException("Container parent not found: " + dto.getParentId())));
         }
         resolveUnitsOf(entity);
         identifierGenerator.generateIdentifierIfRequired(entity, containerIdentifierSpec());
         entity = containerRepository.save(entity);
-        return containerMapper.convert(entity);
+        // The parent lives on relation_link: written through the hierarchy (loop and project checks included). A DTO
+        // without a parent leaves it as it is; the parents field of the fiche is what removes it.
+        if (dto.getParentId() != null) {
+            hierarchy.setParent(entity.getId(), dto.getParentId());
+        }
+        ContainerDTO saved = containerMapper.convert(entity);
+        saved.setParentId(dto.getParentId());
+        return saved;
     }
 
     /**
@@ -280,7 +284,7 @@ public class ContainerService {
 
     /**
      * Supprime un contenant supprimé en même temps que d'autres : ses liens parent / enfants avec
-     * ceux-ci ne bloquent pas et sont retirés avec lui ; toute autre relation bloque.
+     * ceux-ci ne bloquent pas et sont retirés avec lui (le contenant supprimé emporte ses liens) ; toute autre relation bloque.
      *
      * @param id        le contenant à supprimer
      * @param alongside les contenants supprimés avec lui
@@ -298,25 +302,10 @@ public class ContainerService {
 
         EntityLinkGuard.Kind kind = EntityLinkGuard.Kind.CONTAINER;
         entityLinkGuard.requireNoLinks(kind, id, "le contenant", alongside);
-        detachFromContainersAlongside(entity, alongside);
 
         ContainerDTO idOnly = new ContainerDTO();
         idOnly.setId(id);
         customFieldAnswerService.deleteAdditionalFieldAnswers(idOnly);
         containerRepository.delete(entity);
-    }
-
-    /**
-     * Unhooks from the container its children deleted along with it (their own row holds the link; the
-     * link to its parent goes with the container's row). The sets are only iterated: Container's
-     * equals/hashCode cover its parent and children.
-     */
-    private static void detachFromContainersAlongside(Container container, Set<Long> alongside) {
-        if (alongside.isEmpty()) {
-            return;
-        }
-        container.getChildren().stream()
-                .filter(child -> alongside.contains(child.getId()))
-                .forEach(child -> child.setParent(null));
     }
 }

@@ -13,7 +13,7 @@ import org.springframework.lang.NonNull;
 public interface ContainerMapper extends Converter<Container, ContainerDTO> {
 
     @Override
-    @Mapping(target = "parentId", source = "parent.id")
+    @Mapping(target = "parentId", ignore = true)
     ContainerDTO convert(@NonNull Container source);
 
     @InheritInverseConfiguration

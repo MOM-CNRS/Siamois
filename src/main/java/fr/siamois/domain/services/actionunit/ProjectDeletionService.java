@@ -42,8 +42,6 @@ public class ProjectDeletionService {
     private static final String CO = "SELECT container_id FROM container WHERE fk_action_unit_id = :pid";
     private static final String DOC = "SELECT document_id FROM siamois_document WHERE fk_action_unit_id = :pid";
 
-    private static final String C_PARENT = "fk_parent_id";
-    private static final String C_CHILD = "fk_child_id";
     private static final String C_RU = "fk_recording_unit_id";
     private static final String C_PHASE = "fk_phase_id";
     private static final String C_SPECIMEN = "fk_specimen_id";
@@ -61,7 +59,6 @@ public class ProjectDeletionService {
     }
 
     private static final List<Cross> CROSS_LINKS = List.of(
-            new Cross("la hiérarchie des contenants", "container", "container_id", CO, C_PARENT, CO),
             new Cross("des phases", "recording_unit_phase", C_RU, RU, C_PHASE, PH),
             new Cross("des phases (mobiliers)", "specimen_phase", C_SPECIMEN, SP, C_PHASE, PH),
             new Cross("des contenants (mobiliers)", "specimen_container", C_SPECIMEN, SP, C_CONTAINER, CO),
@@ -186,8 +183,6 @@ public class ProjectDeletionService {
         for (LinkDeletion deletion : LINK_DELETIONS) {
             entityManager.createNativeQuery(deletion.sql()).setParameter("pid", projectId).executeUpdate();
         }
-        entityManager.createNativeQuery("UPDATE container SET fk_parent_id = NULL WHERE container_id IN (" + CO + ")")
-                .setParameter("pid", projectId).executeUpdate();
         entityManager.flush();
         entityManager.clear();
 

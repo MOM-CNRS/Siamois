@@ -36,8 +36,14 @@ public class Container extends TraceableEntity {
     @FieldCode
     public static final String TYPE_FIELD = "SIAC.TYPE";
 
-    @OneToMany(mappedBy = "parent", fetch = FetchType.LAZY)
+    /**
+     * Not persisted: the hierarchy of the containers lives on relation_link (see ContainerHierarchy). The parent only
+     * carries what a save asks for (and what the identifier format reads of it).
+     */
+    @jakarta.persistence.Transient
     @JsonIgnore
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
     private Set<Container> children = new HashSet<>();
 
     // The inverse of Specimen.containers, mapped only so a container list can sort and filter on its
@@ -61,9 +67,10 @@ public class Container extends TraceableEntity {
     @JoinColumn(name = "fk_action_unit_id")
     protected ActionUnit actionUnit;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "fk_parent_id", referencedColumnName = "container_id")
+    @jakarta.persistence.Transient
     @JsonIgnore
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
     private Container parent;
 
     @Id
