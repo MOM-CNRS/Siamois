@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!-- The hierarchy of the containers is on relation_link (2026-12-09-1): the parent column and its audit column go,
+         without migration of the audit. -->
+    <changeSet id="2026-12-09-2-drop-container-parent" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DO $do$
+            DECLARE v_missing integer;
+            BEGIN
+                IF EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_schema = 'public' AND table_name = 'container' AND column_name = 'fk_parent_id') THEN
+                    SELECT count(*) INTO v_missing FROM public.container c
+                    WHERE c.fk_parent_id IS NOT NULL
+                      AND NOT EXISTS (SELECT 1 FROM public.relation_link l
+                                      WHERE l.source_kind = 'CONTAINER' AND l.target_kind = 'CONTAINER'
+                                        AND l.source_id = c.fk_parent_id AND l.target_id = c.container_id);
+                    RAISE NOTICE 'Dropping container.fk_parent_id: % parents are not in relation_link', v_missing;
+                END IF;
+            END
+            $do$;
+            ALTER TABLE public.container DROP COLUMN IF EXISTS fk_parent_id;
+            ALTER TABLE public.container_aud DROP COLUMN IF EXISTS fk_parent_id;
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

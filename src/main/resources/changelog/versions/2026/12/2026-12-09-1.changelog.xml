@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!--
+    Lot 6 (containers, same model as the finds' and the units'): the hierarchy of the containers ("fait partie de" -610 /
+    "contient" -611) as a simple, hierarchical relation on relation_link, replacing the column container.fk_parent_id.
+    Source = parent, target = child. A container has at most one parent (target_max = 1). Every changeSet can run
+    again without effect.
+    -->
+
+    <changeSet id="2026-12-09-1-container-hierarchy-system-fields" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.custom_field (custom_field_id, answer_type, label, is_system_field, value_binding, field_code)
+            SELECT v.id, 'SELECT_MULTIPLE_CONTAINER', v.label, true, v.binding, v.code
+            FROM (VALUES (-610, 'common.field.parents', 'parents', 'SIAC.PARENTS'),
+                         (-611, 'common.field.children', 'children', 'SIAC.CHILDREN'))
+                 AS v(id, label, binding, code)
+            WHERE NOT EXISTS (SELECT 1 FROM public.custom_field f WHERE f.custom_field_id = v.id);
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-09-1-container-hierarchy-definition" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.relation_definition (fk_source_field_id, fk_target_field_id, kind, is_symmetric, is_hierarchical)
+            SELECT -611, -610, 'SIMPLE', false, true
+            WHERE NOT EXISTS (SELECT 1 FROM public.relation_definition WHERE fk_source_field_id = -611);
+
+            DO $do$
+            DECLARE
+                v_def  bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -611);
+                v_rule bigint;
+            BEGIN
+                SELECT relation_rule_id INTO v_rule FROM public.relation_rule
+                WHERE fk_relation_definition_id = v_def AND fk_institution_id IS NULL AND fk_action_unit_id IS NULL;
+                IF v_rule IS NULL THEN
+                    INSERT INTO public.relation_rule (fk_relation_definition_id, no_cycle, target_max)
+                    VALUES (v_def, true, 1) RETURNING relation_rule_id INTO v_rule;
+                    INSERT INTO public.relation_rule_kind (fk_relation_rule_id, side, kind)
+                    VALUES (v_rule, 'SOURCE', 'CONTAINER'), (v_rule, 'TARGET', 'CONTAINER');
+                END IF;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+
+    <!-- The takeover. A container belongs to one project: rows between two projects, on a container with no project or
+         on a loop are counted and not taken over. -->
+    <changeSet id="2026-12-09-1-container-hierarchy-takeover" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DO $do$
+            DECLARE
+                v_def bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -611);
+                v_inserted integer; v_total integer; v_skipped integer;
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                               WHERE table_schema = 'public' AND table_name = 'container' AND column_name = 'fk_parent_id') THEN
+                    RAISE NOTICE 'Container hierarchy: no old column to take over';
+                    RETURN;
+                END IF;
+                SELECT count(*) INTO v_total FROM public.container WHERE fk_parent_id IS NOT NULL;
+                INSERT INTO public.relation_link (fk_relation_definition_id, fk_institution_id, fk_action_unit_id,
+                                                  source_kind, source_id, target_kind, target_id, uncertain, simple)
+                SELECT v_def, c.fk_institution_id, c.fk_action_unit_id,
+                       'CONTAINER', c.fk_parent_id, 'CONTAINER', c.container_id, false, true
+                FROM public.container c
+                JOIN public.container p ON p.container_id = c.fk_parent_id
+                WHERE c.fk_action_unit_id IS NOT NULL
+                  AND c.fk_action_unit_id = p.fk_action_unit_id
+                  AND c.fk_institution_id = p.fk_institution_id
+                  AND c.fk_parent_id <> c.container_id
+                ON CONFLICT DO NOTHING;
+                GET DIAGNOSTICS v_inserted = ROW_COUNT;
+                v_skipped := v_total - (SELECT count(*) FROM public.relation_link WHERE fk_relation_definition_id = v_def);
+                RAISE NOTICE 'Container hierarchy: % rows in the old column, % taken over now, % not taken over (two projects, no project or loop)',
+                    v_total, v_inserted, v_skipped;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>
