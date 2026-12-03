@@ -18,9 +18,8 @@ import java.util.Map;
 @Service
 public class HierarchyCycleGuard {
 
-    /** Entity kinds that have a parent/child hierarchy of their own (the units' one is on relation_link, checked by RelationLinkService). */
+    /** Entity kinds that have a parent/child hierarchy of their own (the units' and finds' one is on relation_link, checked by RelationLinkService). */
     public enum Kind {
-        SPECIMEN,
         SPATIAL_UNIT,
         CONTAINER
     }
@@ -29,7 +28,6 @@ public class HierarchyCycleGuard {
 
     /** The edges of each hierarchy as a {@code (parent_id, child_id)} table. */
     private static final Map<Kind, String> EDGES = Map.of(
-            Kind.SPECIMEN, "SELECT fk_parent_id AS parent_id, fk_child_id AS child_id FROM specimen_hierarchy",
             Kind.SPATIAL_UNIT, "SELECT fk_parent_id AS parent_id, fk_child_id AS child_id FROM spatial_hierarchy",
             Kind.CONTAINER, "SELECT fk_parent_id AS parent_id, container_id AS child_id FROM container "
                     + "WHERE fk_parent_id IS NOT NULL");

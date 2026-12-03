@@ -1,7 +1,9 @@
 package fr.siamois.infrastructure.database.repositories.specs;
 
 import fr.siamois.domain.models.form.customfieldanswer.basetypes.CustomFieldAnswerText;
+import fr.siamois.domain.models.relation.RelationEndKind;
 import fr.siamois.domain.models.specimen.Specimen;
+import fr.siamois.domain.services.specimen.SpecimenHierarchy;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
@@ -63,7 +65,7 @@ public class SpecimenSpec {
 
     @NonNull
     public static Specification<Specimen> unitIsRoot() {
-        return ((root, query, criteriaBuilder) -> criteriaBuilder.isEmpty(root.get("parents")));
+        return RelationLinkSpecs.hasNoParent(SpecimenHierarchy::definitionIdsOf, RelationEndKind.SPECIMEN);
     }
 
     @NonNull

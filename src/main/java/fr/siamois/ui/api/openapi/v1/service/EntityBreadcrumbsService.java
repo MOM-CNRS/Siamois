@@ -334,9 +334,15 @@ public class EntityBreadcrumbsService {
     }
 
     private List<Long> findParents(Long id) {
-        return entityManager.createQuery(
-                        "select p.id from Specimen s join s.parents p where s.id = :id order by p.id", Long.class)
+        // The hierarchy of the finds lives on relation_link: parents = sources of the links to this find.
+        @SuppressWarnings("unchecked")
+        List<Number> ids = entityManager.createNativeQuery(
+                        "SELECT DISTINCT l.source_id FROM relation_link l WHERE l.fk_relation_definition_id IN "
+                                + "(SELECT d.relation_definition_id FROM relation_definition d WHERE d.is_hierarchical AND d.kind = 'SIMPLE') "
+                                + "AND l.target_kind = 'SPECIMEN' AND l.source_kind = 'SPECIMEN' "
+                                + "AND l.target_id = :id ORDER BY l.source_id")
                 .setParameter("id", id).getResultList();
+        return ids.stream().map(Number::longValue).toList();
     }
 
     private List<Long> containerParent(Long id) {

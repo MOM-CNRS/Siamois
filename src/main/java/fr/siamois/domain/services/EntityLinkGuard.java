@@ -80,10 +80,12 @@ public class EntityLinkGuard {
                     new Link(L_PHASES, PREFIX + "recording_unit_phase WHERE fk_recording_unit_id = :id"),
                     new Link(L_STUDIES, PREFIX + "study_recording_unit WHERE fk_recording_unit_id = :id")),
             Kind.SPECIMEN, List.of(
-                    new Link("des mobiliers parents", PREFIX + "specimen_hierarchy WHERE fk_child_id = :id",
-                            PARENT_ALONGSIDE),
-                    new Link("des mobiliers enfants", PREFIX + "specimen_hierarchy WHERE fk_parent_id = :id",
-                            CHILD_ALONGSIDE),
+                    // The hierarchy of the finds is in relation_link too: this one link covers it.
+                    new Link("des fiches reliées (hiérarchie ou autre relation)", PREFIX + "relation_link "
+                            + "WHERE ((source_kind = 'SPECIMEN' AND source_id = :id) "
+                            + "OR (target_kind = 'SPECIMEN' AND target_id = :id))",
+                            "source_kind = 'SPECIMEN' AND target_kind = 'SPECIMEN' "
+                                    + "AND source_id IN (:alongside) AND target_id IN (:alongside)"),
                     new Link("des mouvements", PREFIX + "specimen_movement WHERE fk_specimen_id = :id"),
                     new Link(L_DOCUMENTS, PREFIX + "specimen_document WHERE fk_specimen_id = :id"),
                     new Link(L_CONTAINERS, PREFIX + "specimen_container WHERE fk_specimen_id = :id"),

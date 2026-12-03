@@ -14,7 +14,6 @@ import fr.siamois.domain.models.specimen.Specimen;
 import fr.siamois.domain.models.vocabulary.Concept;
 import fr.siamois.domain.services.ArkEntityService;
 import fr.siamois.domain.services.EntityLinkGuard;
-import fr.siamois.domain.services.HierarchyCycleGuard;
 import fr.siamois.domain.services.form.CustomFieldAnswerService;
 import fr.siamois.domain.services.identifier.EntityIdentifierGenerator;
 import fr.siamois.domain.services.identifier.IdentifierGenerationSpec;
@@ -39,7 +38,6 @@ import fr.siamois.mapper.SpecimenMapper;
 import fr.siamois.mapper.SpecimenSummaryMapper;
 import fr.siamois.ui.viewmodel.fieldanswer.CustomFieldAnswerViewModel;
 import fr.siamois.utils.context.ExecutionContextHolder;
-import fr.siamois.utils.HierarchyUtils;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -60,7 +58,7 @@ import java.util.stream.Collectors;
 public class SpecimenService implements ArkEntityService {
 
     private final EntityLinkGuard entityLinkGuard;
-    private final HierarchyCycleGuard hierarchyCycleGuard;
+    private final SpecimenHierarchy hierarchy;
 
     private final SpecimenRepository specimenRepository;
     private final CustomFieldAnswerService customFieldAnswerService;
@@ -106,65 +104,31 @@ public class SpecimenService implements ArkEntityService {
         if (specimen.getChildren() == null) {
             return;
         }
-
-        Set<Long> incomingIds = specimen.getChildren().stream()
-                .filter(c -> c != null && c.getId() != null)
-                .map(Specimen::getId)
-                .collect(Collectors.toSet());
-
-        managedSpecimen.getChildren().removeIf(child -> !incomingIds.contains(child.getId()));
-
-        Set<Long> addedIds = incomingIds.stream()
-                .filter(id -> managedSpecimen.getChildren().stream().noneMatch(c -> c.getId().equals(id)))
-                .collect(Collectors.toSet());
-        hierarchyCycleGuard.requireNoCycleThrough(HierarchyCycleGuard.Kind.SPECIMEN,
-                managedSpecimen.getId(), Set.of(), addedIds);
-
-        for (Long id : incomingIds) {
-            boolean alreadyPresent = managedSpecimen.getChildren().stream()
-                    .anyMatch(c -> c.getId().equals(id));
-            if (!alreadyPresent) {
-                Specimen child = specimenRepository.findById(id)
-                        .orElseThrow(() -> new IllegalArgumentException("Child not found: " + id));
-                managedSpecimen.getChildren().add(child);
-            }
-        }
+        Set<Long> incomingIds = idsOf(specimen.getChildren());
+        requireAllExist(incomingIds, "Child");
+        if (managedSpecimen.getId() == null) return; // not persisted: no link yet
+        hierarchy.setChildren(managedSpecimen.getId(), incomingIds);
     }
 
     private void setupParents(Specimen specimen, Specimen managedSpecimen) {
         if (specimen.getParents() == null) {
             return;
         }
+        Set<Long> incomingIds = idsOf(specimen.getParents());
+        requireAllExist(incomingIds, "Parent");
+        if (managedSpecimen.getId() == null) return; // not persisted: no link yet
+        hierarchy.setParents(managedSpecimen.getId(), incomingIds);
+    }
 
-        Set<Specimen> currentParents = new HashSet<>(managedSpecimen.getParents());
-        Set<Specimen> newParents = new HashSet<>();
+    private static Set<Long> idsOf(Set<Specimen> specimens) {
+        return specimens.stream().filter(c -> c != null && c.getId() != null).map(Specimen::getId)
+                .collect(Collectors.toSet());
+    }
 
-        for (Specimen parentRef : specimen.getParents()) {
-            Specimen parent = specimenRepository.findById(parentRef.getId())
-                    .orElseThrow(() -> new IllegalArgumentException("Parent not found: " + parentRef.getId()));
-            newParents.add(parent);
+    private void requireAllExist(Set<Long> ids, String what) {
+        if (!ids.isEmpty() && specimenRepository.countByIdIn(ids) != ids.size()) {
+            throw new IllegalArgumentException(what + " not found: " + ids);
         }
-
-        hierarchyCycleGuard.requireNoCycleThrough(HierarchyCycleGuard.Kind.SPECIMEN, managedSpecimen.getId(),
-                newParents.stream().filter(p -> !currentParents.contains(p)).map(Specimen::getId).collect(Collectors.toSet()),
-                Set.of());
-
-        for (Specimen parent : newParents) {
-            if (!currentParents.contains(parent)) {
-                parent.getChildren().add(managedSpecimen);
-                specimenRepository.save(parent);
-            }
-        }
-
-        for (Specimen parent : currentParents) {
-            if (!newParents.contains(parent)) {
-                parent.getChildren().remove(managedSpecimen);
-                specimenRepository.save(parent);
-            }
-        }
-
-        managedSpecimen.getParents().clear();
-        managedSpecimen.getParents().addAll(newParents);
     }
 
     private <T> void synchronizeCollection(Collection<T> managedCollection, Collection<T> newCollection) {
@@ -259,8 +223,6 @@ public class SpecimenService implements ArkEntityService {
         Specimen specimen = specimenMapper.invertConvert(toSave);
 
         Specimen managedSpecimen = newOrGetSpecimen(specimen);
-        setupParents(specimen, managedSpecimen);
-        setupChilds(specimen, managedSpecimen);
         setupOtherFields(specimen, managedSpecimen);
         attachManagedAssociations(specimen, managedSpecimen);
         identifierGenerator.generateIdentifierIfRequired(managedSpecimen, specimenIdentifierSpec());
@@ -272,8 +234,12 @@ public class SpecimenService implements ArkEntityService {
         // Sauvegarder l'entité Specimen
         Specimen savedSpecimen = specimenRepository.save(managedSpecimen);
 
+        // The hierarchy lives on relation_link: written once the find has its id
+        setupParents(specimen, savedSpecimen);
+        setupChilds(specimen, savedSpecimen);
+
         // Convertir l'entité sauvegardée en SpecimenDTO et la retourner
-        return specimenMapper.convert(savedSpecimen);
+        return toDto(savedSpecimen);
     }
 
     /**
@@ -417,7 +383,7 @@ public class SpecimenService implements ArkEntityService {
         assertWritePermission((SpecimenDTO) abstractEntityDTO);
         Specimen specimen = specimenMapper.invertConvert((SpecimenDTO) abstractEntityDTO);
         Specimen saved = specimenRepository.save(specimen);
-        return specimenMapper.convert(saved);
+        return toDto(saved);
     }
 
     /**
@@ -447,7 +413,7 @@ public class SpecimenService implements ArkEntityService {
     @Transactional(readOnly = true)
     public SpecimenDTO findById(Long id) {
         Specimen specimen = specimenRepository.findById(id, Specimen.class).orElse(null);
-        return specimen != null ? specimenMapper.convert(specimen) : null;
+        return specimen != null ? toDto(specimen) : null;
     }
 
     /**
@@ -466,7 +432,7 @@ public class SpecimenService implements ArkEntityService {
         if (specimenEntity == null) {
             return Optional.empty();
         }
-        SpecimenDTO dto = specimenMapper.convert(specimenEntity);
+        SpecimenDTO dto = toDto(specimenEntity);
         InstitutionDTO inst = dto.getCreatedByInstitution();
         if (inst == null || inst.getId() == null || !accessibleInstitutionIds.contains(inst.getId())) {
             return Optional.empty();
@@ -518,7 +484,7 @@ public class SpecimenService implements ArkEntityService {
                 institutionId, fullIdentifier, typeIds, global, langCode, pageable
         );
 
-        return specimenPage.map(specimenMapper::convert);
+        return toDtos(specimenPage);
     }
 
 
@@ -577,11 +543,10 @@ public class SpecimenService implements ArkEntityService {
                 ? SpecimenFindSortSql.fromApiSortParam(apiSortParam)
                 : SpecimenFindSortSql.fromSpringSort(pageable.getSort());
         Pageable pageWithoutSort = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
-        return specimenRepository
+        return toDtos(specimenRepository
                 .findAllByInstitutionAndRecordingUnitIdAndByFullIdentifierContainingAndByTypesAndByGlobalContaining(
                         institutionId, recordingUnitId, fullIdentifier, typeIds, global, langCode, orderBy,
-                        pageWithoutSort)
-                .map(specimenMapper::convert);
+                        pageWithoutSort));
     }
 
 
@@ -598,7 +563,7 @@ public class SpecimenService implements ArkEntityService {
                 spatialUnitId, fullIdentifier, typeIds, global, langCode, pageable
         );
 
-        return specimenPage.map(specimenMapper::convert);
+        return toDtos(specimenPage);
     }
 
 
@@ -615,7 +580,7 @@ public class SpecimenService implements ArkEntityService {
                 actionUnitId, fullIdentifier, typeIds, global, langCode, pageable
         );
 
-        return specimenPage.map(specimenMapper::convert);
+        return toDtos(specimenPage);
     }
 
 
@@ -660,10 +625,10 @@ public class SpecimenService implements ArkEntityService {
         return specimenRepository
                 .findFirstByRecordingUnitIdAndCreationTimeAfterOrderByCreationTimeAsc(
                         recordingUnit.getId(), current.getCreationTime())
-                .map(specimenMapper::convert)
+                .map(this::toDto)
                 .orElseGet(() -> specimenRepository
                         .findFirstByRecordingUnitIdOrderByCreationTimeAsc(recordingUnit.getId())
-                        .map(specimenMapper::convert)
+                        .map(this::toDto)
                         .orElseThrow(() -> new ActionUnitNotFoundException("No ActionUnit found for institution " + recordingUnit.getId()))
                 );
     }
@@ -681,10 +646,10 @@ public class SpecimenService implements ArkEntityService {
         return specimenRepository
                 .findFirstByRecordingUnitIdAndCreationTimeBeforeOrderByCreationTimeDesc(
                         recordingUnit.getId(), current.getCreationTime())
-                .map(specimenMapper::convert)
+                .map(this::toDto)
                 .orElseGet(() -> specimenRepository
                         .findFirstByRecordingUnitIdOrderByCreationTimeDesc(recordingUnit.getId())
-                        .map(specimenMapper::convert)
+                        .map(this::toDto)
                         .orElseThrow(() -> new ActionUnitNotFoundException("No ActionUnit found for institution " + recordingUnit.getId()))
                 );
     }
@@ -701,7 +666,7 @@ public class SpecimenService implements ArkEntityService {
 
         unit.setValidationStatus(unit.getValidationStatus().nextInCycle());
 
-        return specimenMapper.convert(specimenRepository.save(unit));
+        return toDto(specimenRepository.save(unit));
     }
 
     public List<SpecimenSummaryDTO> findAllByActionUnit(@NotNull Long recordingUnitId) {
@@ -754,7 +719,6 @@ public class SpecimenService implements ArkEntityService {
         }
 
         entityLinkGuard.requireNoLinks(EntityLinkGuard.Kind.SPECIMEN, specimenId, "le mobilier", alongside);
-        HierarchyUtils.detachFrom(specimen, Specimen::getParents, Specimen::getChildren, Specimen::getId, alongside);
 
         if (specimen.getAuthors() != null) {
             specimen.getAuthors().clear();
@@ -776,7 +740,7 @@ public class SpecimenService implements ArkEntityService {
 
         Page<Specimen> res = findAllExactMatchFirst(specs, pageable, filters);
 
-        return res.map(specimenMapper::convert);
+        return toDtos(res);
     }
 
     public Page<SpecimenDTO> searchSpecimenInRecordingUnit(InstitutionDTO institutionDTO,
@@ -786,7 +750,7 @@ public class SpecimenService implements ArkEntityService {
         specs = specs.and(SpecimenSpec.specimenInRecordingUnit(recordingUnitDTO.getId()));
         Page<Specimen> res = findAllExactMatchFirst(specs, pageable, filters);
 
-        return res.map(specimenMapper::convert);
+        return toDtos(res);
     }
 
     public Page<SpecimenDTO> searchSpecimenInActionUnit(InstitutionDTO institutionDTO,
@@ -796,7 +760,7 @@ public class SpecimenService implements ArkEntityService {
         specs = specs.and(SpecimenSpec.specimenInActionUnit(actionUnitDTO.getId()));
         Page<Specimen> res = findAllExactMatchFirst(specs, pageable, filters);
 
-        return res.map(specimenMapper::convert);
+        return toDtos(res);
     }
 
     /**
@@ -878,7 +842,7 @@ public class SpecimenService implements ArkEntityService {
                 .toList();
         Set<Long> closure = matchIds.isEmpty()
                 ? Collections.emptySet()
-                : new HashSet<>(specimenRepository.findAncestorClosure(matchIds.toArray(Long[]::new)));
+                : new HashSet<>(hierarchy.ancestorClosure(matchIds));
         filters.setAncestorClosure(closure);
         filters.setMatchIds(new HashSet<>(matchIds));
         return closure;
@@ -895,10 +859,7 @@ public class SpecimenService implements ArkEntityService {
     public void copyRelations(long sourceId, long copyId) {
         Specimen source = requireSpecimenEntity(sourceId);
         Specimen copy = requireSpecimenEntity(copyId);
-        source.getParents().forEach(parent -> {
-            parent.getChildren().add(copy);
-            copy.getParents().add(parent);
-        });
+        hierarchy.setParents(copyId, hierarchy.parentIdsOf(sourceId));
         copy.getContainers().addAll(source.getContainers());
         copy.getPhases().addAll(source.getPhases());
         specimenRepository.save(copy);
@@ -910,5 +871,53 @@ public class SpecimenService implements ArkEntityService {
     private Specimen requireSpecimenEntity(long id) {
         return specimenRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Mobilier introuvable: " + id));
+    }
+
+    /** A find as a DTO, its parents and children read on relation_link. */
+    private SpecimenDTO toDto(Specimen specimen) {
+        SpecimenDTO dto = specimenMapper.convert(specimen);
+        if (dto != null) hydrateHierarchy(List.of(dto));
+        return dto;
+    }
+
+    /** A page of finds as DTOs: the parents and children of the whole page in two queries. */
+    private Page<SpecimenDTO> toDtos(Page<Specimen> page) {
+        Page<SpecimenDTO> out = page.map(specimenMapper::convert);
+        hydrateHierarchy(out.getContent());
+        return out;
+    }
+
+    private void hydrateHierarchy(List<SpecimenDTO> dtos) {
+        List<Long> ids = dtos.stream().filter(Objects::nonNull).map(SpecimenDTO::getId).filter(Objects::nonNull).toList();
+        if (ids.isEmpty()) return;
+        Map<Long, Set<Long>> parents = groupByOwner(hierarchy.systemParentEdges(ids));
+        Map<Long, Set<Long>> children = groupByOwner(hierarchy.systemChildEdges(ids));
+        Set<Long> related = new HashSet<>();
+        parents.values().forEach(related::addAll);
+        children.values().forEach(related::addAll);
+        Map<Long, SpecimenSummaryDTO> summaries = new HashMap<>();
+        if (!related.isEmpty()) {
+            specimenRepository.findAllById(related).forEach(sp -> summaries.put(sp.getId(), specimenSummaryMapper.convert(sp)));
+        }
+        for (SpecimenDTO dto : dtos) {
+            if (dto == null || dto.getId() == null) continue;
+            dto.setParents(summariesOf(parents.get(dto.getId()), summaries));
+            dto.setChildren(summariesOf(children.get(dto.getId()), summaries));
+        }
+    }
+
+    private static Set<SpecimenSummaryDTO> summariesOf(Set<Long> ids, Map<Long, SpecimenSummaryDTO> summaries) {
+        Set<SpecimenSummaryDTO> out = new HashSet<>();
+        if (ids != null) ids.forEach(id -> { if (summaries.get(id) != null) out.add(summaries.get(id)); });
+        return out;
+    }
+
+    /** {@code [ownerId, otherId]} rows grouped by owner. */
+    private static Map<Long, Set<Long>> groupByOwner(List<Object[]> edges) {
+        Map<Long, Set<Long>> out = new HashMap<>();
+        for (Object[] edge : edges) {
+            out.computeIfAbsent(((Number) edge[0]).longValue(), k -> new HashSet<>()).add(((Number) edge[1]).longValue());
+        }
+        return out;
     }
 }
