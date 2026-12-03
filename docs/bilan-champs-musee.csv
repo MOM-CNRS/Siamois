@@ -1,0 +1,429 @@
+﻿Identifiant;Module du cahier;Champ;Table(s) du classeur;Affectation proposée;Écart avec le classeur;Motif de l’écart;Statut;Nature;Détail de la nature;Fonctionnalité associée;Colonne(s) du Référentiel;Modèle d’export;Correspondance Référentiel
+mn0035;Annuaire (personnes et organisations);Type de personne;Hors base;Annuaire (hors base);;;ENTITE;Vocabulaire;Liste des types de contact (vocabulaire de l’annuaire);Annuaire (personnes/organisations);;;nouveau
+mn0036;Annuaire (personnes et organisations);Informations biographiques;Hors base;Annuaire (hors base);;;ENTITE;Fonctionnalité;Module Annuaire (contacts);Annuaire (personnes/organisations);;;nouveau
+mn0037;Annuaire (personnes et organisations);Historique des affectations;Hors base;Annuaire (hors base);;;ENTITE;Fonctionnalité;Module Annuaire (contacts);Annuaire (personnes/organisations);;;nouveau
+mn0038;Annuaire (personnes et organisations);Code GAM de l'établissement;Hors base;Annuaire (hors base);;;ENTITE;Fonctionnalité;Module Annuaire (contacts);Annuaire (personnes/organisations);;;nouveau
+mn0039;Opération et « Collection »;Date de présentation en commission d'acquisition;Projet_Hierarchie;Projet (type Collection);Oui;Attributs de la collection elle-même, pas du lien parent-enfant de TBL_Projet_Hierarchie.;CHAMP;Donnée;;;;;nouveau
+mn0040;Opération et « Collection »;Avis de la commission d'acquisition;Projet_Hierarchie;Projet (type Collection);Oui;Attributs de la collection elle-même, pas du lien parent-enfant de TBL_Projet_Hierarchie.;CHAMP;Donnée;;;;;nouveau
+mn0041;Opération et « Collection »;Date de l'arrêté d'affectation;Projet_Document,Projet_Hierarchie;Projet (type Collection);Oui;Attributs de la collection elle-même, pas du lien parent-enfant de TBL_Projet_Hierarchie.;CHAMP;Donnée;;;;;nouveau
+mn0042;Opération et « Collection »;Numéro de l'arrêté d'affectation;Projet_Document,Projet_Hierarchie;Projet (type Collection);Oui;Attributs de la collection elle-même, pas du lien parent-enfant de TBL_Projet_Hierarchie.;CHAMP;Donnée;;;;;nouveau
+mn0043;Opération et « Collection »;Transcription de l'inventaire;projet;Projet;;;CHAMP;Donnée;;;;;nouveau
+mn0044;Opération et « Collection »;Datation absolue;projet;Étude (type Datation);Oui;Une datation est une étude liée à un mobilier (types carbone 14, dendrochronologie déjà dans le gabarit), pas un attribut du projet.;TYPE;Donnée;;Bloc répétable;chronologie_OA;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0045;Opération et « Collection »;Type de datation;projet,mobilier;Étude (type Datation);Oui;Une datation est une étude liée à un mobilier (types carbone 14, dendrochronologie déjà dans le gabarit), pas un attribut du projet.;TYPE;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;Bloc répétable;;;nouveau
+mn0046;Opération et « Collection »;Bien lié à la datation;projet;Étude (type Datation);Oui;Une datation est une étude liée à un mobilier (types carbone 14, dendrochronologie déjà dans le gabarit), pas un attribut du projet.;TYPE;Donnée;;Bloc répétable;;;nouveau
+mn0047;Opération et « Collection »;Date de l'analyse de datation;projet;Étude (type Datation);Oui;Une datation est une étude liée à un mobilier (types carbone 14, dendrochronologie déjà dans le gabarit), pas un attribut du projet.;TYPE;Donnée;;Bloc répétable;;;nouveau
+mn0048;Opération et « Collection »;Commentaire sur la datation;projet,mobilier;Étude (type Datation);Oui;Une datation est une étude liée à un mobilier (types carbone 14, dendrochronologie déjà dans le gabarit), pas un attribut du projet.;TYPE;Donnée;;Bloc répétable;;;nouveau
+mn0052;Opération et « Collection »;Propriétaire du terrain;lieu;Projet;;;TYPE;Donnée;;Bloc répétable;adresse_postale_proprietaire, proprietaire_parcelle;Hors modèle : Liste des parcelles et propriétaires (III-5);proche
+mn0049;Opération et « Collection »;Mobilier versé;projet;Projet;;;CHAMP;Donnée;;;versement_objet-lot;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0050;Opération et « Collection »;Commentaire sur le versement du mobilier;projet;Projet;;;CHAMP;Donnée;;;;;nouveau
+mn0051;Opération et « Collection »;Observations liées à la gestion du mobilier;projet;Projet;;;CHAMP;Donnée;;;;;nouveau
+mn0053;Site (entité archéologique);Références cadastrales du site;lieu;Lieu;;;EXISTANT;Donnée;;;Références cadastrales ou carte Shom, identifiant_parcelle;Hors modèle : Fiche signalétique;proche
+mn0054;Site (entité archéologique);Commune du site;lieu,Lieu_Hierarchie;Lieu;;;EXISTANT;Donnée;;;nom_commune_OA, numero_INSEE_commune_OA;Intégré (colonne alimentée par un champ existant);proche
+mn0055;Site (entité archéologique);Description du site;lieu;Lieu;;;CHAMP;Donnée;;;;;nouveau
+mn0056;Site (entité archéologique);Interprétation du site;lieu;Lieu;;;CHAMP;Donnée;;;interpretations_concernees_OA;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0057;Site (entité archéologique);Période du site;lieu;Lieu;;;CHAMP;Donnée;;;chronologie_OA;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0058;Site (entité archéologique);Circonstances de la découverte du site;lieu;Lieu;;;CHAMP;Donnée;;;;;nouveau
+mn0059;Site (entité archéologique);Relation entre sites;Lieu_Hierarchie;Lieu;;;LIEN;Donnée;;Relation configurable;;;nouveau
+mn0060;Site (entité archéologique);Opérations du site;Projet_Lieu;Lieu;;;EXISTANT;Donnée;;;Localisation de l’opération;Hors modèle : Fiche signalétique;proche
+mn0062;Unité d'enregistrement;Relation entre unités d'enregistrement;stratigraphie,UE_Hierarchie;UE;;;EXISTANT;Donnée;;;type_relation_UE;Intégré (colonne alimentée par un champ existant);proche
+mn0061;Unité d'enregistrement;Type d'unité d'enregistrement;enregistrement;UE;;;EXISTANT;Donnée;;;type_UE;Intégré (colonne alimentée par un champ existant);exact
+mn0063;Localisation et conditionnement;Emplacement de conservation;contenant;Contenant;;;EXISTANT;Donnée;;;lieu_de_conservation;Intégré (colonne alimentée par un champ existant);proche
+mn0066;Localisation et conditionnement;Historique des emplacements du contenant;contenant,mouvement;Contenant;;;LIEN;Fonctionnalité;Historique des localisations;Historique de localisation (lien mobilier↔lieu/contenant daté);;;nouveau
+mn0064;Localisation et conditionnement;Nature du contenant;contenant;Contenant;;;EXISTANT;Donnée;;;type-taille_contenant;Hors modèle : Inventaire des contenants (III-4);proche
+mn0065;Localisation et conditionnement;Poids du contenant;contenant;Contenant;;;EXISTANT;Donnée;;;poids_contenant;Hors modèle : Inventaire des contenants (III-4);exact
+mn0067;Mobilier – onglet Général;Localisation permanente;mouvement,Mobilier_Contenant;Mobilier (storageLocation existant);Oui;"C’est le lieu de conservation de la fiche ; TBL_mouvement ne sert qu’à l’historique.";EXISTANT;Donnée;;;lieu_de_conservation;Intégré (colonne alimentée par un champ existant);proche
+mn0070;Mobilier – onglet Général;Contenant temporaire;mouvement,Mobilier_Contenant;Mobilier (état courant) + lien d’historique;Oui;État courant de la fiche avant d’être de l’historique.;LIEN;Donnée;;Historique de localisation (lien mobilier↔lieu/contenant daté);;;nouveau
+mn0073;Mobilier – onglet Général;Mise en dépôt dans une structure tierce;mobilier;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0074;Mobilier – onglet Général;Commentaire relatif à la localisation;mouvement;Mobilier;;;LIEN;Donnée;;Historique de localisation (lien mobilier↔lieu/contenant daté);;;nouveau
+mn0075;Mobilier – onglet Général;Opération de provenance;mobilier;Mobilier;;;EXISTANT;Donnée;;;code_OA_NAT;Intégré (colonne alimentée par un champ existant);proche
+mn0076;Mobilier – onglet Général;Commune de provenance;mobilier;Mobilier;;;EXISTANT;Donnée;;;nom_commune_OA;Intégré (colonne alimentée par un champ existant);proche
+mn0077;Mobilier – onglet Général;Site de provenance;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0099;Mobilier – onglet Général;Nombre d'éléments vus;mobilier,study;Mobilier;;;TYPE;Donnée;;"Valeur historisée; historisé";;;nouveau
+mn0126;Mobilier – onglet Général;Longueur;mobilier,definition_de_mesure;Mobilier (mesure SIAMD.TYPE existante);Oui;"Longueur, largeur, hauteur, épaisseur et diamètre existent déjà comme types de mesure ; TBL_definition_de_mesure n’est pas une table de champs.";EXISTANT;Donnée;;;;;nouveau
+mn0127;Mobilier – onglet Général;Largeur;mobilier,definition_de_mesure;Mobilier (mesure SIAMD.TYPE existante);Oui;"Longueur, largeur, hauteur, épaisseur et diamètre existent déjà comme types de mesure ; TBL_definition_de_mesure n’est pas une table de champs.";EXISTANT;Donnée;;;;;nouveau
+mn0128;Mobilier – onglet Général;Hauteur;mobilier,definition_de_mesure;Mobilier (mesure SIAMD.TYPE existante);Oui;"Longueur, largeur, hauteur, épaisseur et diamètre existent déjà comme types de mesure ; TBL_definition_de_mesure n’est pas une table de champs.";EXISTANT;Donnée;;;;;nouveau
+mn0129;Mobilier – onglet Général;Épaisseur;mobilier,definition_de_mesure;Mobilier (mesure SIAMD.TYPE existante);Oui;"Longueur, largeur, hauteur, épaisseur et diamètre existent déjà comme types de mesure ; TBL_definition_de_mesure n’est pas une table de champs.";EXISTANT;Donnée;;;;;nouveau
+mn0130;Mobilier – onglet Général;Diamètre;mobilier,definition_de_mesure;Mobilier (mesure SIAMD.TYPE existante);Oui;"Longueur, largeur, hauteur, épaisseur et diamètre existent déjà comme types de mesure ; TBL_definition_de_mesure n’est pas une table de champs.";EXISTANT;Donnée;;;;;nouveau
+mn0131;Mobilier – onglet Général;Circonférence;mobilier,definition_de_mesure;Vocabulaire SIAMD.TYPE (valeur à ajouter);Oui;Circonférence, volume et encombrements : valeurs à ajouter au type de mesure, pas des champs de TBL_definition_de_mesure.;CHAMP;Vocabulaire;Valeur à ajouter au type de mesure SIAMD.TYPE, pas un champ;;;;nouveau
+mn0132;Mobilier – onglet Général;Volume;mobilier,definition_de_mesure;Vocabulaire SIAMD.TYPE (valeur à ajouter);Oui;Circonférence, volume et encombrements : valeurs à ajouter au type de mesure, pas des champs de TBL_definition_de_mesure.;CHAMP;Vocabulaire;Valeur à ajouter au type de mesure SIAMD.TYPE, pas un champ;;;;nouveau
+mn0135;Mobilier – onglet Général;Encombrement grand côté;mobilier,definition_de_mesure;Vocabulaire SIAMD.TYPE (valeur à ajouter);Oui;Circonférence, volume et encombrements : valeurs à ajouter au type de mesure, pas des champs de TBL_definition_de_mesure.;CHAMP;Vocabulaire;Valeur à ajouter au type de mesure SIAMD.TYPE, pas un champ;;;;nouveau
+mn0136;Mobilier – onglet Général;Encombrement petit côté;mobilier,definition_de_mesure;Vocabulaire SIAMD.TYPE (valeur à ajouter);Oui;Circonférence, volume et encombrements : valeurs à ajouter au type de mesure, pas des champs de TBL_definition_de_mesure.;CHAMP;Vocabulaire;Valeur à ajouter au type de mesure SIAMD.TYPE, pas un champ;;;;nouveau
+mn0137;Mobilier – onglet Général;Encombrement hauteur;mobilier,definition_de_mesure;Vocabulaire SIAMD.TYPE (valeur à ajouter);Oui;Circonférence, volume et encombrements : valeurs à ajouter au type de mesure, pas des champs de TBL_definition_de_mesure.;CHAMP;Vocabulaire;Valeur à ajouter au type de mesure SIAMD.TYPE, pas un champ;;;;nouveau
+mn0068;Mobilier – onglet Général;Contenant permanent;Mobilier_Contenant;Mobilier;;;EXISTANT;Donnée;;;identifiant_contenant;Intégré (colonne alimentée par un champ existant);proche
+mn0069;Mobilier – onglet Général;Localisation temporaire;mouvement;Mobilier (état courant) + lien d’historique;Oui;État courant de la fiche avant d’être de l’historique.;LIEN;Donnée;;Historique de localisation (lien mobilier↔lieu/contenant daté);;;nouveau
+mn0071;Mobilier – onglet Général;Date de début de la localisation temporaire;mouvement;Mobilier (état courant) + lien d’historique;Oui;État courant de la fiche avant d’être de l’historique.;LIEN;Donnée;;Historique de localisation (lien mobilier↔lieu/contenant daté);;;nouveau
+mn0072;Mobilier – onglet Général;Date présumée de fin de la localisation temporaire;mouvement;Mobilier (état courant) + lien d’historique;Oui;État courant de la fiche avant d’être de l’historique.;LIEN;Donnée;;"Historique de localisation (lien mobilier↔lieu/contenant daté); alerte";;;nouveau
+mn0078;Mobilier – onglet Général;Unité d'enregistrement de provenance;mobilier;Mobilier;;;EXISTANT;Donnée;;;code_UE, code_element_provenance;Intégré (colonne alimentée par un champ existant);exact
+mn0079;Mobilier – onglet Général;Identifiant mobilier;mobilier;Mobilier;;;EXISTANT;Donnée;;;identifiant_VAB, identifiant_objet-lot, identifiant_prelevement;Intégré (colonne alimentée par un champ existant);exact
+mn0080;Mobilier – onglet Général;Identifiant précédent;mobilier;Mobilier;;;TYPE;Donnée;;Texte à valeurs multiples;;;nouveau
+mn0081;Mobilier – onglet Général;Identifiant fouille;mobilier;Mobilier;;;TYPE;Donnée;;Texte à valeurs multiples;;;nouveau
+mn0082;Mobilier – onglet Général;Numéro d'inventaire musée;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0083;Mobilier – onglet Général;Numéro de laboratoire;mobilier;Mobilier;;;TYPE;Donnée;;Texte à valeurs multiples;;;nouveau
+mn0084;Mobilier – onglet Général;Catégorie de mobilier;mobilier;Mobilier;;;EXISTANT;Vocabulaire;Valeur du type de mobilier (SIAS.CAT), pas un champ;;;;nouveau
+mn0085;Mobilier – onglet Général;Objet / lot;mobilier;Mobilier;;;EXISTANT;Donnée;;;objet-lot;Intégré (colonne alimentée par un champ existant);exact
+mn0086;Mobilier – onglet Général;Précisions sur le numéro d'inventaire;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0087;Mobilier – onglet Général;Marquage;mobilier;Mobilier;;;CHAMP;Donnée;Oui / non (booléen, pas un vocabulaire);;;;nouveau
+mn0088;Mobilier – onglet Général;Type de marquage;mobilier;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0089;Mobilier – onglet Général;Localisation du marquage;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0090;Mobilier – onglet Général;Nature du marquage;mobilier;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0091;Mobilier – onglet Général;Relevé du marquage;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0092;Mobilier – onglet Général;Précisions sur le marquage;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0093;Mobilier – onglet Général;Dénomination;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0094;Mobilier – onglet Général;Nature du prélèvement;mobilier;Mobilier;;;EXISTANT;Donnée;;;nature_prelevement;Intégré (colonne alimentée par un champ existant);exact
+mn0095;Mobilier – onglet Général;Objectif du prélèvement;mobilier;Mobilier;;;EXISTANT;Donnée;;;objectif_prelevement;Intégré (colonne alimentée par un champ existant);exact
+mn0096;Mobilier – onglet Général;Auteur du prélèvement;mobilier;Mobilier;;;EXISTANT;Donnée;;;auteur_prelevement;Intégré (colonne alimentée par un champ existant);exact
+mn0097;Mobilier – onglet Général;Nombre total d'éléments décomptés;mobilier;Mobilier;;;TYPE;Fonctionnalité;Calcul / remplissage automatique;Valeur calculée / remplie automatiquement;nombre_element_objet-lot;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0098;Mobilier – onglet Général;Nombre total d'éléments estimés;mobilier;Mobilier;;;TYPE;Fonctionnalité;Calcul / remplissage automatique;Valeur calculée / remplie automatiquement;nombre_element_objet-lot;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0100;Mobilier – onglet Général;Détermination;mobilier;Mobilier;;;EXISTANT;Donnée;;;determination_VAB, determination_objet-lot;Intégré (colonne alimentée par un champ existant);exact
+mn0101;Mobilier – onglet Général;Nombre d'éléments décomptés;mobilier;Mobilier;;;EXISTANT;Donnée;;;nombre_element_VAB, nombre_element_objet-lot;Intégré (colonne alimentée par un champ existant);exact
+mn0102;Mobilier – onglet Général;Nombre d'éléments estimés;mobilier;Mobilier;;;TYPE;Donnée;;Bloc répétable;nombre_element_objet-lot;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0103;Mobilier – onglet Général;Précisions sur l'estimation;mobilier;Mobilier;;;TYPE;Donnée;;Bloc répétable;;;nouveau
+mn0104;Mobilier – onglet Général;Précisions sur la quantité;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0105;Mobilier – onglet Général;Nombre minimum d'individus (NMI);mobilier;Mobilier;;;CHAMP;Donnée;;;informations_complementaires_objet-lot;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0106;Mobilier – onglet Général;Type d'objet;mobilier;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0107;Mobilier – onglet Général;Domaine fonctionnel;mobilier;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0108;Mobilier – onglet Général;Qualité du type d'objet;mobilier;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0109;Mobilier – onglet Général;Matière;mobilier;Mobilier;;;EXISTANT;Donnée;;;matiere;Intégré (colonne alimentée par un champ existant);exact
+mn0110;Mobilier – onglet Général;Classe;mobilier;Mobilier;;;EXISTANT;Donnée;;;classe;Intégré (colonne alimentée par un champ existant);exact
+mn0111;Mobilier – onglet Général;Qualité du type de matériau;mobilier;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0112;Mobilier – onglet Général;Technique;mobilier;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0113;Mobilier – onglet Général;Précisions techniques;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0114;Mobilier – onglet Général;Commentaire relatif au matériau;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0115;Mobilier – onglet Général;Décor;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0116;Mobilier – onglet Général;Inscription;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0117;Mobilier – onglet Général;Lieu de fabrication;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0118;Mobilier – onglet Général;Intérêt particulier;mobilier;Mobilier;;;EXISTANT;Donnée;;;interet_particulier_objet-lot;Intégré (colonne alimentée par un champ existant);exact
+mn0119;Mobilier – onglet Général;Potentiel d'étude;mobilier;Mobilier;;;EXISTANT;Donnée;;;potentiel_etude_VAB;Intégré (colonne alimentée par un champ existant);exact
+mn0120;Mobilier – onglet Général;Commentaire relatif à l'intérêt ou au potentiel d'étude;mobilier;Mobilier;;;EXISTANT;Donnée;;;commentaire_potentiel_etude_VAB;Intégré (colonne alimentée par un champ existant);proche
+mn0121;Mobilier – onglet Général;Description;mobilier;Mobilier;;;EXISTANT;Donnée;;;informations_complementaires_objet-lot;Intégré (colonne alimentée par un champ existant);proche
+mn0122;Mobilier – onglet Général;Description publique;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0123;Mobilier – onglet Général;Commentaire interne;mobilier;Mobilier;;;EXISTANT;Donnée;;;;;nouveau
+mn0124;Mobilier – onglet Général;Informations complémentaires données au versement;mobilier;Mobilier;;;EXISTANT;Donnée;;;informations_complementaires_VAB, informations_complementaires_objet-lot, informations_complementaires_prelevement;Intégré (colonne alimentée par un champ existant);exact
+mn0125;Mobilier – onglet Général;Reprise des données en vrac;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0133;Mobilier – onglet Général;Poids;mobilier;Mobilier;;;EXISTANT;Donnée;;;poids_VAB, poids_objet-lot, poids_volume_prelevement;Intégré (colonne alimentée par un champ existant);exact
+mn0134;Mobilier – onglet Général;Unité de poids;mobilier;Mobilier;;;EXISTANT;Donnée;;;unite_poids_VAB, unite_poids_objet-lot, unite_poids_volume_prelevement;Intégré (colonne alimentée par un champ existant);exact
+mn0138;Mobilier – onglet Général;Commentaire relatif aux dimensions;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0139;Mobilier – onglet Général;Chronologie;mobilier;Mobilier;;;EXISTANT;Donnée;;;chronologie_objet-lot;Intégré (colonne alimentée par un champ existant);exact
+mn0140;Mobilier – onglet Général;Attribution culturelle;mobilier;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0141;Mobilier – onglet Général;Date de début (TPQ);mobilier;Mobilier;;;EXISTANT;Donnée;;;TPQ_objet-lot;Intégré (colonne alimentée par un champ existant);exact
+mn0142;Mobilier – onglet Général;Date de fin (TAQ);mobilier;Mobilier;;;EXISTANT;Donnée;;;TAQ_UE;Intégré (colonne alimentée par un champ existant);proche
+mn0143;Mobilier – onglet Général;Auteur de la datation;mobilier;Mobilier;;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0144;Mobilier – onglet Général;Observation sur la datation;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0145;Mobilier – onglet Général;Intégrité;mobilier;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0146;Mobilier – onglet Général;Remarquabilité;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0147;Mobilier – onglet Général;Priorité au plan de sauvegarde des biens culturels (PSBC);mobilier;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0148;Mobilier – onglet Général;Référence du PSBC;Mobilier_Document;Mobilier;;;LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0149;Mobilier – onglet Général;Est photographié ?;mobilier;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0150;Mobilier – onglet Général;Est scanné en 3D ?;mobilier;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0151;Mobilier – onglet Général;A fait l'objet d'un constat d'état détaillé;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0152;Mobilier – onglet Général;Référence du constat d'état;study;Mobilier;;;EXISTANT;Donnée;;;code_element_traite;Intégré (colonne alimentée par un champ existant);proche
+mn0153;Mobilier – onglet Général;Est lavé ?;mobilier;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0154;Mobilier – onglet Général;État sanitaire;mobilier;Mobilier;;;EXISTANT;Donnée;;;etat_sanitaire_objet-lot;Intégré (colonne alimentée par un champ existant);exact
+mn0155;Mobilier – onglet Général;Alerte sanitaire;mobilier;Mobilier;;;EXISTANT;Donnée;;;alerte_sanitaire_VAB, alerte_sanitaire_objet-lot;Intégré (colonne alimentée par un champ existant);exact
+mn0156;Mobilier – onglet Général;Date du prochain contrôle;mobilier;Mobilier;;;TYPE;Donnée;;"Alerte / rappel sur date; alerte";;;nouveau
+mn0157;Mobilier – onglet Général;État de conservation général;mobilier;Mobilier;;;TYPE;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;"Valeur historisée; historisé";;;nouveau
+mn0158;Mobilier – onglet Général;Altérations;mobilier;Mobilier;;;TYPE;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;"Valeur historisée; historisé";;;nouveau
+mn0159;Mobilier – onglet Général;Cause d'altération;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0160;Mobilier – onglet Général;Précisions sur l'état de conservation;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0161;Mobilier – onglet Général;Conditions environnementales préconisées;mobilier;Mobilier;;;EXISTANT;Donnée;;;condition_preservation_prelevement;Intégré (colonne alimentée par un champ existant);proche
+mn0162;Mobilier – onglet Général;Préconisations de conditionnement;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0163;Mobilier – onglet Général;Préconisations de manipulation;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0164;Mobilier – onglet Général;Préconisations de transport;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0165;Mobilier – onglet Général;Préconisations d'exposition;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0166;Mobilier – onglet Général;Commentaire relatif à la conservation préventive;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0167;Mobilier – onglet Général;Relation avec d'autres mobiliers;Mobilier_Hierarchie;Mobilier;;;EXISTANT;Donnée;;;code_objet-lot;Intégré (colonne alimentée par un champ existant);proche
+mn0183;Mobilier – onglet Statut;Contexte de découverte;mobilier;Mobilier;;;EXISTANT;Donnée;;;type_OA;Intégré (colonne alimentée par un champ existant);proche
+mn0188;Mobilier – onglet Statut;Institution propriétaire;mobilier;Mobilier;;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0189;Mobilier – onglet Statut;Institution affectataire;mobilier;Mobilier;;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0191;Mobilier – onglet Statut;Mise en dépôt;mouvement;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0192;Mobilier – onglet Statut;Type d'acte de dépôt;mouvement;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0194;Mobilier – onglet Statut;État de l'acte de dépôt;mouvement;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0204;Mobilier – onglet Statut;Référence de l'avis de la CTRA;Mobilier_Document;Mobilier;;;LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0168;Mobilier – onglet Statut;Mode d'entrée;mobilier;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0169;Mobilier – onglet Statut;Date d'entrée;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0170;Mobilier – onglet Statut;Référence de l'acte administratif d'entrée;Mobilier_Document;Mobilier;;;LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0171;Mobilier – onglet Statut;Versement à l'État;mobilier;Mobilier;;;EXISTANT;Donnée;;;versement_VAB, versement_objet-lot;Intégré (colonne alimentée par un champ existant);exact
+mn0172;Mobilier – onglet Statut;Prix d'achat;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0173;Mobilier – onglet Statut;Statut patrimonial;mobilier,document;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0174;Mobilier – onglet Statut;Commentaire relatif au mode d'entrée;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0175;Mobilier – onglet Statut;Proposition de conservation sélective;mobilier;Mobilier;;;EXISTANT;Donnée;;;proposition_conservation_selective_objet-lot;Intégré (colonne alimentée par un champ existant);exact
+mn0176;Mobilier – onglet Statut;Commentaire relatif à la proposition de conservation sélective;mobilier;Mobilier;;;EXISTANT;Donnée;;;commentaire_proposition_conservation_selective_objet-lot;Intégré (colonne alimentée par un champ existant);exact
+mn0177;Mobilier – onglet Statut;Précédent détenteur;mobilier;Mobilier;;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0178;Mobilier – onglet Statut;Date de début de détention;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0179;Mobilier – onglet Statut;Date de fin de détention;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0180;Mobilier – onglet Statut;Commentaire sur le précédent détenteur;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0181;Mobilier – onglet Statut;Date de découverte;mobilier;Mobilier;;;EXISTANT;Donnée;;;date_decouverte_objet-lot;Intégré (colonne alimentée par un champ existant);exact
+mn0182;Mobilier – onglet Statut;Références cadastrales de la découverte;mobilier;Mobilier;;;EXISTANT;Donnée;;;identifiant_parcelle;Intégré (colonne alimentée par un champ existant);exact
+mn0184;Mobilier – onglet Statut;Règle de propriété applicable;mobilier;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0185;Mobilier – onglet Statut;Propriétaire légitime;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0186;Mobilier – onglet Statut;Statut de la propriété;mobilier;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0187;Mobilier – onglet Statut;Propriétaire après règlement;mobilier;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0190;Mobilier – onglet Statut;Commentaire relatif au règlement de la propriété;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0193;Mobilier – onglet Statut;Référence de l'acte de dépôt;Mouvement_Document;Mobilier;;;LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0195;Mobilier – onglet Statut;Date de début du dépôt;mouvement;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0196;Mobilier – onglet Statut;Date de fin du dépôt;mouvement;Mobilier;;;TYPE;Donnée;;"Alerte / rappel sur date; alerte";;;nouveau
+mn0197;Mobilier – onglet Statut;Institution dépositaire;mouvement;Mobilier;;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0198;Mobilier – onglet Statut;Numéro du dépositaire;mouvement;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0199;Mobilier – onglet Statut;Commentaire relatif à la mise en dépôt;mouvement;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0200;Mobilier – onglet Statut;Proposition du SRA;mobilier;Mobilier;;;CHAMP;Donnée;;;proposition_conservation_selective_objet-lot;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0201;Mobilier – onglet Statut;Date de passage en CTRA;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0202;Mobilier – onglet Statut;Avis de la CTRA;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0203;Mobilier – onglet Statut;Destination après classement;mobilier;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0205;Mobilier – onglet Statut;Commentaire relatif à la conservation sélective;mobilier;Mobilier;;;EXISTANT;Donnée;;;commentaire_proposition_conservation_selective_objet-lot;Intégré (colonne alimentée par un champ existant);proche
+mn0206;Mobilier – onglet Statut;Date de fin de validité du prélèvement;mobilier;Mobilier;;;EXISTANT;Donnée;;;date_validite_prelevement;Intégré (colonne alimentée par un champ existant);exact
+mn0207;Mobilier – onglet Statut;Motif de l'évaluation;mobilier;Étude (type Évaluation) ou bloc répétable;Oui;Plusieurs évaluations dans le temps : un champ unique écraserait l’historique.;TYPE;Donnée;;"Bloc répétable; historisé";;;nouveau
+mn0208;Mobilier – onglet Statut;Valeur estimée;mobilier;Étude (type Évaluation) ou bloc répétable;Oui;Plusieurs évaluations dans le temps : un champ unique écraserait l’historique.;TYPE;Donnée;;Bloc répétable;;;nouveau
+mn0209;Mobilier – onglet Statut;Valeur d'assurance;mobilier,mouvement;Étude (type Évaluation) ou bloc répétable;Oui;Plusieurs évaluations dans le temps : un champ unique écraserait l’historique.;TYPE;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;Bloc répétable;;;nouveau
+mn0210;Mobilier – onglet Statut;Évaluateur;mobilier;Étude (type Évaluation) ou bloc répétable;Oui;Plusieurs évaluations dans le temps : un champ unique écraserait l’historique.;TYPE;Donnée;;"Lien vers contact (annuaire); bloc";;;nouveau
+mn0211;Mobilier – onglet Statut;Date de l'évaluation;mobilier;Étude (type Évaluation) ou bloc répétable;Oui;Plusieurs évaluations dans le temps : un champ unique écraserait l’historique.;TYPE;Donnée;;Bloc répétable;;;nouveau
+mn0212;Mobilier – onglet Statut;Communicabilité de la fiche;mobilier;Mobilier;;;CHAMP;Fonctionnalité;Droits d’accès / communicabilité;;;;nouveau
+mn0213;Mobilier – onglet Statut;Communicabilité du mobilier;mobilier;Mobilier;;;CHAMP;Fonctionnalité;Droits d’accès / communicabilité;;;;nouveau
+mn0214;Mobilier – onglet Statut;Commentaire relatif à la communicabilité;mobilier;Mobilier;;;CHAMP;Fonctionnalité;Droits d’accès / communicabilité;;;;nouveau
+mn0224;Mobilier – onglet Traitement;Éléments associés au traitement;study;Mobilier;;;EXISTANT;Donnée;;;code_element_traite;Intégré (colonne alimentée par un champ existant);proche
+mn0226;Mobilier – onglet Traitement;Numéro de campagne de récolement;study;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0227;Mobilier – onglet Traitement;Présence du bien;mobilier,study;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0228;Mobilier – onglet Traitement;Localisation constatée au récolement;mouvement,study;Mobilier;;;LIEN;Donnée;;Historique de localisation (lien mobilier↔lieu/contenant daté);;;nouveau
+mn0229;Mobilier – onglet Traitement;État général constaté au récolement;study;Mobilier;;;TYPE;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;Valeur calculée / remplie automatiquement;;;nouveau
+mn0230;Mobilier – onglet Traitement;Marquage archéologique constaté;study;Mobilier;;;CHAMP;Donnée;Oui / non (booléen, pas un vocabulaire);;;;nouveau
+mn0231;Mobilier – onglet Traitement;Marquage musée constaté;study;Mobilier;;;CHAMP;Donnée;Oui / non (booléen, pas un vocabulaire);;;;nouveau
+mn0232;Mobilier – onglet Traitement;Conformité à l'inventaire;study;Mobilier;;;CHAMP;Donnée;Oui / non (booléen, pas un vocabulaire);;;;nouveau
+mn0233;Mobilier – onglet Traitement;Suites à donner au récolement;study;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0234;Mobilier – onglet Traitement;Date de récolement;study;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0235;Mobilier – onglet Traitement;Agent récoleur;study;Mobilier;;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0236;Mobilier – onglet Traitement;Observations de récolement;study;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0215;Mobilier – onglet Traitement;Motivation du constat d'état;study;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0216;Mobilier – onglet Traitement;Altérations constatées;study;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0217;Mobilier – onglet Traitement;Préconisations du constat d'état;study;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0218;Mobilier – onglet Traitement;Traitements recommandés;study;Mobilier;;;CHAMP;Donnée;;;type_traitement;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0219;Mobilier – onglet Traitement;Urgence du traitement;study;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0220;Mobilier – onglet Traitement;Auteur du constat d'état;study;Mobilier;;;EXISTANT;Donnée;;;nom_responsable_traitement;Intégré (colonne alimentée par un champ existant);proche
+mn0221;Mobilier – onglet Traitement;Date du constat d'état;study;Mobilier;;;EXISTANT;Donnée;;;periode_traitement;Intégré (colonne alimentée par un champ existant);proche
+mn0222;Mobilier – onglet Traitement;Type de traitement;study;Mobilier;;;EXISTANT;Vocabulaire;Valeur du type d’étude (vocabulaire du type), pas un champ;;type_traitement;Intégré (colonne alimentée par un champ existant);exact
+mn0223;Mobilier – onglet Traitement;Nom du traitement;study;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0225;Mobilier – onglet Traitement;Nature du traitement;study;Mobilier;;;CHAMP;Vocabulaire;Valeur du type d’étude (vocabulaire du type), pas un champ;;;;nouveau
+mn0244;Mobilier – onglet Documentation;Bibliographie;Mobilier_Document;Mobilier;;;LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0245;Mobilier – onglet Documentation;Archives;Mobilier_Document;Mobilier;;;LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0246;Mobilier – onglet Documentation;Chercheur;Mobilier_Document;Mobilier;;;LIEN;Donnée;;"Lien document avec attributs ou lien étude↔document; contact";;;nouveau
+mn0247;Mobilier – onglet Documentation;Type de ressource du chercheur;document;Mobilier;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0248;Mobilier – onglet Documentation;Nom de la ressource du chercheur;document;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0249;Mobilier – onglet Documentation;Numéro attribué par le chercheur;Mobilier_Document;Mobilier;;;LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0250;Mobilier – onglet Documentation;Références complémentaires;Mobilier_Document;Mobilier;;;LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0251;Mobilier – onglet Documentation;Lieu d'archivage de la ressource;document;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0237;Mobilier – onglet Documentation;Acte administratif lié;Mobilier_Document;Mobilier;;;LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0238;Mobilier – onglet Documentation;Objet de l'acte administratif;document;Mobilier;;;CHAMP;Donnée;;;;;nouveau
+mn0239;Mobilier – onglet Documentation;Document lié;Mobilier_Document;Mobilier;;;EXISTANT;Donnée;;;code_element_associe, identifiant_documentation;Intégré (colonne alimentée par un champ existant);proche
+mn0240;Mobilier – onglet Documentation;Catégorie de document;document;Mobilier;;;EXISTANT;Donnée;;;categorie_documentation;Intégré (colonne alimentée par un champ existant);exact
+mn0241;Mobilier – onglet Documentation;Type de document;document;Mobilier;;;EXISTANT;Donnée;;;type_documentation;Intégré (colonne alimentée par un champ existant);exact
+mn0242;Mobilier – onglet Documentation;Support du document;document;Mobilier;;;EXISTANT;Donnée;;;nature_support_documentation;Intégré (colonne alimentée par un champ existant);exact
+mn0243;Mobilier – onglet Documentation;Date de réalisation du document;document;Mobilier;;;EXISTANT;Donnée;;;date_realisation_documentation;Intégré (colonne alimentée par un champ existant);exact
+mn0252;Mobilier – onglet Données archéologiques;Point topographique;mobilier;Mobilier;;;EXISTANT;Donnée;;;informations_complementaires_objet-lot;Intégré (colonne alimentée par un champ existant);proche
+mn0253;Mobilier – onglet Données archéologiques;Géométrie;mobilier;Mobilier;;;EXISTANT;Donnée;;;;;nouveau
+mn0254;Administration de la fiche;Vérifié;projet,lieu,enregistrement,mobilier,mouvement,document,study;Toutes les fiches;;;TYPE;Fonctionnalité;Audit / validation de la fiche;Valeur calculée / remplie automatiquement;;;nouveau
+mn0255;Administration de la fiche;Date de vérification;projet,lieu,enregistrement,mobilier,mouvement,document,study;Toutes les fiches;;;TYPE;Fonctionnalité;Audit / validation de la fiche;"Valeur historisée; historisé";;;nouveau
+mn0256;Administration de la fiche;Auteur et date de création;projet,lieu,enregistrement,mobilier,mouvement,document,study;Toutes les fiches;;;EXISTANT;Fonctionnalité;Audit / validation de la fiche;;;;nouveau
+mn0257;Administration de la fiche;Auteur et date de modification;projet,lieu,enregistrement,mobilier,mouvement,document,study;Toutes les fiches;;;EXISTANT;Fonctionnalité;Audit / validation de la fiche;;;;nouveau
+mn0258;Traitements – champs communs;Créateur du traitement;mouvement,study;Étude (champs communs à tous les types);;;TYPE;Fonctionnalité;Calcul / remplissage automatique;Lien vers contact (annuaire);;;nouveau
+mn0259;Traitements – champs communs;Année du traitement;mouvement,study;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0260;Traitements – champs communs;Dénomination du traitement;mouvement,study;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0261;Traitements – champs communs;Référence interne du traitement;mouvement,study;Étude (champs communs à tous les types);;;EXISTANT;Donnée;;;identifiant_lie_au_traitement;Intégré (colonne alimentée par un champ existant);proche
+mn0262;Traitements – champs communs;Référence du traitement;mouvement,study;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0263;Traitements – champs communs;État du traitement;mouvement,study;Étude (champs communs à tous les types);;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0264;Traitements – champs communs;Responsable de suivi scientifique;mouvement,study;Étude (champs communs à tous les types);;;EXISTANT;Donnée;;;nom_responsable_traitement;Intégré (colonne alimentée par un champ existant);proche
+mn0265;Traitements – champs communs;Biens concernés;mouvement,study;Étude (champs communs à tous les types);;;EXISTANT;Donnée;;;code_element_traite;Intégré (colonne alimentée par un champ existant);proche
+mn0266;Traitements – champs communs;Observations sur le traitement;mouvement,study;Étude (champs communs à tous les types);;;EXISTANT;Donnée;;;informations_complementaires_traitement;Intégré (colonne alimentée par un champ existant);proche
+mn0267;Traitements – champs communs;Date de réception;mouvement;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0270;Traitements – champs communs;Localisation des biens du traitement;mouvement;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;lieu_de_conservation;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0271;Traitements – champs communs;Commentaire sur le traitement;mouvement,study;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0272;Traitements – champs communs;Opération des biens;mobilier;Étude (valeur par défaut);Oui;Valeurs par défaut d’un traitement, pas des champs du mobilier (Étude.actionUnit existe).;EXISTANT;Fonctionnalité;Calcul / remplissage automatique;;code_OA_NAT;Intégré (colonne alimentée par un champ existant);proche
+mn0273;Traitements – champs communs;Site des biens;mobilier;Étude (valeur par défaut);Oui;Valeurs par défaut d’un traitement, pas des champs du mobilier (Étude.actionUnit existe).;TYPE;Fonctionnalité;Calcul / remplissage automatique;Valeur calculée / remplie automatiquement;;;nouveau
+mn0274;Traitements – champs communs;Demandeur;mouvement,study;Étude (champs communs à tous les types);;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0275;Traitements – champs communs;Organisme de rattachement du demandeur;mouvement,study;Étude (champs communs à tous les types);;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0280;Traitements – champs communs;Date de la demande;mouvement,study;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0282;Traitements – champs communs;Demande accordée;mouvement,study;Étude (champs communs à tous les types);;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0295;Traitements – champs communs;Préconisations particulières;mouvement,study;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0298;Traitements – champs communs;Mouvement lié;mouvement,study;Étude (champs communs à tous les types);;;LIEN;Donnée;;Relation configurable;;;nouveau
+mn0299;Traitements – champs communs;Traitement lié;study;Étude (champs communs à tous les types);;;LIEN;Donnée;;Relation configurable;;;nouveau
+mn0300;Traitements – champs communs;Pièce jointe;Mouvement_Document,Study_Document;Étude (champs communs à tous les types);;;LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;code_rapport;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0301;Traitements – champs communs;Suites à donner;mouvement,study;Étude (champs communs à tous les types);;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0309;Traitements – champs communs;Précédent propriétaire;mobilier;Mobilier;;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0310;Traitements – champs communs;Précédent affectataire;mobilier;Mobilier;;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0268;Traitements – champs communs;Date de début du traitement;mouvement,study;Étude (champs communs à tous les types);;;EXISTANT;Donnée;;;periode_traitement;Intégré (colonne alimentée par un champ existant);proche
+mn0269;Traitements – champs communs;Date de clôture du traitement;mouvement,study;Étude (champs communs à tous les types);;;EXISTANT;Donnée;;;periode_traitement;Intégré (colonne alimentée par un champ existant);proche
+mn0276;Traitements – champs communs;Cadre de l'étude;study;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0277;Traitements – champs communs;Nature des opérations demandées sur les collections;study;Étude (champs communs à tous les types);;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0278;Traitements – champs communs;Date de début souhaitée;study;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0279;Traitements – champs communs;Date de fin souhaitée;study;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0281;Traitements – champs communs;Date de la commission;study;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0283;Traitements – champs communs;Date de réception de la demande;mouvement;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0284;Traitements – champs communs;Personne morale demandeuse;mouvement;Étude (champs communs à tous les types);;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0285;Traitements – champs communs;Responsables scientifiques côté demandeur;mouvement;Étude (champs communs à tous les types);;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0286;Traitements – champs communs;Date de début de l'étude réelle;study;Étude (champs communs à tous les types);;;EXISTANT;Donnée;;;periode_traitement;Intégré (colonne alimentée par un champ existant);proche
+mn0287;Traitements – champs communs;Date de fin de l'étude réelle;study;Étude (champs communs à tous les types);;;EXISTANT;Donnée;;;periode_traitement;Intégré (colonne alimentée par un champ existant);proche
+mn0288;Traitements – champs communs;Observations relatives à l'étude;study;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0289;Traitements – champs communs;Observations relatives à la gestion des collections;study;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0290;Traitements – champs communs;Transporteur spécialisé;mouvement;Étude (champs communs à tous les types);;;CHAMP;Donnée;Oui / non (booléen, pas un vocabulaire);;;;nouveau
+mn0291;Traitements – champs communs;Date du transport aller;mouvement;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0292;Traitements – champs communs;Date du transport retour;mouvement;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0293;Traitements – champs communs;Convoiement;mouvement;Étude (champs communs à tous les types);;;CHAMP;Donnée;Oui / non (booléen, pas un vocabulaire);;;;nouveau
+mn0294;Traitements – champs communs;Convoyeur;mouvement;Étude (champs communs à tous les types);;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0296;Traitements – champs communs;Assureur;mouvement;Étude (champs communs à tous les types);;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0297;Traitements – champs communs;Attestation d'assurance;Mouvement_Document;Étude (champs communs à tous les types);;;LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0302;Traitements – champs communs;Identifiant du musée prêteur;mouvement;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0303;Traitements – champs communs;Numéro de l'arrêté prolongé;mouvement;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0304;Traitements – champs communs;Numéro de l'arrêté remplacé ou clos;mouvement;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0305;Traitements – champs communs;Observations destinées à la commission;mouvement;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0306;Traitements – champs communs;Observations devant figurer sur l'arrêté;mouvement;Étude (champs communs à tous les types);;;CHAMP;Donnée;;;;;nouveau
+mn0307;Traitements – champs communs;Adresse électronique de suivi;mouvement;Étude (champs communs à tous les types);;;TYPE;Fonctionnalité;Calcul / remplissage automatique;Valeur calculée / remplie automatiquement;;;nouveau
+mn0308;Traitements – champs communs;Date de validation;mouvement;Étude (champs communs à tous les types);;;CHAMP;Fonctionnalité;Calcul / remplissage automatique;;;;nouveau
+mn0311;Traitements – champs communs;Mode d'acquisition;mobilier;Étude (type Entrée);Oui;"Processus d’entrée : doublent les champs Statut du mobilier ; la fiche reçoit le résultat.";CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0312;Traitement – Proposition d'acquisition;Statut patrimonial envisagé;Hors base;Étude (type: Proposition d'acquisition);;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0313;Traitement – Proposition d'acquisition;Proposition acceptée;Hors base;Étude (type: Proposition d'acquisition);;;CHAMP;Donnée;Oui / non (booléen, pas un vocabulaire);;;;nouveau
+mn0315;Traitement – Entrée physique;Description de l'entrée;mouvement;Étude (type Entrée physique);Oui;Une entrée n’est pas un mouvement.;CHAMP;Donnée;;;;;nouveau
+mn0314;Traitement – Entrée physique;Date d'entrée physique dans les collections;mobilier;Étude (type Entrée);Oui;"Processus d’entrée : doublent les champs Statut du mobilier ; la fiche reçoit le résultat.";CHAMP;Donnée;;;;;nouveau
+mn0320;Traitement – Entrée à l'inventaire;Dimensions ou volume;mobilier;Export / vue (pas un champ);Oui;Colonnes du registre d’inventaire qui doublent les champs de dimensions et de chronologie.;CHAMP;Fonctionnalité;Vue ou colonne d’export de l’inventaire réglementaire, pas un champ;;;;nouveau
+mn0321;Traitement – Entrée à l'inventaire;Attribution chronoculturelle;mobilier;Export / vue (pas un champ);Oui;Colonnes du registre d’inventaire qui doublent les champs de dimensions et de chronologie.;EXISTANT;Fonctionnalité;Vue ou colonne d’export de l’inventaire réglementaire, pas un champ;;chronologie_objet-lot;Intégré (colonne alimentée par un champ existant);proche
+mn0316;Traitement – Entrée à l'inventaire;Date d'acquisition ou d'affectation;mobilier;Étude (type Entrée);Oui;"Processus d’entrée : doublent les champs Statut du mobilier ; la fiche reçoit le résultat.";CHAMP;Donnée;;;;;nouveau
+mn0317;Traitement – Entrée à l'inventaire;Numéro de l'acte administratif d'entrée;Mobilier_Document;Étude (type Entrée);Oui;"Processus d’entrée : doublent les champs Statut du mobilier ; la fiche reçoit le résultat.";LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0318;Traitement – Entrée à l'inventaire;Date d'inscription à l'inventaire;mobilier;Étude (type Entrée);Oui;"Processus d’entrée : doublent les champs Statut du mobilier ; la fiche reçoit le résultat.";CHAMP;Donnée;;;;;nouveau
+mn0319;Traitement – Entrée à l'inventaire;Prix;mobilier;Étude (type Entrée);Oui;"Processus d’entrée : doublent les champs Statut du mobilier ; la fiche reçoit le résultat.";CHAMP;Donnée;;;;;nouveau
+mn0322;Traitement – Regroupement virtuel;Nature du regroupement;Mobilier_Hierarchie;Étude (type: Regroupement virtuel);;;LIEN;Donnée;;Relation configurable avec attributs;;;nouveau
+mn0323;Traitement – Regroupement virtuel;Contexte du regroupement;Mobilier_Hierarchie;Étude (type: Regroupement virtuel);;;LIEN;Donnée;;Relation configurable avec attributs;;;nouveau
+mn0324;Traitement – Prêt pour étude;Lieu d'étude souhaité;mouvement;Étude (type: Prêt pour étude);;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0330;Traitement – Prêt pour exposition;Catalogue de l'exposition;Mouvement_Document;Étude (type: Prêt pour exposition);;;LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0325;Traitement – Prêt pour exposition;Lieu d'exposition;mouvement;Étude (type: Prêt pour exposition);;;CHAMP;Donnée;;;;;nouveau
+mn0326;Traitement – Prêt pour exposition;Nom de l'exposition;mouvement;Étude (type: Prêt pour exposition);;;CHAMP;Donnée;;;;;nouveau
+mn0327;Traitement – Prêt pour exposition;Date de début de l'exposition;mouvement;Étude (type: Prêt pour exposition);;;CHAMP;Donnée;;;;;nouveau
+mn0328;Traitement – Prêt pour exposition;Date de fin de l'exposition;mouvement;Étude (type: Prêt pour exposition);;;CHAMP;Donnée;;;;;nouveau
+mn0329;Traitement – Prêt pour exposition;Type de prêt;mouvement;Étude (type: Prêt pour exposition);;;CHAMP;Vocabulaire;Valeur du type d’étude (vocabulaire du type), pas un champ;;;;nouveau
+mn0331;Traitement – Dépôt sortant;Régularisation après récolement;mouvement;Étude (type: Dépôt sortant);;;CHAMP;Donnée;Oui / non (booléen, pas un vocabulaire);;;;nouveau
+mn0332;Traitement – Dépôt sortant;Type de dépôt;mouvement;Étude (type: Dépôt sortant);;;CHAMP;Vocabulaire;Valeur du type d’étude (vocabulaire du type), pas un champ;;;;nouveau
+mn0333;Traitement – Dépôt sortant;Date du dernier arrêté de dépôt;mouvement;Étude (type: Dépôt sortant);;;CHAMP;Donnée;;;;;nouveau
+mn0334;Traitement – Dépôt sortant;Date initiale de mise en dépôt;mouvement;Étude (type: Dépôt sortant);;;CHAMP;Donnée;;;;;nouveau
+mn0335;Traitement – Dépôt sortant;Nombre de biens initialement déposés;mouvement;Étude (type: Dépôt sortant);;;CHAMP;Donnée;;;;;nouveau
+mn0336;Traitement – Dépôt sortant;Nombre de biens dont le dépôt n'est pas renouvelé;mouvement;Étude (type: Dépôt sortant);;;CHAMP;Donnée;;;;;nouveau
+mn0337;Traitement – Dépôt sortant;Nombre de biens déposés;mouvement;Étude (type: Dépôt sortant);;;CHAMP;Donnée;;;;;nouveau
+mn0338;Traitement – Dépôt sortant;Date du dépôt ou de son renouvellement;mouvement;Étude (type: Dépôt sortant);;;CHAMP;Donnée;;;;;nouveau
+mn0339;Traitement – Dépôt entrant;Institution déposante;mouvement;Étude (type: Dépôt entrant);;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0357;Traitement – Examen et analyse scientifique;Lieu de conservation du résidu de prélèvement;mouvement;Mobilier;Oui;Lieu de conservation du mobilier de type prélèvement (storageLocation).;CHAMP;Donnée;;;lieu_de_conservation;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0362;Traitement – Examen et analyse scientifique;Publication des résultats;Study_Document;Étude (type: Examen et analyse scientifique);;;LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0340;Traitement – Examen et analyse scientifique;Problématique de l'examen;study;Étude (type: Examen et analyse scientifique);;;CHAMP;Donnée;;;;;nouveau
+mn0341;Traitement – Examen et analyse scientifique;Type d'examen;study;Étude (type: Examen et analyse scientifique);;;EXISTANT;Vocabulaire;Valeur du type d’étude (vocabulaire du type), pas un champ;;type_traitement;Intégré (colonne alimentée par un champ existant);proche
+mn0342;Traitement – Examen et analyse scientifique;Précisions sur les examens;study;Étude (type: Examen et analyse scientifique);;;CHAMP;Donnée;;;;;nouveau
+mn0343;Traitement – Examen et analyse scientifique;Conséquences des examens sur les objets;study;Étude (type: Examen et analyse scientifique);;;CHAMP;Donnée;;;;;nouveau
+mn0344;Traitement – Examen et analyse scientifique;Lieu de l'examen;study;Étude (type: Examen et analyse scientifique);;;EXISTANT;Donnée;;;lieu_traitement;Intégré (colonne alimentée par un champ existant);proche
+mn0345;Traitement – Examen et analyse scientifique;Problématique de l'analyse;study;Étude (type: Examen et analyse scientifique);;;CHAMP;Donnée;;;;;nouveau
+mn0346;Traitement – Examen et analyse scientifique;Type d'analyse;study;Étude (type: Examen et analyse scientifique);;;EXISTANT;Vocabulaire;Valeur du type d’étude (vocabulaire du type), pas un champ;;type_traitement;Intégré (colonne alimentée par un champ existant);proche
+mn0347;Traitement – Examen et analyse scientifique;Précisions sur les analyses;study;Étude (type: Examen et analyse scientifique);;;CHAMP;Donnée;;;;;nouveau
+mn0348;Traitement – Examen et analyse scientifique;Conséquences des analyses sur les objets;study;Étude (type: Examen et analyse scientifique);;;CHAMP;Donnée;;;;;nouveau
+mn0349;Traitement – Examen et analyse scientifique;Opérations préalables au prélèvement;study;Étude (type: Examen et analyse scientifique);;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0350;Traitement – Examen et analyse scientifique;Documentation préalable au prélèvement;study;Étude (type: Examen et analyse scientifique);;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0351;Traitement – Examen et analyse scientifique;Agent réalisant le prélèvement;mobilier,study;Étude (type: Examen et analyse scientifique);;;EXISTANT;Donnée;;;auteur_prelevement;Intégré (colonne alimentée par un champ existant);proche
+mn0352;Traitement – Examen et analyse scientifique;Date du prélèvement;mobilier,study;Étude (type: Examen et analyse scientifique);;;CHAMP;Donnée;;;;;nouveau
+mn0353;Traitement – Examen et analyse scientifique;Mode opératoire du prélèvement;study;Étude (type: Examen et analyse scientifique);;;CHAMP;Donnée;;;objectif_prelevement;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0354;Traitement – Examen et analyse scientifique;Laboratoire chargé de l'analyse;study;Étude (type: Examen et analyse scientifique);;;TYPE;Donnée;;Lien vers contact (annuaire);lieu_traitement;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0355;Traitement – Examen et analyse scientifique;Prélèvement détruit;mobilier;Mobilier;;;CHAMP;Donnée;;;versement_objet-lot;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0356;Traitement – Examen et analyse scientifique;Résidu de prélèvement;mobilier;Mobilier;;;CHAMP;Donnée;Oui / non (booléen, pas un vocabulaire);;;;nouveau
+mn0358;Traitement – Examen et analyse scientifique;Modalités de conservation du prélèvement;mobilier;Mobilier;;;CHAMP;Donnée;;;condition_preservation_prelevement;À brancher : la colonne existe, le champ musée n’existe pas encore;exact
+mn0359;Traitement – Examen et analyse scientifique;Liste des biens prélevés;Study_Document;Étude (type: Examen et analyse scientifique);;;LIEN;Fonctionnalité;Mise à jour de fiches ou import depuis un tableau;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0360;Traitement – Examen et analyse scientifique;Résultats bruts;study;Étude (type: Examen et analyse scientifique);;;CHAMP;Donnée;;;;;nouveau
+mn0361;Traitement – Examen et analyse scientifique;Rapport d'examen ou d'analyse;Study_Document;Étude (type: Examen et analyse scientifique);;;LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;code_rapport;À brancher : la colonne existe, le champ musée n’existe pas encore;exact
+mn0363;Traitement – Examen et analyse scientifique;Communicabilité des résultats;study;Étude (type: Examen et analyse scientifique);;;CHAMP;Fonctionnalité;Droits d’accès / communicabilité;;;;nouveau
+mn0369;Traitement – Mouvement;Liste de colisage;Mobilier_Contenant,Mouvement_Document;Étude (type: Mouvement);;;LIEN;Fonctionnalité;Mise à jour de fiches ou import depuis un tableau;Historique de localisation (lien mobilier↔lieu/contenant daté);identifiant_contenant;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0364;Traitement – Mouvement;Mouvement interne ou externe;mouvement;Étude (type: Mouvement);;;CHAMP;Vocabulaire;Valeur du type d’étude (vocabulaire du type), pas un champ;;;;nouveau
+mn0365;Traitement – Mouvement;Date de début du mouvement;mouvement;Étude (type: Mouvement);;;CHAMP;Donnée;;;;;nouveau
+mn0366;Traitement – Mouvement;Date de fin du mouvement;mouvement;Étude (type: Mouvement);;;CHAMP;Donnée;;;;;nouveau
+mn0367;Traitement – Mouvement;Motif du mouvement;mouvement;Étude (type: Mouvement);;;CHAMP;Vocabulaire;Valeur du type d’étude (vocabulaire du type), pas un champ;;;;nouveau
+mn0368;Traitement – Mouvement;Mouvement temporaire ou définitif;mouvement;Étude (type: Mouvement);;;CHAMP;Vocabulaire;Valeur du type d’étude (vocabulaire du type), pas un champ;;;;nouveau
+mn0370;Traitement – Constat d'état;Tableau de constat d'état;Study_Document;Étude (type: Constat d'état);;;LIEN;Fonctionnalité;Mise à jour de fiches ou import depuis un tableau;Lien document avec attributs ou lien étude↔document;code_rapport;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0371;Traitement – Restauration;Motif de la restauration;study;Étude (type: Restauration);;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0372;Traitement – Restauration;Restaurateur;study;Étude (type: Restauration);;;EXISTANT;Donnée;;;nom_responsable_traitement;Intégré (colonne alimentée par un champ existant);exact
+mn0373;Traitement – Restauration;Lieu de la restauration;study;Étude (type: Restauration);;;EXISTANT;Donnée;;;lieu_traitement;Intégré (colonne alimentée par un champ existant);exact
+mn0374;Traitement – Restauration;Coût de la restauration;study;Étude (type: Restauration);;;CHAMP;Donnée;;;;;nouveau
+mn0375;Traitement – Restauration;Rapport de restauration reçu;study;Étude (type: Restauration);;;CHAMP;Donnée;Oui / non (booléen, pas un vocabulaire);;;;nouveau
+mn0376;Traitement – Restauration;Rapport de restauration;Study_Document;Étude (type: Restauration);;;LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;code_rapport;À brancher : la colonne existe, le champ musée n’existe pas encore;exact
+mn0377;Traitement – Campagne de récolement;Nombre de biens ciblés (estimés);Hors base;Étude (type Campagne de récolement), valeurs calculées;Oui;Totaux calculés à partir des récolements de chaque bien.;CHAMP;Fonctionnalité;Calcul / remplissage automatique (total issu des récolements de chaque bien);;;;nouveau
+mn0378;Traitement – Campagne de récolement;Nombre de biens ciblés (décomptés);Hors base;Étude (type Campagne de récolement), valeurs calculées;Oui;Totaux calculés à partir des récolements de chaque bien.;CHAMP;Fonctionnalité;Calcul / remplissage automatique (total issu des récolements de chaque bien);;;;nouveau
+mn0379;Traitement – Campagne de récolement;Nombre de biens localisés (estimés);Hors base;Étude (type Campagne de récolement), valeurs calculées;Oui;Totaux calculés à partir des récolements de chaque bien.;CHAMP;Fonctionnalité;Calcul / remplissage automatique (total issu des récolements de chaque bien);;;;nouveau
+mn0380;Traitement – Campagne de récolement;Nombre de biens localisés (décomptés);Hors base;Étude (type Campagne de récolement), valeurs calculées;Oui;Totaux calculés à partir des récolements de chaque bien.;CHAMP;Fonctionnalité;Calcul / remplissage automatique (total issu des récolements de chaque bien);;;;nouveau
+mn0381;Traitement – Campagne de récolement;Nombre de biens non localisés;Hors base;Étude (type Campagne de récolement), valeurs calculées;Oui;Totaux calculés à partir des récolements de chaque bien.;CHAMP;Fonctionnalité;Calcul / remplissage automatique (total issu des récolements de chaque bien);;;;nouveau
+mn0382;Traitement – Campagne de récolement;Nombre de biens détruits;Hors base;Étude (type Campagne de récolement), valeurs calculées;Oui;Totaux calculés à partir des récolements de chaque bien.;CHAMP;Fonctionnalité;Calcul / remplissage automatique (total issu des récolements de chaque bien);;;;nouveau
+mn0383;Traitement – Campagne de récolement;Nombre de biens volés;Hors base;Étude (type Campagne de récolement), valeurs calculées;Oui;Totaux calculés à partir des récolements de chaque bien.;CHAMP;Fonctionnalité;Calcul / remplissage automatique (total issu des récolements de chaque bien);;;;nouveau
+mn0384;Traitement – Campagne de récolement;Nombre de biens récolés (estimés);Hors base;Étude (type Campagne de récolement), valeurs calculées;Oui;Totaux calculés à partir des récolements de chaque bien.;CHAMP;Fonctionnalité;Calcul / remplissage automatique (total issu des récolements de chaque bien);;;;nouveau
+mn0385;Traitement – Campagne de récolement;Nombre de biens récolés (décomptés);Hors base;Étude (type Campagne de récolement), valeurs calculées;Oui;Totaux calculés à partir des récolements de chaque bien.;CHAMP;Fonctionnalité;Calcul / remplissage automatique (total issu des récolements de chaque bien);;;;nouveau
+mn0386;Traitement – Campagne de récolement;Nombre de biens nécessitant des modifications à l'inventaire;Hors base;Étude (type Campagne de récolement), valeurs calculées;Oui;Totaux calculés à partir des récolements de chaque bien.;CHAMP;Fonctionnalité;Calcul / remplissage automatique (total issu des récolements de chaque bien);;;;nouveau
+mn0387;Traitement – Campagne de récolement;Observations sur les biens manquants;Hors base;Étude (type: Campagne de récolement);;;CHAMP;Donnée;;;;;nouveau
+mn0388;Traitement – Campagne de récolement;Méthodologie du récolement;Hors base;Étude (type: Campagne de récolement);;;CHAMP;Donnée;;;;;nouveau
+mn0389;Traitement – Campagne de récolement;Appréciation générale de l'état de conservation;Hors base;Étude (type: Campagne de récolement);;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0390;Traitement – Campagne de récolement;Localisation des biens récolés;Hors base;Étude (type: Campagne de récolement);;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0391;Traitement – Campagne de récolement;Observations sur les modifications à l'inventaire;Hors base;Étude (type: Campagne de récolement);;;CHAMP;Donnée;;;;;nouveau
+mn0392;Traitement – Campagne de récolement;Date d'envoi du procès-verbal de récolement;Hors base;Étude (type: Campagne de récolement);;;CHAMP;Donnée;;;;;nouveau
+mn0393;Traitement – Campagne de récolement;Tableau de la campagne de récolement;Hors base;Étude (type: Campagne de récolement);;;LIEN;Fonctionnalité;Mise à jour de fiches ou import depuis un tableau;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0394;Traitement – Campagne de récolement;Procès-verbal de récolement;document;Document;;;LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0395;Traitement – Chantier des collections;Campagne de récolement associée;Hors base;Lien Étude ↔ Étude;Oui;Campagne associée : relation entre deux études.;LIEN;Donnée;;Relation configurable;;;nouveau
+mn0396;Traitement – Chantier des collections;Motif du chantier des collections;mouvement;Étude (type Chantier des collections);Oui;Un chantier des collections n’est pas un mouvement.;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0397;Traitement – Chantier des collections;Périmètre du chantier des collections;mouvement;Étude (type Chantier des collections);Oui;Un chantier des collections n’est pas un mouvement.;CHAMP;Donnée;;;;;nouveau
+mn0398;Traitement – Chantier des collections;Lieu du chantier des collections;mouvement;Étude (type Chantier des collections);Oui;Un chantier des collections n’est pas un mouvement.;CHAMP;Donnée;;;;;nouveau
+mn0399;Traitement – Chantier des collections;Agents associés;mouvement;Étude (type Chantier des collections);Oui;Un chantier des collections n’est pas un mouvement.;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0400;Traitement – Chantier des collections;Chaîne opératoire du chantier;mouvement;Étude (type Chantier des collections);Oui;Un chantier des collections n’est pas un mouvement.;CHAMP;Donnée;;;;;nouveau
+mn0401;Traitement – Reconditionnement;Personne chargée du reconditionnement;study;Étude (type: Reconditionnement);;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0402;Traitement – Reconditionnement;Motif du reconditionnement;study;Étude (type: Reconditionnement);;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0403;Traitement – Reconditionnement;Conditionnement d'origine;contenant;Lien Étude → Contenant (rôle du lien);Oui;Rôles d’un lien entre un reconditionnement et un contenant, pas des champs du contenant.;LIEN;Donnée;;Relation configurable avec attributs;type-taille_contenant;Hors modèle : Inventaire des contenants (III-4);proche
+mn0404;Traitement – Reconditionnement;Raison du reconditionnement;study;Étude (type: Reconditionnement);;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0405;Traitement – Reconditionnement;Nouveau conditionnement;contenant;Lien Étude → Contenant (rôle du lien);Oui;Rôles d’un lien entre un reconditionnement et un contenant, pas des champs du contenant.;LIEN;Donnée;;Relation configurable avec attributs;type-taille_contenant;Hors modèle : Inventaire des contenants (III-4);proche
+mn0406;Traitement – Reconditionnement;Précisions sur le conditionnement;contenant,study;Étude (type: Reconditionnement);;;CHAMP;Donnée;;;;;nouveau
+mn0407;Traitement – Reconditionnement;Préconisations relatives au reconditionnement;study;Étude (type: Reconditionnement);;;CHAMP;Donnée;;;;;nouveau
+mn0408;Traitement – Reconditionnement;Date du reconditionnement;study;Étude (type: Reconditionnement);;;CHAMP;Donnée;;;periode_traitement;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0409;Traitement – Prise de vue / numérisation;Motif de la numérisation;document;Document;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0410;Traitement – Prise de vue / numérisation;Contractualisation;document;Document;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0414;Traitement – Prise de vue / numérisation;Appareil;document;Document;;;CHAMP;Donnée;;;;;nouveau
+mn0416;Traitement – Prise de vue / numérisation;Lieu de la prise de vue;document;Document;;;CHAMP;Donnée;;;;;nouveau
+mn0418;Traitement – Prise de vue / numérisation;Lieu d'archivage de l'original haute définition;document;Document;;;EXISTANT;Donnée;;;lieu_de_conservation;Intégré (colonne alimentée par un champ existant);proche
+mn0419;Traitement – Prise de vue / numérisation;Précisions sur l'archivage;document;Document;;;CHAMP;Donnée;;;;;nouveau
+mn0411;Traitement – Prise de vue / numérisation;Date de la numérisation;document;Document;;;EXISTANT;Donnée;;;date_realisation_documentation;Intégré (colonne alimentée par un champ existant);exact
+mn0412;Traitement – Prise de vue / numérisation;Photographe ou auteur de la numérisation;document;Document;;;EXISTANT;Donnée;;;auteur_documentation;Intégré (colonne alimentée par un champ existant);exact
+mn0413;Traitement – Prise de vue / numérisation;Nature de la numérisation;document;Document;;;CHAMP;Donnée;;;type_documentation;À brancher : la colonne existe, le champ musée n’existe pas encore;proche
+mn0415;Traitement – Prise de vue / numérisation;Propriétaire des droits d'auteur;document;Document;;;EXISTANT;Donnée;;;auteur_documentation;Intégré (colonne alimentée par un champ existant);proche
+mn0417;Traitement – Prise de vue / numérisation;Document en basse définition;document;Document;;;CHAMP;Donnée;;;;;nouveau
+mn0420;Traitement – Demande de reproduction;Cadre de la demande de reproduction;document;Étude (type Demande de reproduction);Oui;"Décrit une demande, pas un document ; le document résultant est lié à l’étude.";CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0421;Traitement – Demande de reproduction;Image existante;document;Étude (type Demande de reproduction);Oui;"Décrit une demande, pas un document ; le document résultant est lié à l’étude.";CHAMP;Donnée;Oui / non (booléen, pas un vocabulaire);;;;nouveau
+mn0422;Traitement – Demande de reproduction;Cession gratuite ou payante;document;Étude (type Demande de reproduction);Oui;"Décrit une demande, pas un document ; le document résultant est lié à l’étude.";CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0423;Traitement – Demande de reproduction;Prix de la cession;document;Étude (type Demande de reproduction);Oui;"Décrit une demande, pas un document ; le document résultant est lié à l’étude.";CHAMP;Donnée;;;;;nouveau
+mn0424;Traitement – Demande de reproduction;Mention obligatoire;document;Document;;;CHAMP;Donnée;;;Rights;Hors modèle : Tableau des métadonnées du rapport (II);proche
+mn0425;Traitement – Veille sanitaire;Personne chargée de la veille sanitaire;study;Étude (type: Veille sanitaire);;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0426;Traitement – Veille sanitaire;Motif de la veille sanitaire;study;Étude (type: Veille sanitaire);;;CHAMP;Donnée;;;;;nouveau
+mn0427;Traitement – Veille sanitaire;Nature du risque;study;Étude (type: Veille sanitaire);;;CHAMP;Donnée;;;;;nouveau
+mn0428;Traitement – Veille sanitaire;Méthodologie de la veille;study;Étude (type: Veille sanitaire);;;CHAMP;Donnée;;;;;nouveau
+mn0429;Traitement – Veille sanitaire;Fréquence du contrôle;study;Étude (type: Veille sanitaire);;;TYPE;Donnée;;"Alerte / rappel sur date; alerte";;;nouveau
+mn0430;Traitement – Veille sanitaire;Tableau de suivi de la veille;Study_Document;Étude (type: Veille sanitaire);;;LIEN;Fonctionnalité;Mise à jour de fiches ou import depuis un tableau;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0431;Traitement – Veille sanitaire;Rapport circonstancié;Study_Document;Étude (type: Veille sanitaire);;;LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0432;Traitement – Sinistre;Date du sinistre;Hors base;Étude (type: Sinistre);;;CHAMP;Donnée;;;;;nouveau
+mn0433;Traitement – Sinistre;Localisation du sinistre;Hors base;Étude (type: Sinistre);;;CHAMP;Donnée;;;;;nouveau
+mn0434;Traitement – Sinistre;Nature du sinistre;Hors base;Étude (type: Sinistre);;;CHAMP;Donnée;;;;;nouveau
+mn0435;Traitement – Sinistre;Précisions sur le sinistre;Hors base;Étude (type: Sinistre);;;CHAMP;Donnée;;;;;nouveau
+mn0436;Traitement – Sinistre;PSBC enclenché;Hors base;Étude (type: Sinistre);;;CHAMP;Donnée;Oui / non (booléen, pas un vocabulaire);;;;nouveau
+mn0437;Traitement – Sinistre;Priorité d'évacuation ou de protection;Hors base;Étude (type: Sinistre);;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0438;Traitement – Sinistre;Volume de collections évacuées;Hors base;Étude (type: Sinistre);;;TYPE;Fonctionnalité;Calcul / remplissage automatique;Valeur calculée / remplie automatiquement;;;nouveau
+mn0439;Traitement – Sinistre;Personnes impliquées dans l'évacuation;Hors base;Étude (type: Sinistre);;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0440;Traitement – Sinistre;Lieu d'évacuation;mouvement;Étude (type: Sinistre);;;CHAMP;Donnée;;;;;nouveau
+mn0441;Traitement – Sinistre;Personnes impliquées dans le traitement immédiat;Hors base;Étude (type: Sinistre);;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0442;Traitement – Sinistre;Matériel à racheter;Hors base;Étude (type: Sinistre);;;CHAMP;Donnée;Oui / non (booléen, pas un vocabulaire);;;;nouveau
+mn0443;Traitement – Sinistre;PSBC à actualiser;Hors base;Étude (type: Sinistre);;;CHAMP;Donnée;Oui / non (booléen, pas un vocabulaire);;;;nouveau
+mn0444;Traitement – Sinistre;Opérations de restauration à mener;Hors base;Étude (type: Sinistre);;;CHAMP;Donnée;Oui / non (booléen, pas un vocabulaire);;;;nouveau
+mn0445;Traitement – Sinistre;Précisions sur les suites à mener;Hors base;Étude (type: Sinistre);;;CHAMP;Donnée;;;;;nouveau
+mn0446;Traitement – Sinistre;Rapport d'intervention d'huissier;document;Document;;;LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0447;Traitement – Sinistre;Point de situation;document;Document;;;LIEN;Donnée;;Lien document avec attributs ou lien étude↔document;;;nouveau
+mn0448;Documentation;Emplacement permanent du document;mouvement,document;Document;;;EXISTANT;Donnée;;;lieu_de_conservation;Intégré (colonne alimentée par un champ existant);proche
+mn0449;Documentation;Contenant permanent du document;contenant,document;Document;;;EXISTANT;Donnée;;;identifiant_contenant;Intégré (colonne alimentée par un champ existant);exact
+mn0450;Documentation;Emplacement temporaire du document;mouvement,document;Document;;;LIEN;Donnée;;Historique de localisation (lien mobilier↔lieu/contenant daté);;;nouveau
+mn0451;Documentation;Contenant temporaire du document;contenant,document;Document;;;LIEN;Donnée;;Historique de localisation (lien mobilier↔lieu/contenant daté);;;nouveau
+mn0452;Documentation;Précisions sur la localisation du document;document;Document;;;CHAMP;Donnée;;;;;nouveau
+mn0453;Documentation;Volume du document;document;Document;;;CHAMP;Donnée;;;Volume total de la documentation numérique, nombre_element_documentation;Hors modèle : En-tête des inventaires simplifiés (V);proche
+mn0454;Documentation;Unité de volume;document;Document;;;CHAMP;Vocabulaire;Champ à liste : vocabulaire à créer dans le thésaurus;;;;nouveau
+mn0455;Documentation;Image;document;Document;;;EXISTANT;Donnée;;;;;nouveau
+mn0456;Documentation;Auteur de la photographie;document;Document;;;EXISTANT;Donnée;;;auteur_documentation;Intégré (colonne alimentée par un champ existant);exact
+mn0457;Documentation;Date de prise de vue;document;Document;;;EXISTANT;Donnée;;;date_realisation_documentation;Intégré (colonne alimentée par un champ existant);exact
+mn0458;Documentation;Motif de la prise de vue;document;Document;;;CHAMP;Donnée;;;;;nouveau
+mn0459;Documentation;Droits de l'image;document;Document;;;EXISTANT;Donnée;;;Rights;Hors modèle : Tableau des métadonnées du rapport (II);proche
+mn0460;Documentation;Métadonnées de l'image;document;Document;;;CHAMP;Donnée;;;;;nouveau
+mn0461;Documentation;Bénéficiaires de l'image;document;Document;;;TYPE;Donnée;;Lien vers contact (annuaire);;;nouveau
+mn0462;Documentation;Communicabilité du document;document;Document;;;CHAMP;Fonctionnalité;Droits d’accès / communicabilité;;;;nouveau
