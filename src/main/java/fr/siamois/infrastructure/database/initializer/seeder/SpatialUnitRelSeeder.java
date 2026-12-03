@@ -14,7 +14,7 @@ public class SpatialUnitRelSeeder {
     }
 
     /**
-     * TODO(import): the hierarchy of the places now lives on {@code relation_link} (the hierarchical relation of the
+     * To rework with the import: the hierarchy of the places now lives on {@code relation_link} (the hierarchical relation of the
      * system fields -217 / -216, source = parent), not on the former {@code spatial_hierarchy} table this used to
      * fill. The parent/child pairs read by the import are ignored until the import is reworked: create the links
      * through {@code RelationLinkService.apply} (loop and institution checks included).

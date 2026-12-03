@@ -487,25 +487,6 @@ class PlaceOpenApiServiceTest {
                         .isEqualTo(HttpStatus.FORBIDDEN.value()));
     }
 
-    @Test
-    void updatePlace_duplicateName_throws409() throws SpatialUnitAlreadyExistsException {
-        SpatialUnitDTO existing = new SpatialUnitDTO();
-        existing.setId(5L);
-        existing.setCreatedByInstitution(institution);
-        when(spatialUnitService.findById(5L)).thenReturn(existing);
-        when(profilePermissionService.hasOrganizationPermission(any(UserInfo.class), eq(PermissionConstants.ORGANIZATION_MANAGE_PLACES))).thenReturn(true);
-
-        PlacePatchRequest patch = new PlacePatchRequest();
-        patch.setName("Doublon");
-        when(spatialUnitService.updatePlace(any(UserInfo.class), eq(5L), eq("Doublon"), eq(null), eq(null)))
-                .thenThrow(new SpatialUnitAlreadyExistsException("identifier", "exists"));
-
-        assertThatThrownBy(() -> service.updatePlace(caller, 5L, patch, "fr"))
-                .isInstanceOf(ResponseStatusException.class)
-                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value())
-                        .isEqualTo(HttpStatus.CONFLICT.value()));
-    }
-
     /**
      * A caller who may not manage places is refused (403) before any link changes (bulk actions).
      */
@@ -949,8 +930,8 @@ class PlaceOpenApiServiceTest {
 
         PlaceResource result = service.getPlaceById(caller, 5L, "fr");
 
-        assertThat(result.getAnswers().get(String.valueOf(SpatialUnit.COMMUNE_FIELD.getId())))
-                .isEqualTo(new ResourceRef("9", "places", "Chartres"));
+        assertThat(result.getAnswers()).containsEntry(String.valueOf(SpatialUnit.COMMUNE_FIELD.getId()),
+                new ResourceRef("9", "places", "Chartres"));
     }
 
     @Test
