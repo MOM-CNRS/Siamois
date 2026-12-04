@@ -35,8 +35,9 @@ public enum RelationField implements RelationSource {
             Target.RECORDING_UNIT, false),
 
     RECORDING_UNIT_FINDS(RecordingUnit.class, "specimenList",
-            "SELECT s.fk_recording_unit_id AS owner_id, s.specimen_id AS target_id, " + NoQualifier.COLUMNS
-                    + " FROM specimen s",
+            FromSource.SELECT + NoQualifier.COLUMNS
+                    + " FROM relation_link h WHERE h.fk_relation_definition_id = " + definitionOf(-326L)
+                    + " AND h.source_kind = 'RECORDING_UNIT' AND h.target_kind = 'SPECIMEN'",
             Target.FIND, true),
 
     // The stratigraphy, on the configurable relations (docs/reprise-stratigraphie.md): the order goes from the

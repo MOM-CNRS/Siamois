@@ -171,8 +171,9 @@ public class Specimen extends TraceableEntity implements ArkEntity {
     @Column(name = "collection_date")
     protected OffsetDateTime collectionDate;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "fk_recording_unit_id", nullable = false)
+    // The origin unit is on relation_link (SpecimenOriginLinks): filled by the services, never mapped.
+    @jakarta.persistence.Transient
+    @com.fasterxml.jackson.annotation.JsonIgnore
     protected RecordingUnit recordingUnit;
 
     @ManyToOne(fetch = FetchType.EAGER)
@@ -300,7 +301,7 @@ public class Specimen extends TraceableEntity implements ArkEntity {
     // utils
     public String displayFullIdentifier() {
         if(getFullIdentifier() == null) {
-            if(getRecordingUnit().getFullIdentifier() == null) {
+            if(getRecordingUnit() == null || getRecordingUnit().getFullIdentifier() == null) {
                 throw new NullActionUnitIdentifierException("Recording identifier must be set");
             }
             return getRecordingUnit().getFullIdentifier() + "-" + (getIdentifier() == null ? "?" : getIdentifier());

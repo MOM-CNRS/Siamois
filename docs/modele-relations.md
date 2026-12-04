@@ -578,6 +578,26 @@ projet, même organisation). La colonne `custom_field.answer_type` passe à 64 c
 `SELECT_MULTIPLE_SPATIAL_UNIT_TREE` (33) ne tenait pas dans les 31 d'origine. Sur la base locale : 39 liens de contexte repris, 0
 écarté.
 
+**Lot 10, étape 1 (UE d'origine du mobilier).** `specimen.fk_recording_unit_id` devient la définition -326 → -401
+(« mobilier » de l'UE vers « unité d'enregistrement » du mobilier), simple et hiérarchique, l'UE étant le parent. Le lien
+est **facultatif** : un mobilier peut ne pas avoir d'UE. `Specimen.recordingUnit` et `RecordingUnit.specimenList` sont
+`@Transient` ; `SpecimenOriginLinks` écrit (`setupOrigin` dans `SpecimenService`) et remplit (`fill`, deux requêtes pour
+une page). Le rattachement au projet reste `specimen.fk_action_unit_id`. La navigation « mobilier suivant/précédent »
+d'une UE, les décomptes et le tri par nombre de mobiliers lisent `relation_link`.
+
+**Lot 10, étape 2 (les lieux).** Le lieu principal d'un projet (champ -108), le lieu d'une UE (-304) et celui d'un contenant
+(-603) deviennent trois définitions simples, non hiérarchiques, dont la source est la fiche et la cible le lieu ; le lieu
+reçoit les champs inverses -221, -222 et -223. Un lieu n'appartenant à aucun projet, un lien porte le projet de sa source
+(aucun pour un projet). La reprise ne garde que les paires de même organisation. Contrairement aux relations des lots
+précédents, **les entités ne portent pas de champ `@Transient`** : `ActionUnit.mainLocation`,
+`RecordingUnitParent.spatialUnit` et `Container.spatialUnit` sont des `@ManyToOne` en lecture seule dont la jointure est une
+formule (`@JoinFormula`) sur `relation_link`, de sorte que les requêtes JPQL, les spécifications et les mappers existants
+(`r.spatialUnit.id`, tri, filtre, DTO) fonctionnent sans changement. L'écriture passe par `PlaceLinks`
+(`setMainLocation`, `setRecordingUnitPlace`, `setContainerPlace`), appelé par les services et les seeders après
+l'enregistrement, sans contrôle de permission sur le lieu. `SpatialUnit.recordingUnitList` n'est plus mappé. Les
+requêtes natives qui lisaient les colonnes (compteurs de lieu, stratigraphie du projet, mobilier d'un lieu) lisent
+`relation_link`. La garde de suppression d'un lieu compte tous ses liens entrants (sauf la commune).
+
 Les tables ci-dessous **restent en place**, avec leur fonctionnement actuel. Si leur migration est décidée, elle se fera
 **plus tard, au cas par cas**, le jour où une relation configurée doit les remplacer :
 
@@ -585,10 +605,11 @@ Les tables ci-dessous **restent en place**, avec leur fonctionnement actuel. Si 
 |---|---|
 | `recording_unit_hierarchy`, `specimen_hierarchy`, `action_hierarchy`, `spatial_hierarchy`, `container.parent`, `recording_unit_phase`, `specimen_phase`, `specimen_container`, `study_recording_unit` et `study_specimen` (migrées : UE, mobilier, lieux, projets, contenants, phases, mobilier dans les contenants, UE et mobilier des études) | relations hiérarchiques ; la vue en arbre et `HierarchyCycleGuard` suivent. Mesurer les requêtes récursives avant |
 | `custom_field_answer_action_unit_answers`, `custom_field_answer_spatial_unit_answers` | relations (choix unique ou multiple) ; une ligne par valeur, les valeurs d'une même fiche réparties sur plusieurs formulaires étant fusionnées |
+| `action_unit.fk_main_location`, `recording_unit.fk_spatial_unit_id`, `container.fk_spatial_unit_id` (migrées : lot 10, étape 2) | relations simples |
 | `action_unit_spatial_context` (migrée : lot 9, relation simple non hiérarchique, écrite sans contrôle de permission sur le lieu) | relation système |
 | tables `*_document` | à trancher avec les documents |
 | liens vers des personnes et des concepts | inchangés |
-| `specimen.fk_recording_unit_id`, `siamois_document.fk_action_unit_id` | restent des colonnes : ce sont des rattachements, pas des liens |
+| `siamois_document.fk_action_unit_id`, `specimen.fk_action_unit_id` | restent des colonnes : ce sont des rattachements, pas des liens |
 
 ## 8. Conséquences pour l'audit (Envers)
 

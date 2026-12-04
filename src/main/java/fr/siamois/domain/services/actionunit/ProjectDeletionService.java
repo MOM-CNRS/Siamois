@@ -35,8 +35,7 @@ import java.util.List;
 public class ProjectDeletionService {
 
     private static final String RU = "SELECT recording_unit_id FROM recording_unit WHERE fk_action_unit_id = :pid";
-    private static final String SP = "SELECT specimen_id FROM specimen WHERE fk_action_unit_id = :pid "
-            + "OR fk_recording_unit_id IN (" + RU + ")";
+    private static final String SP = "SELECT specimen_id FROM specimen WHERE fk_action_unit_id = :pid";
     private static final String ST = "SELECT study_id FROM study WHERE fk_action_unit_id = :pid";
     private static final String PH = "SELECT phase_id FROM phase WHERE fk_action_unit_id = :pid";
     private static final String CO = "SELECT container_id FROM container WHERE fk_action_unit_id = :pid";
@@ -128,10 +127,6 @@ public class ProjectDeletionService {
             if (count(cross.countSql(), projectId) > 0) {
                 found.add(cross.label());
             }
-        }
-        if (count("SELECT COUNT(*) FROM specimen WHERE fk_recording_unit_id IN (" + RU + ") "
-                + "AND fk_action_unit_id IS NOT NULL AND fk_action_unit_id <> :pid", projectId) > 0) {
-            found.add("des mobiliers rattachés à un autre projet");
         }
         for (Cross blocker : OTHER_BLOCKERS) {
             String sql = "SELECT COUNT(*) FROM " + blocker.table() + " WHERE " + blocker.colA() + IN_OPEN + SP + ")";

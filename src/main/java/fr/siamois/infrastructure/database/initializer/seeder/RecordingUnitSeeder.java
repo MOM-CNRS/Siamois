@@ -40,6 +40,7 @@ public class RecordingUnitSeeder {
     private final PersonSeeder personSeeder;
     private final PhaseRepository phaseRepository;
     private final fr.siamois.domain.services.PhaseLinks phaseLinks;
+    private final fr.siamois.domain.services.PlaceLinks placeLinks;
     private final InstitutionRepository institutionRepository;
     private final ConceptRepository conceptRepository;
     private final ConceptSeeder conceptSeeder;
@@ -306,6 +307,11 @@ public class RecordingUnitSeeder {
         for (RecordingUnit wanted : given) {
             if (!savedUnits.hasNext()) return;
             RecordingUnit unit = savedUnits.next();
+            if (unit.getId() != null && unit.getCreatedByInstitution() != null) {
+                placeLinks.setRecordingUnitPlace(unit.getId(),
+                        wanted.getSpatialUnit() == null ? null : wanted.getSpatialUnit().getId(),
+                        unit.getCreatedByInstitution().getId(), unit.getActionUnit() == null ? null : unit.getActionUnit().getId());
+            }
             if (wanted.getPhases() == null || wanted.getPhases().isEmpty() || unit.getId() == null) continue;
             phaseLinks.recordingUnits().setParentsUnchecked(unit.getId(),
                     wanted.getPhases().stream().map(Phase::getId).collect(java.util.stream.Collectors.toSet()),

@@ -147,7 +147,7 @@ class EntityBreadcrumbsServiceTest {
         if (jpql.contains("from SpatialUnit e")) {
             return List.<Object[]>of(new Object[]{id, "L" + id});
         }
-        if (jpql.startsWith("select e.recordingUnit.id from Specimen")) {
+        if (jpql.startsWith("select l.sourceId from RelationLink l where l.targetKind = fr.siamois.domain.models.relation.RelationEndKind.SPECIMEN")) {
             return findRu.containsKey(id) ? List.of(findRu.get(id)) : List.of();
         }
         if (jpql.contains("join r.parents")) {

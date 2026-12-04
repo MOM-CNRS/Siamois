@@ -78,7 +78,6 @@ class ProjectDeletionServiceTest {
 
         List<String> links = service.crossProjectLinks(1L);
 
-        assertTrue(links.contains("des mobiliers rattachés à un autre projet"));
         assertTrue(links.contains("des mouvements de mobiliers"));
     }
 

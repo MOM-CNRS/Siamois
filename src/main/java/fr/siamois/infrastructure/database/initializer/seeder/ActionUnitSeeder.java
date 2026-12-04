@@ -30,6 +30,7 @@ public class ActionUnitSeeder {
     private final SpatialUnitRepository spatialUnitRepository;
     private final ActionUnitRepository  actionUnitRepository;
     private final fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
+    private final fr.siamois.domain.services.PlaceLinks placeLinks;
 
 
     public record ActionUnitSpecs(String fullIdentifier, String name, String identifier,
@@ -45,7 +46,11 @@ public class ActionUnitSeeder {
     private void getOrCreateActionUnit(ActionUnit actionUnit, Set<SpatialUnit> spatialContext) {
         Optional<ActionUnit> opt = actionUnitRepository.findByFullIdentifier(actionUnit.getFullIdentifier());
         if (opt.isEmpty()) {
-            spatialContextLinks.replace(actionUnitRepository.save(actionUnit), spatialContext);
+            ActionUnit saved = actionUnitRepository.save(actionUnit);
+            if (actionUnit.getMainLocation() != null && saved.getCreatedByInstitution() != null) {
+                placeLinks.setMainLocation(saved.getId(), actionUnit.getMainLocation().getId(), saved.getCreatedByInstitution().getId());
+            }
+            spatialContextLinks.replace(saved, spatialContext);
         }
     }
 

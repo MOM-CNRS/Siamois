@@ -102,7 +102,9 @@ public class RecordingUnitSpec {
 
     @NonNull
     public static Specification<RecordingUnit> orderBySpecimenCount(Sort.Direction direction) {
-        return orderByCollectionSize("specimenList", direction);
+        return RelationLinkSpecs.orderByChildrenCountOfKind(fr.siamois.domain.services.SpecimenOriginLinks::definitionIds,
+                fr.siamois.domain.models.relation.RelationEndKind.RECORDING_UNIT,
+                fr.siamois.domain.models.relation.RelationEndKind.SPECIMEN, direction);
     }
 
     @NonNull

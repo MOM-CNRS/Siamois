@@ -112,6 +112,22 @@ public final class RelationLinkSpecs {
         };
     }
 
+    /** Orders by the number of children of a kind (the rows being parents of another kind), a correlated count subquery. */
+    @NonNull
+    public static <E> Specification<E> orderByChildrenCountOfKind(java.util.function.Supplier<java.util.Collection<Long>> definitionIds,
+                                                                 RelationEndKind parentKind, RelationEndKind childKind, Sort.Direction direction) {
+        return (root, query, cb) -> {
+            Subquery<Long> count = query.subquery(Long.class);
+            Root<RelationLink> l = count.from(RelationLink.class);
+            count.select(cb.count(l)).where(cb.and(
+                    l.get(DEFINITION).get("id").in(definitionIds.get()),
+                    cb.equal(l.get(SOURCE_KIND), parentKind), cb.equal(l.get(TARGET_KIND), childKind),
+                    cb.equal(l.get(SOURCE_ID), root.get("id"))));
+            query.orderBy(direction == Sort.Direction.ASC ? cb.asc(count) : cb.desc(count));
+            return cb.conjunction();
+        };
+    }
+
     /** Rows with no parent at all. */
     @NonNull
     public static <E> Specification<E> hasNoParent(java.util.function.Supplier<java.util.Collection<Long>> definitionIds, RelationEndKind kind) {

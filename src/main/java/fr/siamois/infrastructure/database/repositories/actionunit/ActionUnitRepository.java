@@ -54,9 +54,8 @@ public interface ActionUnitRepository extends CrudRepository<ActionUnit, Long>, 
     )
     Integer countBySpatialContext(@Param("spatialUnitId") Long spatialUnitId);
 
-    @Query(nativeQuery = true, value = "SELECT COUNT(*) FROM action_unit au WHERE au.fk_main_location = :spatialUnitId "
-            + "OR EXISTS (SELECT 1 FROM relation_link l WHERE l.source_kind = 'ACTION_UNIT' AND l.target_kind = 'SPATIAL_UNIT' "
-            + "AND l.source_id = au.action_unit_id AND l.target_id = :spatialUnitId AND l.fk_relation_definition_id = (SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = -104))")
+    @Query(nativeQuery = true, value = "SELECT COUNT(*) FROM action_unit au WHERE EXISTS (SELECT 1 FROM relation_link l WHERE l.source_kind = 'ACTION_UNIT' AND l.target_kind = 'SPATIAL_UNIT' "
+            + "AND l.source_id = au.action_unit_id AND l.target_id = :spatialUnitId AND l.fk_relation_definition_id IN (SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id IN (-104, -108)))")
     int countByLocation(@Param("spatialUnitId") Long spatialUnitId);
 
     long countByCreatedByInstitutionId(Long institutionId);

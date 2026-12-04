@@ -29,20 +29,27 @@ class RecordingUnitSpecSortTest {
         RecordingUnitHierarchy hierarchy = mock(RecordingUnitHierarchy.class);
         when(hierarchy.definitionId()).thenReturn(7L);
         RecordingUnitHierarchy.use(hierarchy);
+        fr.siamois.domain.services.SpecimenOriginLinks.use(new fr.siamois.domain.services.SpecimenOriginLinks(
+                mock(fr.siamois.domain.services.relation.RelationFieldIndex.class, RETURNS_DEEP_STUBS),
+                mock(fr.siamois.infrastructure.database.repositories.relation.RelationTreeQueries.class),
+                mock(fr.siamois.domain.services.relation.RelationLinkService.class),
+                mock(fr.siamois.infrastructure.database.repositories.recordingunit.RecordingUnitRepository.class)));
     }
 
     @Test
-    void orderBySpecimenCount_ascending_setsAscOrderOnQuery() {
-        var path = mock(jakarta.persistence.criteria.Path.class);
-        when(root.get("specimenList")).thenReturn(path);
-        Expression<Integer> size = mock(Expression.class);
-        when(cb.size((jakarta.persistence.criteria.Expression<? extends java.util.Collection<?>>) any())).thenReturn(size);
-        Order order = mock(Order.class);
-        when(cb.asc(size)).thenReturn(order);
+    void orderBySpecimenCount_ordersOnACountOfTheOriginLinks() {
+        for (Sort.Direction direction : Sort.Direction.values()) {
+            CriteriaBuilder b = mock(CriteriaBuilder.class, RETURNS_DEEP_STUBS);
+            CriteriaQuery<?> q = mock(CriteriaQuery.class, RETURNS_DEEP_STUBS);
+            Order order = mock(Order.class);
+            when(b.asc(any(Expression.class))).thenReturn(order);
+            when(b.desc(any(Expression.class))).thenReturn(order);
 
-        RecordingUnitSpec.orderBySpecimenCount(Sort.Direction.ASC).toPredicate(root, query, cb);
+            RecordingUnitSpec.orderBySpecimenCount(direction).toPredicate(root, q, b);
 
-        verify(query).orderBy(order);
+            verify(q).orderBy(order);
+            verify(q).subquery(Long.class); // the count is a correlated subquery on relation_link
+        }
     }
 
     @Test

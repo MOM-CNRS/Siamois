@@ -93,20 +93,14 @@ class RelationEndpointResolverTest {
     }
 
     @Test
-    void aFindReachesItsProjectDirectlyOrThroughItsUnit() {
+    void aFindReachesItsProjectDirectly() {
         Specimen direct = owned(new Specimen(), 20L);
         direct.setActionUnit(project());
-        RecordingUnit unit = owned(new RecordingUnit(), 10L);
-        unit.setActionUnit(project());
-        Specimen throughUnit = owned(new Specimen(), 21L);
-        throughUnit.setRecordingUnit(unit);
         Specimen loose = owned(new Specimen(), 22L);
         when(specimenRepository.findById(20L)).thenReturn(Optional.of(direct));
-        when(specimenRepository.findById(21L)).thenReturn(Optional.of(throughUnit));
         when(specimenRepository.findById(22L)).thenReturn(Optional.of(loose));
 
         assertThat(resolver.find(RelationEndKind.SPECIMEN, 20L)).map(RelationEndpoint::projectId).contains(PROJECT);
-        assertThat(resolver.find(RelationEndKind.SPECIMEN, 21L)).map(RelationEndpoint::projectId).contains(PROJECT);
         assertThat(resolver.find(RelationEndKind.SPECIMEN, 22L)).map(RelationEndpoint::projectId).isEmpty();
     }
 

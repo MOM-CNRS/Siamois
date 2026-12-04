@@ -39,7 +39,10 @@ public interface SpecimenRepository extends JpaRepository<Specimen, Long>, Revis
     @Query(
             nativeQuery = true,
             value = "SELECT MAX(s.identifier) " +
-                    "FROM specimen s where s.fk_recording_unit_id = :recordingUnitId"
+                    "FROM specimen s JOIN relation_link l ON l.target_kind = 'SPECIMEN' AND l.target_id = s.specimen_id "
+                    + "AND l.source_kind = 'RECORDING_UNIT' AND l.source_id = :recordingUnitId "
+                    + "AND l.fk_relation_definition_id = (SELECT d.relation_definition_id FROM relation_definition d "
+                    + "WHERE d.fk_source_field_id = -326)"
     )
     Integer findMaxUsedIdentifierByRecordingUnit(Long recordingUnitId);
 
@@ -138,8 +141,10 @@ public interface SpecimenRepository extends JpaRepository<Specimen, Long>, Revis
                     "FROM specimen s " +
                     "LEFT JOIN concept c ON s.fk_specimen_type = c.concept_id " +
                     "LEFT JOIN ranked_labels rl ON c.concept_id = rl.fk_concept_id AND rl.rank = 1 " +
-                    "LEFT JOIN recording_unit ru ON s.fk_recording_unit_id = ru.recording_unit_id "+
-                    "WHERE ru.fk_spatial_unit_id = :spatialUnitId " +
+                    "WHERE EXISTS (SELECT 1 FROM relation_link ol JOIN relation_link pl ON pl.source_kind = 'RECORDING_UNIT' AND pl.source_id = ol.source_id "+
+                    "AND pl.target_kind = 'SPATIAL_UNIT' AND pl.fk_relation_definition_id = (SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = -304) "+
+                    "WHERE ol.target_kind = 'SPECIMEN' AND ol.target_id = s.specimen_id AND ol.source_kind = 'RECORDING_UNIT' "+
+                    "AND ol.fk_relation_definition_id = (SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = -326) AND pl.target_id = :spatialUnitId) " +
                     "  AND (CAST(:fullIdentifier AS TEXT) IS NULL OR LOWER(s.full_identifier) LIKE LOWER(CONCAT('%', CAST(:fullIdentifier AS TEXT), '%'))) " +
                     "  AND (CAST(:typeIds AS BIGINT[]) IS NULL OR s.fk_specimen_type IN (:typeIds)) " +
                     "  AND (CAST(:global AS TEXT) IS NULL OR LOWER(s.full_identifier) LIKE LOWER(CONCAT('%', CAST(:global AS TEXT), '%'))  " +
@@ -165,8 +170,10 @@ public interface SpecimenRepository extends JpaRepository<Specimen, Long>, Revis
                     "FROM specimen s " +
                     "LEFT JOIN concept c ON s.fk_specimen_type = c.concept_id " +
                     "LEFT JOIN ranked_labels rl ON c.concept_id = rl.fk_concept_id AND rl.rank = 1 " +
-                    "LEFT JOIN recording_unit ru ON s.fk_recording_unit_id = ru.recording_unit_id "+
-                    "WHERE ru.fk_spatial_unit_id = :spatialUnitId " +
+                    "WHERE EXISTS (SELECT 1 FROM relation_link ol JOIN relation_link pl ON pl.source_kind = 'RECORDING_UNIT' AND pl.source_id = ol.source_id "+
+                    "AND pl.target_kind = 'SPATIAL_UNIT' AND pl.fk_relation_definition_id = (SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = -304) "+
+                    "WHERE ol.target_kind = 'SPECIMEN' AND ol.target_id = s.specimen_id AND ol.source_kind = 'RECORDING_UNIT' "+
+                    "AND ol.fk_relation_definition_id = (SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = -326) AND pl.target_id = :spatialUnitId) " +
                     "  AND (CAST(:fullIdentifier AS TEXT) IS NULL OR LOWER(s.full_identifier) LIKE LOWER(CONCAT('%', CAST(:fullIdentifier AS TEXT), '%'))) " +
                     "  AND (CAST(:typeIds AS BIGINT[]) IS NULL OR s.fk_specimen_type IN (:typeIds)) " +
                     "  AND (CAST(:global AS TEXT) IS NULL OR LOWER(s.full_identifier) LIKE LOWER(CONCAT('%', CAST(:global AS TEXT), '%'))  " +
@@ -204,8 +211,7 @@ public interface SpecimenRepository extends JpaRepository<Specimen, Long>, Revis
                     "FROM specimen s " +
                     "LEFT JOIN concept c ON s.fk_specimen_type = c.concept_id " +
                     "LEFT JOIN ranked_labels rl ON c.concept_id = rl.fk_concept_id AND rl.rank = 1 " +
-                    "LEFT JOIN recording_unit ru ON s.fk_recording_unit_id = ru.recording_unit_id "+
-                    "WHERE ru.fk_action_unit_id = :actionUnitId " +
+                    "WHERE s.fk_action_unit_id = :actionUnitId " +
                     "  AND (CAST(:fullIdentifier AS TEXT) IS NULL OR LOWER(s.full_identifier) LIKE LOWER(CONCAT('%', CAST(:fullIdentifier AS TEXT), '%'))) " +
                     "  AND (CAST(:typeIds AS BIGINT[]) IS NULL OR s.fk_specimen_type IN (:typeIds)) " +
                     "  AND (CAST(:global AS TEXT) IS NULL OR LOWER(s.full_identifier) LIKE LOWER(CONCAT('%', CAST(:global AS TEXT), '%'))  " +
@@ -231,8 +237,7 @@ public interface SpecimenRepository extends JpaRepository<Specimen, Long>, Revis
                     "FROM specimen s " +
                     "LEFT JOIN concept c ON s.fk_specimen_type = c.concept_id " +
                     "LEFT JOIN ranked_labels rl ON c.concept_id = rl.fk_concept_id AND rl.rank = 1 " +
-                    "LEFT JOIN recording_unit ru ON s.fk_recording_unit_id = ru.recording_unit_id "+
-                    "WHERE ru.fk_action_unit_id = :actionUnitId " +
+                    "WHERE s.fk_action_unit_id = :actionUnitId " +
                     "  AND (CAST(:fullIdentifier AS TEXT) IS NULL OR LOWER(s.full_identifier) LIKE LOWER(CONCAT('%', CAST(:fullIdentifier AS TEXT), '%'))) " +
                     "  AND (CAST(:typeIds AS BIGINT[]) IS NULL OR s.fk_specimen_type IN (:typeIds)) " +
                     "  AND (CAST(:global AS TEXT) IS NULL OR LOWER(s.full_identifier) LIKE LOWER(CONCAT('%', CAST(:global AS TEXT), '%'))  " +
@@ -250,7 +255,9 @@ public interface SpecimenRepository extends JpaRepository<Specimen, Long>, Revis
     @Query(
             value = "SELECT s.* " +
                     "FROM specimen s " +
-                    "JOIN recording_unit ru ON s.fk_recording_unit_id = ru.recording_unit_id " +
+                    "JOIN relation_link ol ON ol.target_kind = 'SPECIMEN' AND ol.target_id = s.specimen_id AND ol.source_kind = 'RECORDING_UNIT' " +
+                    "AND ol.fk_relation_definition_id = (SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = -326) " +
+                    "JOIN recording_unit ru ON ru.recording_unit_id = ol.source_id " +
                     "JOIN action_unit au ON ru.fk_action_unit_id = au.action_unit_id " +
                     "WHERE s.full_identifier = :fullIdentifier " +
                     "AND s.fk_institution_id = :institutionId " +
@@ -274,7 +281,6 @@ public interface SpecimenRepository extends JpaRepository<Specimen, Long>, Revis
      * detecting that it exists.
      */
     @Query("SELECT s FROM Specimen s " +
-            "JOIN FETCH s.recordingUnit ru " +
             "JOIN FETCH s.actionUnit au " +
             "WHERE s.createdByInstitution.id = :institutionId " +
             "AND au.fullIdentifier = :actionUnitFullIdentifier")
@@ -299,21 +305,34 @@ public interface SpecimenRepository extends JpaRepository<Specimen, Long>, Revis
 
     @Query(
             value = "SELECT COUNT(*) FROM specimen s "+
-                    "LEFT JOIN recording_unit ru ON s.fk_recording_unit_id = ru.recording_unit_id "+
-                    "WHERE ru.fk_action_unit_id = :actionUnitId",
+                    "WHERE s.fk_action_unit_id = :actionUnitId",
             nativeQuery = true
     )
     Integer countByActionContext(@Param("actionUnitId") Long actionUnitId);
 
-    Optional<Specimen> findFirstByRecordingUnitIdAndCreationTimeAfterOrderByCreationTimeAsc(Long institutionId, OffsetDateTime createdAt);
+    /** The finds of a recording unit, read on relation_link. */
+    String IN_UNIT = "FROM specimen s JOIN relation_link l ON l.target_kind = 'SPECIMEN' AND l.target_id = s.specimen_id "
+            + "AND l.source_kind = 'RECORDING_UNIT' AND l.source_id = :recordingUnitId "
+            + "AND l.fk_relation_definition_id = (SELECT d.relation_definition_id FROM relation_definition d "
+            + "WHERE d.fk_source_field_id = -326) ";
 
-    Optional<Specimen> findFirstByRecordingUnitIdAndCreationTimeBeforeOrderByCreationTimeDesc(Long institutionId, OffsetDateTime createdAt);
+    @Query(nativeQuery = true, value = "SELECT s.* " + IN_UNIT
+            + "WHERE s.creation_time > :createdAt ORDER BY s.creation_time ASC LIMIT 1")
+    Optional<Specimen> findFirstInRecordingUnitCreatedAfter(@Param("recordingUnitId") Long recordingUnitId,
+                                                            @Param("createdAt") OffsetDateTime createdAt);
 
-    Optional<Specimen> findFirstByRecordingUnitIdOrderByCreationTimeAsc(Long institutionId);  // oldest
+    @Query(nativeQuery = true, value = "SELECT s.* " + IN_UNIT
+            + "WHERE s.creation_time < :createdAt ORDER BY s.creation_time DESC LIMIT 1")
+    Optional<Specimen> findFirstInRecordingUnitCreatedBefore(@Param("recordingUnitId") Long recordingUnitId,
+                                                             @Param("createdAt") OffsetDateTime createdAt);
 
-    Optional<Specimen> findFirstByRecordingUnitIdOrderByCreationTimeDesc(Long institutionId);
+    @Query(nativeQuery = true, value = "SELECT s.* " + IN_UNIT + "ORDER BY s.creation_time ASC LIMIT 1")
+    Optional<Specimen> findOldestInRecordingUnit(@Param("recordingUnitId") Long recordingUnitId);
 
-    @Query("SELECT s FROM Specimen s WHERE s.recordingUnit.actionUnit.id = :actionUnitId")
+    @Query(nativeQuery = true, value = "SELECT s.* " + IN_UNIT + "ORDER BY s.creation_time DESC LIMIT 1")
+    Optional<Specimen> findNewestInRecordingUnit(@Param("recordingUnitId") Long recordingUnitId);
+
+    @Query("SELECT s FROM Specimen s WHERE s.actionUnit.id = :actionUnitId")
     List<Specimen> findFirst10ByActionUnitId(@Param("actionUnitId") Long actionUnitId);
 
     long countByIdIn(java.util.Collection<Long> ids);

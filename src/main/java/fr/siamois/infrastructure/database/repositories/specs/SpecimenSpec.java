@@ -2,6 +2,7 @@ package fr.siamois.infrastructure.database.repositories.specs;
 
 import fr.siamois.domain.models.form.customfieldanswer.basetypes.CustomFieldAnswerText;
 import fr.siamois.domain.models.relation.RelationEndKind;
+import fr.siamois.domain.services.SpecimenOriginLinks;
 import fr.siamois.domain.models.specimen.Specimen;
 import fr.siamois.domain.services.specimen.SpecimenHierarchy;
 import jakarta.persistence.criteria.Root;
@@ -55,12 +56,13 @@ public class SpecimenSpec {
 
     @NonNull
     public static Specification<Specimen> specimenInRecordingUnit(long recordingUnitId) {
-        return ((root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get(RECORDING_UNIT_FILTER).get("id"), recordingUnitId));
+        return isInRecordingUnit(List.of(recordingUnitId));
     }
 
     @NonNull
     public static Specification<Specimen> isInRecordingUnit(List<Long> ids) {
-        return (root, query, cb) -> cb.in(root.get(RECORDING_UNIT_FILTER).get("id")).value(ids);
+        return RelationLinkSpecs.linkedToAmong(SpecimenOriginLinks::definitionIds,
+                RelationEndKind.RECORDING_UNIT, RelationEndKind.SPECIMEN, true, ids);
     }
 
     @NonNull
@@ -75,7 +77,7 @@ public class SpecimenSpec {
 
     @NonNull
     public static Specification<Specimen> recordingUnitInRecordingUnit(long recordingUnitId) {
-        return ((root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get(RECORDING_UNIT_FILTER).get("id"), recordingUnitId));
+        return isInRecordingUnit(List.of(recordingUnitId));
     }
 
     /**

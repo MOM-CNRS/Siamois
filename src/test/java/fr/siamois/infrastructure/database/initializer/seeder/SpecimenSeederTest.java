@@ -46,6 +46,8 @@ class SpecimenSeederTest {
     ConceptSeeder conceptSeeder;
     @Mock
     EntityManager entityManager;
+    @Mock
+    fr.siamois.domain.services.SpecimenOriginLinks originLinks;
 
     @InjectMocks
     SpecimenSeeder seeder;
