@@ -75,6 +75,21 @@ class SpecimenServiceTest {
     @Mock(answer = org.mockito.Answers.RETURNS_DEEP_STUBS)
     private fr.siamois.domain.services.PhaseLinks phaseLinks;
 
+    @Mock(answer = org.mockito.Answers.RETURNS_DEEP_STUBS)
+    private fr.siamois.domain.services.ContainerSpecimenLinks containerLinks;
+
+    @Mock
+    private fr.siamois.infrastructure.database.repositories.PhaseRepository phaseRepository;
+
+    @Mock
+    private fr.siamois.mapper.PhaseMapper phaseMapper;
+
+    @Mock
+    private fr.siamois.infrastructure.database.repositories.ContainerRepository containerRepository;
+
+    @Mock
+    private fr.siamois.mapper.ContainerMapper containerMapper;
+
     @Mock
     private SpecimenHierarchy hierarchy;
 
@@ -1729,6 +1744,56 @@ class SpecimenServiceTest {
     }
 
     @Test
+    void save_writesTheIncomingContainersOnTheRelation() {
+        SpecimenDTO dto = saveDtoWithFullId("CONTAINERS");
+        Specimen incoming = new Specimen();
+        incoming.setId(1L);
+        Container container = new Container();
+        container.setId(9L);
+        incoming.setContainers(new HashSet<>(Set.of(container)));
+        Specimen managed = new Specimen();
+        managed.setId(1L);
+
+        when(specimenMapper.invertConvert(dto)).thenReturn(incoming);
+        when(specimenRepository.findById(1L)).thenReturn(Optional.of(managed));
+        when(specimenRepository.save(managed)).thenReturn(managed);
+        when(specimenMapper.convert(managed)).thenReturn(dto);
+
+        specimenService.save(dto);
+
+        verify(containerLinks.relation()).setParents(1L, Set.of(9L));
+    }
+
+    @Test
+    void aFindReadAloneCarriesItsPhasesAndContainersFromTheRelations() {
+        Specimen entity = new Specimen();
+        entity.setId(1L);
+        SpecimenDTO dto = new SpecimenDTO();
+        dto.setId(1L);
+        fr.siamois.domain.models.phase.Phase phase = new fr.siamois.domain.models.phase.Phase();
+        phase.setId(4L);
+        Container container = new Container();
+        container.setId(9L);
+        fr.siamois.dto.entity.PhaseDTO phaseDto = new fr.siamois.dto.entity.PhaseDTO();
+        phaseDto.setId(4L);
+        fr.siamois.dto.entity.ContainerDTO containerDto = new fr.siamois.dto.entity.ContainerDTO();
+        containerDto.setId(9L);
+        when(specimenRepository.findById(1L, Specimen.class)).thenReturn(Optional.of(entity));
+        when(specimenMapper.convert(entity)).thenReturn(dto);
+        when(phaseLinks.specimens().parentsOf(List.of(1L))).thenReturn(java.util.Map.of(1L, Set.of(4L)));
+        when(containerLinks.relation().parentsOf(List.of(1L))).thenReturn(java.util.Map.of(1L, Set.of(9L)));
+        when(phaseRepository.findAllById(Set.of(4L))).thenReturn(List.of(phase));
+        when(containerRepository.findAllById(Set.of(9L))).thenReturn(List.of(container));
+        when(phaseMapper.convert(phase)).thenReturn(phaseDto);
+        when(containerMapper.convert(container)).thenReturn(containerDto);
+
+        SpecimenDTO result = specimenService.findById(1L);
+
+        assertEquals(Set.of(phaseDto), result.getPhases());
+        assertEquals(Set.of(containerDto), result.getContainers());
+    }
+
+    @Test
     void save_writesTheIncomingPhasesOnTheRelation() {
         SpecimenDTO dto = saveDtoWithFullId("PHASES");
         Specimen incoming = new Specimen();
@@ -1910,9 +1975,6 @@ class SpecimenServiceTest {
         Specimen copy = new Specimen();
         copy.setId(2L);
         when(hierarchy.parentIdsOf(1L)).thenReturn(Set.of(3L));
-        Container container = new Container();
-        container.setId(5L);
-        source.getContainers().add(container);
         when(specimenRepository.findById(1L)).thenReturn(Optional.of(source));
         when(specimenRepository.findById(2L)).thenReturn(Optional.of(copy));
 
@@ -1920,7 +1982,7 @@ class SpecimenServiceTest {
 
         verify(hierarchy).setParents(2L, Set.of(3L));
         verify(hierarchy, never()).setChildren(anyLong(), any());
-        assertEquals(Set.of(container), copy.getContainers());
+        verify(containerLinks.relation()).setParents(2L, containerLinks.relation().parentIdsOf(1L));
         verify(phaseLinks.specimens()).setParents(2L, phaseLinks.specimens().parentIdsOf(1L));
         verify(specimenRepository).save(copy);
     }

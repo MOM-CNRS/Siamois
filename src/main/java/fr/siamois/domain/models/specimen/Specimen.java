@@ -206,13 +206,9 @@ public class Specimen extends TraceableEntity implements ArkEntity {
     @Audited(targetAuditMode = NOT_AUDITED)
     private MeasurementAnswer weight;
 
-    @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(
-            name = "specimen_container",
-            joinColumns = @JoinColumn(name = "fk_specimen_id"),
-            inverseJoinColumns = @JoinColumn(name = "fk_container_id")
-    )
-    @NotAudited
+    /** The containers of the find, on relation_link (docs/modele-relations.md, §7): filled by the service, never mapped. */
+    @jakarta.persistence.Transient
+    @JsonIgnore
     private Set<Container> containers = new HashSet<>();
 
     /** The phases of the find, on relation_link (docs/modele-relations.md, §7): filled by the service, never mapped. */

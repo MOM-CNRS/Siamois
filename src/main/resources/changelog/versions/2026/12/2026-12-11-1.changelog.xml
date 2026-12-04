@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!--
+    Lot 8 (finds in containers): a container contains finds ("contient" -609, the container being the source) which are
+    in it ("contenants" -421). A simple, hierarchical relation on relation_link between two kinds of record of one
+    project. Every changeSet can run again without effect.
+    -->
+
+    <changeSet id="2026-12-11-1-container-specimens-system-fields" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.custom_field (custom_field_id, answer_type, label, is_system_field, value_binding)
+            SELECT v.id, v.answer_type, v.label, true, v.binding
+            FROM (VALUES (-421, 'SELECT_MULTIPLE_CONTAINER', 'specimen.field.containers', 'containers'),
+                         (-609, 'SELECT_MULTIPLE_SPECIMEN', 'container.field.finds', 'specimens'))
+                 AS v(id, answer_type, label, binding)
+            WHERE NOT EXISTS (SELECT 1 FROM public.custom_field f WHERE f.custom_field_id = v.id);
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-11-1-container-specimens-definition" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.relation_definition (fk_source_field_id, fk_target_field_id, kind, is_symmetric, is_hierarchical)
+            SELECT -609, -421, 'SIMPLE', false, true
+            WHERE NOT EXISTS (SELECT 1 FROM public.relation_definition WHERE fk_source_field_id = -609);
+
+            DO $do$
+            DECLARE
+                v_def  bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -609);
+                v_rule bigint;
+            BEGIN
+                SELECT relation_rule_id INTO v_rule FROM public.relation_rule
+                WHERE fk_relation_definition_id = v_def AND fk_institution_id IS NULL AND fk_action_unit_id IS NULL;
+                IF v_rule IS NULL THEN
+                    INSERT INTO public.relation_rule (fk_relation_definition_id, no_cycle, cross_project)
+                    VALUES (v_def, false, false) RETURNING relation_rule_id INTO v_rule;
+                    INSERT INTO public.relation_rule_kind (fk_relation_rule_id, side, kind)
+                    VALUES (v_rule, 'SOURCE', 'CONTAINER'), (v_rule, 'TARGET', 'SPECIMEN');
+                END IF;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+
+    <!-- The takeover: rows between two projects or two institutions, or on a find with no project, are counted and not taken over. -->
+    <changeSet id="2026-12-11-1-container-specimens-takeover" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DO $do$
+            DECLARE
+                v_def bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -609);
+                v_inserted integer; v_total integer; v_skipped integer;
+            BEGIN
+                IF to_regclass('public.specimen_container') IS NULL THEN
+                    RAISE NOTICE 'Finds in containers: no old table to take over';
+                    RETURN;
+                END IF;
+                SELECT count(*) INTO v_total FROM public.specimen_container;
+                INSERT INTO public.relation_link (fk_relation_definition_id, fk_institution_id, fk_action_unit_id,
+                                                  source_kind, source_id, target_kind, target_id, uncertain, simple)
+                SELECT v_def, s.fk_institution_id, s.fk_action_unit_id,
+                       'CONTAINER', t.fk_container_id, 'SPECIMEN', t.fk_specimen_id, false, true
+                FROM public.specimen_container t
+                JOIN public.container c ON c.container_id = t.fk_container_id
+                JOIN public.specimen s ON s.specimen_id = t.fk_specimen_id
+                WHERE s.fk_action_unit_id IS NOT NULL
+                  AND s.fk_action_unit_id = c.fk_action_unit_id
+                  AND s.fk_institution_id = c.fk_institution_id
+                ON CONFLICT DO NOTHING;
+                GET DIAGNOSTICS v_inserted = ROW_COUNT;
+                v_skipped := v_total - (SELECT count(*) FROM public.relation_link WHERE fk_relation_definition_id = v_def);
+                RAISE NOTICE 'Finds in containers: % rows in the old table, % taken over now, % not taken over (two projects or no project)',
+                    v_total, v_inserted, v_skipped;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

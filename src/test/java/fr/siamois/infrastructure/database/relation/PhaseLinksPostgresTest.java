@@ -15,7 +15,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The phases of the recording units and of the finds as the changelog defines them, and the old tables gone. Skipped without Docker. */
+/** The phases of the recording units and of the finds, and the finds in containers, as the changelog defines them, and the old tables gone. Skipped without Docker. */
 @Testcontainers(disabledWithoutDocker = true)
 @DataJpaTest(properties = {
         "spring.autoconfigure.exclude=",
@@ -49,6 +49,10 @@ class PhaseLinksPostgresTest {
     }
 
     private void assertDefinition(long sourceField, long targetField, String targetKind) {
+        assertDefinition(sourceField, targetField, targetKind, "SOURCE:PHASE");
+    }
+
+    private void assertDefinition(long sourceField, long targetField, String targetKind, String sourceKind) {
         long definition = id("SELECT relation_definition_id FROM relation_definition WHERE fk_source_field_id = " + sourceField);
 
         assertThat(jdbc.queryForObject("SELECT fk_target_field_id FROM relation_definition WHERE relation_definition_id = ?",
@@ -59,13 +63,18 @@ class PhaseLinksPostgresTest {
         assertThat(jdbc.queryForList("SELECT k.side || ':' || k.kind FROM relation_rule_kind k JOIN relation_rule r "
                         + "ON r.relation_rule_id = k.fk_relation_rule_id WHERE r.fk_relation_definition_id = ? "
                         + "AND r.fk_institution_id IS NULL AND r.fk_action_unit_id IS NULL", String.class, definition))
-                .containsExactlyInAnyOrder("SOURCE:PHASE", targetKind);
+                .containsExactlyInAnyOrder(sourceKind, targetKind);
+    }
+
+    @Test
+    void theFindsInContainersAreASimpleHierarchicalRelationFromTheContainerToTheFind() {
+        assertDefinition(-609L, -421L, "TARGET:SPECIMEN", "SOURCE:CONTAINER");
     }
 
     @Test
     void theOldJoinTablesAreGone() {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM information_schema.tables WHERE table_name IN "
-                + "('recording_unit_phase', 'specimen_phase')", Integer.class)).isZero();
+                + "('recording_unit_phase', 'specimen_phase', 'specimen_container')", Integer.class)).isZero();
     }
 
     @Test

@@ -39,6 +39,8 @@ import fr.siamois.mapper.SpecimenSummaryMapper;
 import fr.siamois.ui.viewmodel.fieldanswer.CustomFieldAnswerViewModel;
 import fr.siamois.utils.context.ExecutionContextHolder;
 import jakarta.validation.constraints.NotNull;
+import fr.siamois.dto.entity.ContainerDTO;
+import fr.siamois.dto.entity.PhaseDTO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -60,6 +62,11 @@ public class SpecimenService implements ArkEntityService {
     private final EntityLinkGuard entityLinkGuard;
     private final SpecimenHierarchy hierarchy;
     private final fr.siamois.domain.services.PhaseLinks phaseLinks;
+    private final fr.siamois.domain.services.ContainerSpecimenLinks containerLinks;
+    private final fr.siamois.infrastructure.database.repositories.PhaseRepository phaseRepository;
+    private final fr.siamois.mapper.PhaseMapper phaseMapper;
+    private final fr.siamois.infrastructure.database.repositories.ContainerRepository containerRepository;
+    private final fr.siamois.mapper.ContainerMapper containerMapper;
 
     private final SpecimenRepository specimenRepository;
     private final CustomFieldAnswerService customFieldAnswerService;
@@ -109,6 +116,16 @@ public class SpecimenService implements ArkEntityService {
         requireAllExist(incomingIds, "Child");
         if (managedSpecimen.getId() == null) return; // not persisted: no link yet
         hierarchy.setChildren(managedSpecimen.getId(), incomingIds);
+    }
+
+    /** The containers of the find, on relation_link: made exactly the incoming ones once the find has its id. */
+    private void setupContainers(Specimen specimen, Specimen savedSpecimen) {
+        if (savedSpecimen.getId() == null) return;
+        Set<Long> containerIds = specimen.getContainers() == null ? Set.of() : specimen.getContainers().stream()
+                .filter(c -> c != null && c.getId() != null)
+                .map(fr.siamois.domain.models.container.Container::getId)
+                .collect(java.util.stream.Collectors.toSet());
+        containerLinks.relation().setParents(savedSpecimen.getId(), containerIds);
     }
 
     /** The phases of the find, on relation_link: made exactly the incoming ones once the find has its id. */
@@ -239,13 +256,13 @@ public class SpecimenService implements ArkEntityService {
         identifierGenerator.generateIdentifierIfRequired(managedSpecimen, specimenIdentifierSpec());
         synchronizeCollection(managedSpecimen.getMaterialClass(), resolveConcepts(specimen.getMaterialClass()));
         synchronizeCollection(managedSpecimen.getMaterial(), resolveConcepts(specimen.getMaterial()));
-        synchronizeCollection(managedSpecimen.getContainers(), specimen.getContainers());
 
         // Sauvegarder l'entité Specimen
         Specimen savedSpecimen = specimenRepository.save(managedSpecimen);
 
         // The hierarchy lives on relation_link: written once the find has its id
         setupPhases(specimen, savedSpecimen);
+        setupContainers(specimen, savedSpecimen);
         setupParents(specimen, savedSpecimen);
         setupChilds(specimen, savedSpecimen);
 
@@ -874,7 +891,7 @@ public class SpecimenService implements ArkEntityService {
         Specimen source = requireSpecimenEntity(sourceId);
         Specimen copy = requireSpecimenEntity(copyId);
         hierarchy.setParents(copyId, hierarchy.parentIdsOf(sourceId));
-        copy.getContainers().addAll(source.getContainers());
+        containerLinks.relation().setParents(copyId, containerLinks.relation().parentIdsOf(sourceId));
         phaseLinks.specimens().setParents(copyId, phaseLinks.specimens().parentIdsOf(sourceId));
         specimenRepository.save(copy);
     }
@@ -918,6 +935,34 @@ public class SpecimenService implements ArkEntityService {
             dto.setParents(summariesOf(parents.get(dto.getId()), summaries));
             dto.setChildren(summariesOf(children.get(dto.getId()), summaries));
         }
+        hydratePhasesAndContainers(dtos, ids);
+    }
+
+    /** The phases and the containers of the finds, read on relation_link (they are no property of the entity). */
+    private void hydratePhasesAndContainers(List<SpecimenDTO> dtos, List<Long> ids) {
+        Map<Long, Set<Long>> phases = phaseLinks.specimens().parentsOf(ids);
+        Map<Long, Set<Long>> containers = containerLinks.relation().parentsOf(ids);
+        Map<Long, PhaseDTO> phaseById = new HashMap<>();
+        phaseRepository.findAllById(idsOf(phases)).forEach(p -> phaseById.put(p.getId(), phaseMapper.convert(p)));
+        Map<Long, ContainerDTO> containerById = new HashMap<>();
+        containerRepository.findAllById(idsOf(containers)).forEach(c -> containerById.put(c.getId(), containerMapper.convert(c)));
+        for (SpecimenDTO dto : dtos) {
+            if (dto == null || dto.getId() == null) continue;
+            dto.setPhases(resolved(phases.get(dto.getId()), phaseById));
+            dto.setContainers(resolved(containers.get(dto.getId()), containerById));
+        }
+    }
+
+    private static Set<Long> idsOf(Map<Long, Set<Long>> byOwner) {
+        Set<Long> all = new HashSet<>();
+        byOwner.values().forEach(all::addAll);
+        return all;
+    }
+
+    private static <T> Set<T> resolved(Set<Long> ids, Map<Long, T> byId) {
+        Set<T> out = new HashSet<>();
+        if (ids != null) ids.forEach(id -> { if (byId.get(id) != null) out.add(byId.get(id)); });
+        return out;
     }
 
     private static Set<SpecimenSummaryDTO> summariesOf(Set<Long> ids, Map<Long, SpecimenSummaryDTO> summaries) {

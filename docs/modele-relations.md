@@ -568,9 +568,9 @@ Les tables ci-dessous **restent en place**, avec leur fonctionnement actuel. Si 
 
 | Aujourd'hui | Plus tard |
 |---|---|
-| `recording_unit_hierarchy`, `specimen_hierarchy`, `action_hierarchy`, `spatial_hierarchy`, `container.parent`, `recording_unit_phase` et `specimen_phase` (migrées : UE, mobilier, lieux, projets, contenants, phases) | relations hiérarchiques ; la vue en arbre et `HierarchyCycleGuard` suivent. Mesurer les requêtes récursives avant |
+| `recording_unit_hierarchy`, `specimen_hierarchy`, `action_hierarchy`, `spatial_hierarchy`, `container.parent`, `recording_unit_phase`, `specimen_phase` et `specimen_container` (migrées : UE, mobilier, lieux, projets, contenants, phases, mobilier dans les contenants) | relations hiérarchiques ; la vue en arbre et `HierarchyCycleGuard` suivent. Mesurer les requêtes récursives avant |
 | `custom_field_answer_action_unit_answers`, `custom_field_answer_spatial_unit_answers` | relations (choix unique ou multiple) ; une ligne par valeur, les valeurs d'une même fiche réparties sur plusieurs formulaires étant fusionnées |
-| `specimen_container`, `action_unit_spatial_context`, `study_recording_unit`, `study_specimen` | relations système |
+| `action_unit_spatial_context`, `study_recording_unit`, `study_specimen` | relations système |
 | tables `*_document` | à trancher avec les documents |
 | liens vers des personnes et des concepts | inchangés |
 | `specimen.fk_recording_unit_id`, `siamois_document.fk_action_unit_id` | restent des colonnes : ce sont des rattachements, pas des liens |

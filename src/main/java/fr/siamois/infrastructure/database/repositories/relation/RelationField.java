@@ -87,8 +87,9 @@ public enum RelationField implements RelationSource {
             Target.FIND, true),
 
     CONTAINER_FINDS(Container.class, "specimens",
-            "SELECT sc.fk_container_id AS owner_id, sc.fk_specimen_id AS target_id, " + NoQualifier.COLUMNS
-                    + " FROM specimen_container sc",
+            FromSource.SELECT + NoQualifier.COLUMNS
+                    + " FROM relation_link h WHERE h.fk_relation_definition_id = " + definitionOf(-609L)
+                    + " AND h.source_kind = 'CONTAINER' AND h.target_kind = 'SPECIMEN'",
             Target.FIND, true);
 
     private final Class<?> ownerType;
