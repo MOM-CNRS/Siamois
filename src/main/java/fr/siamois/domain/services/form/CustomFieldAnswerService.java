@@ -540,32 +540,41 @@ public class CustomFieldAnswerService {
         Map<Long, Map<CustomField, CustomFieldAnswerViewModel>> out = new HashMap<>();
         if (picks.values().stream().allMatch(Map::isEmpty)) return out;
         Set<Long> fieldIds = new HashSet<>();
-        Set<Long> placeIds = new HashSet<>();
-        Set<Long> projectIds = new HashSet<>();
-        Map<Long, CustomField> fields = new HashMap<>();
         picks.values().forEach(byField -> fieldIds.addAll(byField.keySet()));
+        Map<Long, CustomField> fields = new HashMap<>();
         customFieldRepository.findAllById(fieldIds).forEach(f -> fields.put(f.getId(), f));
-        picks.values().forEach(byField -> byField.forEach((fieldId, ids) -> {
-            CustomField field = fields.get(fieldId);
-            if (field != null) (ReferenceAnswerLinks.targetKindOf(field) == RelationEndKind.ACTION_UNIT ? projectIds : placeIds).addAll(ids);
-        }));
-        Map<Long, SpatialUnit> places = new HashMap<>();
-        spatialUnitRepository.findAllById(placeIds).forEach(p -> places.put(p.getId(), p));
-        Map<Long, ActionUnit> projects = new HashMap<>();
-        actionUnitRepository.findAllById(projectIds).forEach(p -> projects.put(p.getId(), p));
+        Map<Long, Object> targets = loadReferenceTargets(picks, fields);
         picks.forEach((ownerId, byField) -> byField.forEach((fieldId, ids) -> {
             CustomField field = fields.get(fieldId);
-            if (field == null) return;
-            CustomFieldAnswerViewModel viewModel = CustomFieldAnswerFactory.instantiateAnswerForField(field);
-            if (viewModel == null) return;
-            List<?> value = ids.stream()
-                    .map(id -> ReferenceAnswerLinks.targetKindOf(field) == RelationEndKind.ACTION_UNIT ? (Object) projects.get(id) : places.get(id))
-                    .filter(Objects::nonNull).toList();
-            if (value.isEmpty() || !fillReference(viewModel, value)) return;
-            viewModel.setHasBeenModified(false);
-            out.computeIfAbsent(ownerId, k -> new HashMap<>()).put(field, viewModel);
+            CustomFieldAnswerViewModel viewModel = field == null ? null : referenceViewModel(field, ids, targets);
+            if (viewModel != null) out.computeIfAbsent(ownerId, k -> new HashMap<>()).put(field, viewModel);
         }));
         return out;
+    }
+
+    /** The places and projects the picks point at, by id: the ids of the two kinds never meet in one field. */
+    private Map<Long, Object> loadReferenceTargets(Map<Long, Map<Long, List<Long>>> picks, Map<Long, CustomField> fields) {
+        Set<Long> placeIds = new HashSet<>();
+        Set<Long> projectIds = new HashSet<>();
+        picks.values().forEach(byField -> byField.forEach((fieldId, ids) -> {
+            CustomField field = fields.get(fieldId);
+            if (field == null) return;
+            (ReferenceAnswerLinks.targetKindOf(field) == RelationEndKind.ACTION_UNIT ? projectIds : placeIds).addAll(ids);
+        }));
+        Map<Long, Object> targets = new HashMap<>();
+        spatialUnitRepository.findAllById(placeIds).forEach(p -> targets.put(p.getId(), p));
+        actionUnitRepository.findAllById(projectIds).forEach(p -> targets.put(-p.getId() - 1, p));
+        return targets;
+    }
+
+    private CustomFieldAnswerViewModel referenceViewModel(CustomField field, List<Long> ids, Map<Long, Object> targets) {
+        CustomFieldAnswerViewModel viewModel = CustomFieldAnswerFactory.instantiateAnswerForField(field);
+        if (viewModel == null) return null;
+        boolean projects = ReferenceAnswerLinks.targetKindOf(field) == RelationEndKind.ACTION_UNIT;
+        List<?> value = ids.stream().map(id -> targets.get(projects ? -id - 1 : id)).filter(Objects::nonNull).toList();
+        if (value.isEmpty() || !fillReference(viewModel, value)) return null;
+        viewModel.setHasBeenModified(false);
+        return viewModel;
     }
 
     /** The answers of a record's reference field, written as links to the entities the view-model holds. */

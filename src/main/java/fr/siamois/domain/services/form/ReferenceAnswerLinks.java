@@ -33,13 +33,20 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ReferenceAnswerLinks {
 
-    private static final Map<RelationEndKind, String[]> OWNER_TABLES = Map.of(
-            RelationEndKind.RECORDING_UNIT, new String[]{"recording_unit", "recording_unit_id"},
-            RelationEndKind.SPECIMEN, new String[]{"specimen", "specimen_id"},
-            RelationEndKind.PHASE, new String[]{"phase", "phase_id"},
-            RelationEndKind.CONTAINER, new String[]{"container", "container_id"},
-            RelationEndKind.DOCUMENT, new String[]{"siamois_document", "document_id"},
-            RelationEndKind.STUDY, new String[]{"study", "study_id"});
+    private static final String FIELD = "field";
+
+    /** The institution and the project of the record that answers, one fixed query per kind of record. */
+    private static final Map<RelationEndKind, String> SCOPE_SQL = Map.of(
+            RelationEndKind.RECORDING_UNIT, scopeSql("recording_unit", "recording_unit_id"),
+            RelationEndKind.SPECIMEN, scopeSql("specimen", "specimen_id"),
+            RelationEndKind.PHASE, scopeSql("phase", "phase_id"),
+            RelationEndKind.CONTAINER, scopeSql("container", "container_id"),
+            RelationEndKind.DOCUMENT, scopeSql("siamois_document", "document_id"),
+            RelationEndKind.STUDY, scopeSql("study", "study_id"));
+
+    private static String scopeSql(String table, String idColumn) {
+        return "SELECT fk_institution_id, fk_action_unit_id FROM public." + table + " WHERE " + idColumn + " = :id";
+    }
 
     private static final String REFERENCE_TYPES = "('SELECT_ONE_ACTION_UNIT', 'SELECT_ONE_SPATIAL_UNIT', "
             + "'SELECT_MULTIPLE_SPATIAL_UNIT', 'SELECT_MULTIPLE_SPATIAL_UNIT_TREE')";
@@ -67,9 +74,7 @@ public class ReferenceAnswerLinks {
     public void write(CustomField field, RelationEndKind ownerKind, long ownerId, Collection<Long> targetIds) {
         RelationEndKind targetKind = targetKindOf(field);
         long definition = definitionOf(field.getId(), targetKind);
-        String[] table = OWNER_TABLES.get(ownerKind);
-        List<?> scope = entityManager.createNativeQuery("SELECT fk_institution_id, fk_action_unit_id FROM public." + table[0]
-                        + " WHERE " + table[1] + " = :id") // NOSONAR S2077: constant table names
+        List<?> scope = entityManager.createNativeQuery(SCOPE_SQL.get(ownerKind))
                 .setParameter("id", ownerId).getResultList();
         if (scope.isEmpty()) return;
         Object[] row = (Object[]) scope.get(0);
@@ -79,7 +84,7 @@ public class ReferenceAnswerLinks {
 
     private long definitionOf(Long fieldId, RelationEndKind targetKind) {
         Object id = entityManager.createNativeQuery("SELECT public.ensure_reference_field_definition(:field, :kind)")
-                .setParameter("field", fieldId).setParameter("kind", targetKind.name()).getSingleResult();
+                .setParameter(FIELD, fieldId).setParameter("kind", targetKind.name()).getSingleResult();
         return ((Number) id).longValue();
     }
 
@@ -118,9 +123,9 @@ public class ReferenceAnswerLinks {
     public void forget(long fieldId) {
         entityManager.createNativeQuery("DELETE FROM relation_link WHERE fk_relation_definition_id IN "
                 + "(SELECT relation_definition_id FROM relation_definition WHERE fk_source_field_id = :field "
-                + "AND fk_target_field_id IS NULL)").setParameter("field", fieldId).executeUpdate();
+                + "AND fk_target_field_id IS NULL)").setParameter(FIELD, fieldId).executeUpdate();
         entityManager.createNativeQuery("DELETE FROM relation_definition WHERE fk_source_field_id = :field "
-                + "AND fk_target_field_id IS NULL").setParameter("field", fieldId).executeUpdate();
+                + "AND fk_target_field_id IS NULL").setParameter(FIELD, fieldId).executeUpdate();
     }
 
     /** How many records of the project answer the field. */
@@ -128,6 +133,6 @@ public class ReferenceAnswerLinks {
         return ((Number) entityManager.createNativeQuery("SELECT count(DISTINCT l.source_kind || l.source_id) FROM relation_link l "
                         + "JOIN relation_definition d ON d.relation_definition_id = l.fk_relation_definition_id "
                         + "WHERE d.fk_source_field_id = :field AND l.fk_action_unit_id = :project")
-                .setParameter("field", fieldId).setParameter("project", projectId).getSingleResult()).longValue();
+                .setParameter(FIELD, fieldId).setParameter("project", projectId).getSingleResult()).longValue();
     }
 }

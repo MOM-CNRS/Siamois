@@ -21,8 +21,6 @@ import static org.mockito.Mockito.*;
 class RecordingUnitSpecSortTest {
 
     private final Root<RecordingUnit> root = mock(Root.class, RETURNS_DEEP_STUBS);
-    private final CriteriaQuery<?> query = mock(CriteriaQuery.class, RETURNS_DEEP_STUBS);
-    private final CriteriaBuilder cb = mock(CriteriaBuilder.class, RETURNS_DEEP_STUBS);
 
     @BeforeEach
     void definition() {
