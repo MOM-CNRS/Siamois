@@ -65,6 +65,7 @@ import fr.siamois.ui.api.openapi.v1.resource.project.*;
 import fr.siamois.ui.form.fieldsource.PanelFieldSource;
 import fr.siamois.utils.AuthenticatedUserUtils;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.BeanUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.*;
@@ -144,7 +145,7 @@ public class ProjectApiService {
      * The museum and collection template reads a thesaurus that is still private on OpenTheso: it is offered, and accepted at
      * creation, only once this is switched on.
      */
-    @org.springframework.beans.factory.annotation.Value("${siamois.project-templates.collection.enabled:false}")
+    @Value("${siamois.project-templates.collection.enabled:false}")
     private boolean collectionTemplateEnabled;
 
     private final InstitutionService institutionService;

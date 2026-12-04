@@ -84,12 +84,12 @@ public class CollectionProjectTemplateApplier implements ProjectTemplateApplier 
         Set<String> missing = new LinkedHashSet<>();
         for (CollectionProjectDefinition.ExtraField field : definition.extraFields()) {
             List<ConfiguredType> targets = targetsOf(configured, field.table(), field.types(), missing);
-            addEverywhere(projectId, targets, field.name(),
+            addEverywhere(targets, field.name(),
                     (type, reuse) -> addField(projectId, type, field, reuse));
         }
         for (CollectionProjectDefinition.RelationField field : definition.relationFields()) {
             List<ConfiguredType> targets = targetsOf(configured, field.table(), field.types(), missing);
-            addEverywhere(projectId, targets, field.name(),
+            addEverywhere(targets, field.name(),
                     (type, reuse) -> addRelation(caller, projectId, type, field, reuse));
         }
         if (!missing.isEmpty()) {
@@ -102,7 +102,7 @@ public class CollectionProjectTemplateApplier implements ProjectTemplateApplier 
     }
 
     /** The first type creates the field, the next ones reuse it. */
-    private void addEverywhere(Long projectId, List<ConfiguredType> targets, String name, Step step) {
+    private void addEverywhere(List<ConfiguredType> targets, String name, Step step) {
         boolean created = false;
         for (ConfiguredType type : targets) {
             boolean reuse = created;
