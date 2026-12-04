@@ -598,13 +598,28 @@ l'enregistrement, sans contrôle de permission sur le lieu. `SpatialUnit.recordi
 requêtes natives qui lisaient les colonnes (compteurs de lieu, stratigraphie du projet, mobilier d'un lieu) lisent
 `relation_link`. La garde de suppression d'un lieu compte tous ses liens entrants (sauf la commune).
 
+**Lot 10, étape 3 (réponses des champs référence).** Les réponses des champs personnalisés de type projet ou lieu
+(`SELECT_ONE_ACTION_UNIT`, `SELECT_ONE_SPATIAL_UNIT`, `SELECT_MULTIPLE_SPATIAL_UNIT` et `_TREE`) sont des liens de
+`relation_link` ; `custom_field_answer_action_unit_answers` et `custom_field_answer_spatial_unit_answers` disparaissent.
+**Le champ garde son type** et rien ne change pour les clients (les suggestions externes INSEE et GeoPlateforme créent
+leur lieu en amont, comme avant). Chaque champ est la **source de sa propre relation** simple, non hiérarchique, **sans
+champ du côté cible** : `relation_definition.fk_target_field_id` devient facultatif (une relation peut ne définir qu'un
+côté). Les liens partent de la fiche qui répond (UE, mobilier, phase, contenant, document, étude) vers le lieu ou le projet ;
+leur ordre est l'ordre choisi. La fonction SQL `ensure_reference_field_definition` crée la définition et sa règle de
+plateforme ; elle est appelée par le changelog pour les champs existants et à la première écriture pour un champ
+créé plus tard (`ReferenceAnswerLinks`). La lecture et l'écriture passent par `CustomFieldAnswerService`
+(`writeReferenceAnswer`, `referenceViewModels`) ; l'écriture ne vérifie pas les règles (le formulaire a déjà la
+permission d'éditer la fiche). Les filtres et tris de l'API (`FieldQueryService.referenceTarget`) lisent les liens :
+un choix unique se trie par libellé, un choix multiple par nombre de valeurs. Un changement de type de la fiche ne déplace plus
+rien : les liens suivent la fiche, pas le jeu de réponses. Supprimer un champ supprime ses liens et sa définition.
+
 Les tables ci-dessous **restent en place**, avec leur fonctionnement actuel. Si leur migration est décidée, elle se fera
 **plus tard, au cas par cas**, le jour où une relation configurée doit les remplacer :
 
 | Aujourd'hui | Plus tard |
 |---|---|
 | `recording_unit_hierarchy`, `specimen_hierarchy`, `action_hierarchy`, `spatial_hierarchy`, `container.parent`, `recording_unit_phase`, `specimen_phase`, `specimen_container`, `study_recording_unit` et `study_specimen` (migrées : UE, mobilier, lieux, projets, contenants, phases, mobilier dans les contenants, UE et mobilier des études) | relations hiérarchiques ; la vue en arbre et `HierarchyCycleGuard` suivent. Mesurer les requêtes récursives avant |
-| `custom_field_answer_action_unit_answers`, `custom_field_answer_spatial_unit_answers` | relations (choix unique ou multiple) ; une ligne par valeur, les valeurs d'une même fiche réparties sur plusieurs formulaires étant fusionnées |
+| `custom_field_answer_action_unit_answers`, `custom_field_answer_spatial_unit_answers` (migrées : lot 10, étape 3) | relations (choix unique ou multiple) ; une ligne par valeur, les valeurs d'une même fiche réparties sur plusieurs formulaires étant fusionnées |
 | `action_unit.fk_main_location`, `recording_unit.fk_spatial_unit_id`, `container.fk_spatial_unit_id` (migrées : lot 10, étape 2) | relations simples |
 | `action_unit_spatial_context` (migrée : lot 9, relation simple non hiérarchique, écrite sans contrôle de permission sur le lieu) | relation système |
 | tables `*_document` | à trancher avec les documents |

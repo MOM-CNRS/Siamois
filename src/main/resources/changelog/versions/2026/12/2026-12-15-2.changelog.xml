@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!--
+    Lot 10, stage 3: the answers of the reference fields (a project, a place or several places picked on a form) are
+    links of relation_link. Each such custom field is the source of its own simple relation, with no field on the
+    target side; its owner (a recording unit, a find, a phase, a container, a document or a study) is the source of
+    its links. ensure_reference_field_definition makes the definition and its platform rule, and is called again, at
+    the first write, for a field created later. The field keeps its type: nothing changes for the clients. A link
+    is taken over only when the owner and the target are of the same institution. Every changeSet can run again
+    without effect.
+    -->
+
+    <changeSet id="2026-12-15-2-reference-definition-function" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            ALTER TABLE public.custom_field_answer ALTER COLUMN answer_type TYPE varchar(64);
+
+            CREATE OR REPLACE FUNCTION public.ensure_reference_field_definition(p_field bigint, p_target_kind text)
+            RETURNS bigint LANGUAGE plpgsql AS $fn$
+            DECLARE
+                v_def  bigint;
+                v_rule bigint;
+                v_kind text;
+            BEGIN
+                SELECT relation_definition_id INTO v_def FROM public.relation_definition WHERE fk_source_field_id = p_field;
+                IF v_def IS NULL THEN
+                    INSERT INTO public.relation_definition (fk_source_field_id, fk_target_field_id, kind, is_symmetric, is_hierarchical)
+                    VALUES (p_field, NULL, 'SIMPLE', false, false) RETURNING relation_definition_id INTO v_def;
+                END IF;
+                SELECT relation_rule_id INTO v_rule FROM public.relation_rule
+                WHERE fk_relation_definition_id = v_def AND fk_institution_id IS NULL AND fk_action_unit_id IS NULL;
+                IF v_rule IS NULL THEN
+                    INSERT INTO public.relation_rule (fk_relation_definition_id, no_cycle, cross_project)
+                    VALUES (v_def, false, false) RETURNING relation_rule_id INTO v_rule;
+                    FOREACH v_kind IN ARRAY ARRAY['RECORDING_UNIT', 'SPECIMEN', 'PHASE', 'CONTAINER', 'DOCUMENT', 'STUDY'] LOOP
+                        INSERT INTO public.relation_rule_kind (fk_relation_rule_id, side, kind) VALUES (v_rule, 'SOURCE', v_kind);
+                    END LOOP;
+                    INSERT INTO public.relation_rule_kind (fk_relation_rule_id, side, kind) VALUES (v_rule, 'TARGET', p_target_kind);
+                END IF;
+                RETURN v_def;
+            END
+            $fn$;
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-15-2-reference-definitions" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            SELECT public.ensure_reference_field_definition(custom_field_id,
+                       CASE WHEN answer_type = 'SELECT_ONE_ACTION_UNIT' THEN 'ACTION_UNIT' ELSE 'SPATIAL_UNIT' END)
+            FROM public.custom_field
+            WHERE answer_type IN ('SELECT_ONE_ACTION_UNIT', 'SELECT_ONE_SPATIAL_UNIT',
+                                  'SELECT_MULTIPLE_SPATIAL_UNIT', 'SELECT_MULTIPLE_SPATIAL_UNIT_TREE')
+              AND NOT is_system_field;
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-15-2-takeover-spatial_unit" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DO $do$
+            DECLARE
+                v_inserted integer; v_total integer;
+            BEGIN
+                IF to_regclass('public.custom_field_answer_spatial_unit_answers') IS NULL THEN
+                    RAISE NOTICE 'Reference answers (spatial_unit): no old table to take over';
+                    RETURN;
+                END IF;
+                SELECT count(*) INTO v_total FROM public.custom_field_answer_spatial_unit_answers;
+                INSERT INTO public.relation_link (fk_relation_definition_id, fk_institution_id, fk_action_unit_id,
+                                                  source_kind, source_id, target_kind, target_id, uncertain, simple)
+                SELECT r.relation_definition_id, r.fk_institution_id, r.fk_action_unit_id, r.sk, r.sid, 'SPATIAL_UNIT', r.tid, false, true
+                FROM (
+                SELECT d.relation_definition_id, o.fk_institution_id, o.fk_action_unit_id, 'RECORDING_UNIT' AS sk, o.recording_unit_id AS sid, t.fk_spatial_unit_id AS tid
+                FROM public.custom_field_answer_spatial_unit_answers t
+                JOIN public.form_config_answer s ON s.form_config_answer_id = t.fk_form_config_answer_id AND s.fk_recording_unit_id IS NOT NULL
+                JOIN public.recording_unit o ON o.recording_unit_id = s.fk_recording_unit_id
+                JOIN public.relation_definition d ON d.fk_source_field_id = t.fk_custom_field_id
+                JOIN public.spatial_unit p ON p.spatial_unit_id = t.fk_spatial_unit_id AND p.fk_institution_id = o.fk_institution_id
+                UNION
+                SELECT d.relation_definition_id, o.fk_institution_id, o.fk_action_unit_id, 'SPECIMEN' AS sk, o.specimen_id AS sid, t.fk_spatial_unit_id AS tid
+                FROM public.custom_field_answer_spatial_unit_answers t
+                JOIN public.form_config_answer s ON s.form_config_answer_id = t.fk_form_config_answer_id AND s.fk_specimen_id IS NOT NULL
+                JOIN public.specimen o ON o.specimen_id = s.fk_specimen_id
+                JOIN public.relation_definition d ON d.fk_source_field_id = t.fk_custom_field_id
+                JOIN public.spatial_unit p ON p.spatial_unit_id = t.fk_spatial_unit_id AND p.fk_institution_id = o.fk_institution_id
+                UNION
+                SELECT d.relation_definition_id, o.fk_institution_id, o.fk_action_unit_id, 'PHASE' AS sk, o.phase_id AS sid, t.fk_spatial_unit_id AS tid
+                FROM public.custom_field_answer_spatial_unit_answers t
+                JOIN public.form_config_answer s ON s.form_config_answer_id = t.fk_form_config_answer_id AND s.fk_phase_id IS NOT NULL
+                JOIN public.phase o ON o.phase_id = s.fk_phase_id
+                JOIN public.relation_definition d ON d.fk_source_field_id = t.fk_custom_field_id
+                JOIN public.spatial_unit p ON p.spatial_unit_id = t.fk_spatial_unit_id AND p.fk_institution_id = o.fk_institution_id
+                UNION
+                SELECT d.relation_definition_id, o.fk_institution_id, o.fk_action_unit_id, 'CONTAINER' AS sk, o.container_id AS sid, t.fk_spatial_unit_id AS tid
+                FROM public.custom_field_answer_spatial_unit_answers t
+                JOIN public.form_config_answer s ON s.form_config_answer_id = t.fk_form_config_answer_id AND s.fk_container_id IS NOT NULL
+                JOIN public.container o ON o.container_id = s.fk_container_id
+                JOIN public.relation_definition d ON d.fk_source_field_id = t.fk_custom_field_id
+                JOIN public.spatial_unit p ON p.spatial_unit_id = t.fk_spatial_unit_id AND p.fk_institution_id = o.fk_institution_id
+                UNION
+                SELECT d.relation_definition_id, o.fk_institution_id, o.fk_action_unit_id, 'DOCUMENT' AS sk, o.document_id AS sid, t.fk_spatial_unit_id AS tid
+                FROM public.custom_field_answer_spatial_unit_answers t
+                JOIN public.form_config_answer s ON s.form_config_answer_id = t.fk_form_config_answer_id AND s.fk_document_id IS NOT NULL
+                JOIN public.siamois_document o ON o.document_id = s.fk_document_id
+                JOIN public.relation_definition d ON d.fk_source_field_id = t.fk_custom_field_id
+                JOIN public.spatial_unit p ON p.spatial_unit_id = t.fk_spatial_unit_id AND p.fk_institution_id = o.fk_institution_id
+                UNION
+                SELECT d.relation_definition_id, o.fk_institution_id, o.fk_action_unit_id, 'STUDY' AS sk, o.study_id AS sid, t.fk_spatial_unit_id AS tid
+                FROM public.custom_field_answer_spatial_unit_answers t
+                JOIN public.form_config_answer s ON s.form_config_answer_id = t.fk_form_config_answer_id AND s.fk_study_id IS NOT NULL
+                JOIN public.study o ON o.study_id = s.fk_study_id
+                JOIN public.relation_definition d ON d.fk_source_field_id = t.fk_custom_field_id
+                JOIN public.spatial_unit p ON p.spatial_unit_id = t.fk_spatial_unit_id AND p.fk_institution_id = o.fk_institution_id
+                ) r
+                ON CONFLICT DO NOTHING;
+                GET DIAGNOSTICS v_inserted = ROW_COUNT;
+                RAISE NOTICE 'Reference answers (spatial_unit): % rows in the old table, % taken over now, % not taken over (system field, two institutions)',
+                    v_total, v_inserted, v_total - v_inserted;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-15-2-takeover-action_unit" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DO $do$
+            DECLARE
+                v_inserted integer; v_total integer;
+            BEGIN
+                IF to_regclass('public.custom_field_answer_action_unit_answers') IS NULL THEN
+                    RAISE NOTICE 'Reference answers (action_unit): no old table to take over';
+                    RETURN;
+                END IF;
+                SELECT count(*) INTO v_total FROM public.custom_field_answer_action_unit_answers;
+                INSERT INTO public.relation_link (fk_relation_definition_id, fk_institution_id, fk_action_unit_id,
+                                                  source_kind, source_id, target_kind, target_id, uncertain, simple)
+                SELECT r.relation_definition_id, r.fk_institution_id, r.fk_action_unit_id, r.sk, r.sid, 'ACTION_UNIT', r.tid, false, true
+                FROM (
+                SELECT d.relation_definition_id, o.fk_institution_id, o.fk_action_unit_id, 'RECORDING_UNIT' AS sk, o.recording_unit_id AS sid, t.fk_action_unit_id AS tid
+                FROM public.custom_field_answer_action_unit_answers t
+                JOIN public.form_config_answer s ON s.form_config_answer_id = t.fk_form_config_answer_id AND s.fk_recording_unit_id IS NOT NULL
+                JOIN public.recording_unit o ON o.recording_unit_id = s.fk_recording_unit_id
+                JOIN public.relation_definition d ON d.fk_source_field_id = t.fk_custom_field_id
+                JOIN public.action_unit p ON p.action_unit_id = t.fk_action_unit_id AND p.fk_institution_id = o.fk_institution_id
+                UNION
+                SELECT d.relation_definition_id, o.fk_institution_id, o.fk_action_unit_id, 'SPECIMEN' AS sk, o.specimen_id AS sid, t.fk_action_unit_id AS tid
+                FROM public.custom_field_answer_action_unit_answers t
+                JOIN public.form_config_answer s ON s.form_config_answer_id = t.fk_form_config_answer_id AND s.fk_specimen_id IS NOT NULL
+                JOIN public.specimen o ON o.specimen_id = s.fk_specimen_id
+                JOIN public.relation_definition d ON d.fk_source_field_id = t.fk_custom_field_id
+                JOIN public.action_unit p ON p.action_unit_id = t.fk_action_unit_id AND p.fk_institution_id = o.fk_institution_id
+                UNION
+                SELECT d.relation_definition_id, o.fk_institution_id, o.fk_action_unit_id, 'PHASE' AS sk, o.phase_id AS sid, t.fk_action_unit_id AS tid
+                FROM public.custom_field_answer_action_unit_answers t
+                JOIN public.form_config_answer s ON s.form_config_answer_id = t.fk_form_config_answer_id AND s.fk_phase_id IS NOT NULL
+                JOIN public.phase o ON o.phase_id = s.fk_phase_id
+                JOIN public.relation_definition d ON d.fk_source_field_id = t.fk_custom_field_id
+                JOIN public.action_unit p ON p.action_unit_id = t.fk_action_unit_id AND p.fk_institution_id = o.fk_institution_id
+                UNION
+                SELECT d.relation_definition_id, o.fk_institution_id, o.fk_action_unit_id, 'CONTAINER' AS sk, o.container_id AS sid, t.fk_action_unit_id AS tid
+                FROM public.custom_field_answer_action_unit_answers t
+                JOIN public.form_config_answer s ON s.form_config_answer_id = t.fk_form_config_answer_id AND s.fk_container_id IS NOT NULL
+                JOIN public.container o ON o.container_id = s.fk_container_id
+                JOIN public.relation_definition d ON d.fk_source_field_id = t.fk_custom_field_id
+                JOIN public.action_unit p ON p.action_unit_id = t.fk_action_unit_id AND p.fk_institution_id = o.fk_institution_id
+                UNION
+                SELECT d.relation_definition_id, o.fk_institution_id, o.fk_action_unit_id, 'DOCUMENT' AS sk, o.document_id AS sid, t.fk_action_unit_id AS tid
+                FROM public.custom_field_answer_action_unit_answers t
+                JOIN public.form_config_answer s ON s.form_config_answer_id = t.fk_form_config_answer_id AND s.fk_document_id IS NOT NULL
+                JOIN public.siamois_document o ON o.document_id = s.fk_document_id
+                JOIN public.relation_definition d ON d.fk_source_field_id = t.fk_custom_field_id
+                JOIN public.action_unit p ON p.action_unit_id = t.fk_action_unit_id AND p.fk_institution_id = o.fk_institution_id
+                UNION
+                SELECT d.relation_definition_id, o.fk_institution_id, o.fk_action_unit_id, 'STUDY' AS sk, o.study_id AS sid, t.fk_action_unit_id AS tid
+                FROM public.custom_field_answer_action_unit_answers t
+                JOIN public.form_config_answer s ON s.form_config_answer_id = t.fk_form_config_answer_id AND s.fk_study_id IS NOT NULL
+                JOIN public.study o ON o.study_id = s.fk_study_id
+                JOIN public.relation_definition d ON d.fk_source_field_id = t.fk_custom_field_id
+                JOIN public.action_unit p ON p.action_unit_id = t.fk_action_unit_id AND p.fk_institution_id = o.fk_institution_id
+                ) r
+                ON CONFLICT DO NOTHING;
+                GET DIAGNOSTICS v_inserted = ROW_COUNT;
+                RAISE NOTICE 'Reference answers (action_unit): % rows in the old table, % taken over now, % not taken over (system field, two institutions)',
+                    v_total, v_inserted, v_total - v_inserted;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

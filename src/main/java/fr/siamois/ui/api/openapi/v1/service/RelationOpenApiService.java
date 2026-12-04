@@ -1,5 +1,6 @@
 package fr.siamois.ui.api.openapi.v1.service;
 
+import fr.siamois.domain.models.form.customfield.CustomField;
 import fr.siamois.domain.models.actionunit.ActionUnit;
 import fr.siamois.domain.models.relation.RelationDefinition;
 import fr.siamois.domain.models.relation.RelationLink;
@@ -126,7 +127,8 @@ public class RelationOpenApiService {
         rules.mirrorByConcept().forEach((concept, mirror) ->
                 qualifiers.add(new RelationFieldResponse.Qualifier(readsStored ? concept : mirror, concept)));
         qualifiers.sort((a, b) -> Long.compare(a.stored(), b.stored()));
-        Long mirrorField = isSource ? definition.getTargetField().getId() : definition.getSourceField().getId();
+        CustomField mirror = isSource ? definition.getTargetField() : definition.getSourceField();
+        Long mirrorField = mirror == null ? null : mirror.getId();
         return new RelationFieldResponse(fieldId, definitionOf(definition), nameOf(side), mirrorField, singleChoice,
                 accepts, qualifiers, rules.forbidsCycles(), cardinalityOf(rules.limitsOf(side)));
     }
@@ -231,7 +233,7 @@ public class RelationOpenApiService {
 
     private RelationDefinitionResponse definitionOf(RelationDefinition definition) {
         return new RelationDefinitionResponse(definition.getId(), definition.getSourceField().getId(),
-                definition.getTargetField().getId(), nameOf(definition.getKind()), definition.isSymmetric(),
+                definition.getTargetField() == null ? null : definition.getTargetField().getId(), nameOf(definition.getKind()), definition.isSymmetric(),
                 definition.isHierarchical(),
                 definition.getQualifierField() != null ? definition.getQualifierField().getId() : null,
                 linkRepository.existsByDefinitionId(definition.getId()));

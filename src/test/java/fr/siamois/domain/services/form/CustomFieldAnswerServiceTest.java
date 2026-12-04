@@ -59,6 +59,7 @@ import fr.siamois.utils.context.ExecutionContextHolder;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import fr.siamois.domain.services.form.ReferenceAnswerLinks;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -119,6 +120,11 @@ class CustomFieldAnswerServiceTest {
     @Mock
     private fr.siamois.infrastructure.database.repositories.actionunit.ActionUnitRepository actionUnitRepository;
 
+    @Mock
+    private ReferenceAnswerLinks referenceAnswerLinks;
+    @Mock
+    private fr.siamois.infrastructure.database.repositories.form.CustomFieldRepository customFieldRepository;
+
     @InjectMocks
     private CustomFieldAnswerService service;
 
@@ -175,13 +181,7 @@ class CustomFieldAnswerServiceTest {
                 arguments(CustomFieldSelectOnePerson.builder().id(6L).build(),
                         person, CustomFieldAnswerSelectOnePerson.class, person),
                 arguments(CustomFieldSelectMultiplePerson.builder().id(7L).build(),
-                        List.of(person), CustomFieldAnswerSelectMultiplePerson.class, List.of(person)),
-                arguments(CustomFieldSelectOneSpatialUnit.builder().id(8L).build(),
-                        spatialUnit, CustomFieldAnswerSelectOneSpatialUnit.class, spatialUnit),
-                arguments(CustomFieldSelectMultipleSpatialUnitTree.builder().id(9L).build(),
-                        List.of(spatialUnit), CustomFieldAnswerSelectMultipleSpatialUnitTree.class, List.of(spatialUnit)),
-                arguments(CustomFieldSelectOneActionUnit.builder().id(11L).build(),
-                        actionUnit, CustomFieldAnswerSelectOneActionUnit.class, actionUnit)
+                        List.of(person), CustomFieldAnswerSelectMultiplePerson.class, List.of(person))
         );
     }
 
@@ -194,6 +194,19 @@ class CustomFieldAnswerServiceTest {
 
         assertThat(saved).isExactlyInstanceOf(expectedType);
         assertThat(saved.getValue()).isEqualTo(expectedValue);
+    }
+
+    @Test
+    void save_shouldWriteTheAnswerOfAReferenceFieldAsLinksNotAnAnswerRow() {
+        CustomFieldSelectOneSpatialUnit field = CustomFieldSelectOneSpatialUnit.builder().id(8L).build();
+        formConfigAnswer.setRecordingUnit(new fr.siamois.domain.models.recordingunit.RecordingUnit());
+        formConfigAnswer.getRecordingUnit().setId(55L);
+
+        service.save(response(field, viewModelOf(spatialUnit(30L))));
+
+        verify(referenceAnswerLinks).write(eq(field), eq(fr.siamois.domain.models.relation.RelationEndKind.RECORDING_UNIT),
+                eq(55L), any());
+        verify(customFieldAnswerRepository, never()).save(any());
     }
 
     @ParameterizedTest(name = "{2}")

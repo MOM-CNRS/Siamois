@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!-- The reference answers are on relation_link (2026-12-15-2): their rows and join tables go. -->
+    <changeSet id="2026-12-15-3-drop-reference-answers" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DROP TABLE IF EXISTS public.custom_field_answer_spatial_unit_answers;
+            DROP TABLE IF EXISTS public.custom_field_answer_action_unit_answers;
+            DELETE FROM public.custom_field_answer
+            WHERE answer_type IN ('SELECT_ONE_ACTION_UNIT', 'SELECT_ONE_SPATIAL_UNIT', 'SELECT_MULTIPLE_SPATIAL_UNIT_TREE');
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>
