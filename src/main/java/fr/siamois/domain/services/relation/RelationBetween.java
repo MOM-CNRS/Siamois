@@ -31,15 +31,18 @@ public class RelationBetween {
     private final long childrenFieldId;
     private final String undefinedMessage;
 
+    /** The two kinds of record of the relation, and the "contient" field (owned by the parent) that names it. */
+    public record Ends(RelationEndKind parentKind, RelationEndKind childKind, long childrenFieldId) {
+    }
+
     public RelationBetween(RelationFieldIndex fieldIndex, RelationTreeQueries treeQueries, RelationLinkService linkService,
-                           RelationEndKind parentKind, RelationEndKind childKind, long childrenFieldId,
-                           String undefinedMessage, String crossProjectMessage) {
+                           Ends ends, String undefinedMessage, String crossProjectMessage) {
         this.fieldIndex = fieldIndex;
         this.treeQueries = treeQueries;
+        this.parentKind = ends.parentKind();
+        this.childKind = ends.childKind();
+        this.childrenFieldId = ends.childrenFieldId();
         this.writer = new HierarchyWriter(treeQueries, linkService, parentKind, crossProjectMessage);
-        this.parentKind = parentKind;
-        this.childKind = childKind;
-        this.childrenFieldId = childrenFieldId;
         this.undefinedMessage = undefinedMessage;
     }
 

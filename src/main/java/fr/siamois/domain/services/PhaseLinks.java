@@ -29,12 +29,12 @@ public class PhaseLinks {
     private final RelationBetween specimens;
 
     public PhaseLinks(RelationFieldIndex fieldIndex, RelationTreeQueries treeQueries, RelationLinkService linkService) {
-        this.recordingUnits = new RelationBetween(fieldIndex, treeQueries, linkService, RelationEndKind.PHASE,
-                RelationEndKind.RECORDING_UNIT, RECORDING_UNITS_FIELD_ID,
+        this.recordingUnits = new RelationBetween(fieldIndex, treeQueries, linkService,
+                new RelationBetween.Ends(RelationEndKind.PHASE, RelationEndKind.RECORDING_UNIT, RECORDING_UNITS_FIELD_ID),
                 "The phases of the recording units are not defined (changelog 2026-12-10-1)",
                 "Une phase et ses unités d'enregistrement doivent appartenir au même projet");
-        this.specimens = new RelationBetween(fieldIndex, treeQueries, linkService, RelationEndKind.PHASE,
-                RelationEndKind.SPECIMEN, SPECIMENS_FIELD_ID,
+        this.specimens = new RelationBetween(fieldIndex, treeQueries, linkService,
+                new RelationBetween.Ends(RelationEndKind.PHASE, RelationEndKind.SPECIMEN, SPECIMENS_FIELD_ID),
                 "The phases of the finds are not defined (changelog 2026-12-10-1)",
                 "Une phase et son mobilier doivent appartenir au même projet");
     }

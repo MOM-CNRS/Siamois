@@ -849,10 +849,6 @@ class PhaseServiceTest {
         return ru;
     }
 
-    private static boolean linkedTo(fr.siamois.domain.models.recordingunit.RecordingUnit ru, long phaseId) {
-        return ru.getPhases().stream().anyMatch(p -> p.getId() == phaseId);
-    }
-
     @Test
     void save_recordingUnitsNotLoaded_leavesTheLinksUntouched() {
         PhaseDTO inputDTO = new PhaseDTO();

@@ -1,6 +1,7 @@
 package fr.siamois.domain.services;
 
 import fr.siamois.domain.models.relation.RelationSide;
+import fr.siamois.domain.services.relation.RelationBetween;
 import fr.siamois.domain.services.relation.RelationFieldIndex;
 import fr.siamois.domain.services.relation.RelationLinkService;
 import fr.siamois.infrastructure.database.repositories.relation.RelationTreeQueries;
@@ -35,8 +36,11 @@ class PhaseLinksTest {
     void withoutTheFieldsTheRelationsAreNotDefined() {
         when(index.sides()).thenReturn(Map.of());
 
-        assertThatThrownBy(() -> links.recordingUnits().definitionId()).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> links.specimens().definitionId()).isInstanceOf(IllegalStateException.class);
+        RelationBetween recordingUnits = links.recordingUnits();
+        RelationBetween specimens = links.specimens();
+
+        assertThatThrownBy(recordingUnits::definitionId).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(specimens::definitionId).isInstanceOf(IllegalStateException.class);
     }
 
     @Test

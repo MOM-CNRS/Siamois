@@ -29,7 +29,7 @@ public enum RelationField implements RelationSource {
             Target.RECORDING_UNIT, false),
 
     RECORDING_UNIT_CHILDREN(RecordingUnit.class, "children",
-            "SELECT h.source_id AS owner_id, h.target_id AS target_id, " + NoQualifier.COLUMNS
+            FromSource.SELECT + NoQualifier.COLUMNS
                     + " FROM relation_link h " + Hierarchy.UNITS,
             Target.RECORDING_UNIT, false),
 
@@ -75,13 +75,13 @@ public enum RelationField implements RelationSource {
             Target.RECORDING_UNIT, true),
 
     PHASE_RECORDING_UNITS(Phase.class, "recordingUnits",
-            "SELECT h.source_id AS owner_id, h.target_id AS target_id, " + NoQualifier.COLUMNS
+            FromSource.SELECT + NoQualifier.COLUMNS
                     + " FROM relation_link h WHERE h.fk_relation_definition_id = " + definitionOf(-511L)
                     + " AND h.source_kind = 'PHASE' AND h.target_kind = 'RECORDING_UNIT'",
             Target.RECORDING_UNIT, true),
 
     PHASE_FINDS(Phase.class, "specimens",
-            "SELECT h.source_id AS owner_id, h.target_id AS target_id, " + NoQualifier.COLUMNS
+            FromSource.SELECT + NoQualifier.COLUMNS
                     + " FROM relation_link h WHERE h.fk_relation_definition_id = " + definitionOf(-512L)
                     + " AND h.source_kind = 'PHASE' AND h.target_kind = 'SPECIMEN'",
             Target.FIND, true),
@@ -230,6 +230,14 @@ public enum RelationField implements RelationSource {
         static final String BETWEEN_UNITS = "WHERE l.source_kind = 'RECORDING_UNIT' AND l.target_kind = 'RECORDING_UNIT' ";
 
         private Stratigraphy() {
+        }
+    }
+
+    /** The columns of a field read from the source (the parent) to the target of a link. */
+    private static final class FromSource {
+        static final String SELECT = "SELECT h.source_id AS owner_id, h.target_id AS target_id, ";
+
+        private FromSource() {
         }
     }
 

@@ -1,7 +1,6 @@
 package fr.siamois.domain.services.specimen;
 
 import java.util.Set;
-import fr.siamois.domain.models.phase.Phase;
 import fr.siamois.domain.models.container.Container;
 import fr.siamois.domain.models.ArkEntity;
 import fr.siamois.domain.models.UserInfo;

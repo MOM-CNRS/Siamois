@@ -20,7 +20,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -33,8 +32,8 @@ class RelationBetweenTest {
     private final RelationFieldIndex index = mock(RelationFieldIndex.class);
     private final RelationTreeQueries tree = mock(RelationTreeQueries.class);
     private final RelationLinkService links = mock(RelationLinkService.class);
-    private final RelationBetween between = new RelationBetween(index, tree, links, RelationEndKind.PHASE,
-            RelationEndKind.RECORDING_UNIT, CHILDREN_FIELD, "not defined", "same project");
+    private final RelationBetween between = new RelationBetween(index, tree, links,
+            new RelationBetween.Ends(RelationEndKind.PHASE, RelationEndKind.RECORDING_UNIT, CHILDREN_FIELD), "not defined", "same project");
 
     RelationBetweenTest() {
         when(index.sides()).thenReturn(Map.of(CHILDREN_FIELD,
@@ -124,8 +123,8 @@ class RelationBetweenTest {
     void theImportWritesWithoutTheChecks() {
         between.setParentsUnchecked(1L, Set.of(10L), 5L, 6L);
 
-        verify(tree).replaceParentsUnchecked(eq(7L), eq(RelationEndKind.PHASE), eq(RelationEndKind.RECORDING_UNIT),
-                eq(1L), eq(Set.of(10L)), eq(5L), eq(6L));
+        verify(tree).replaceParentsUnchecked(7L, RelationEndKind.PHASE, RelationEndKind.RECORDING_UNIT,
+                1L, Set.of(10L), 5L, 6L);
         verify(links, never()).apply(any(), any(), any());
         verify(tree, never()).pairLinkIds(anyLong(), any(), any(), anyLong(), anyBoolean());
     }

@@ -18,6 +18,9 @@ import java.util.List;
 @Repository
 public class RelationTreeQueries {
 
+    private static final String SOURCE_KIND_PARAM = "sourceKind";
+    private static final String TARGET_KIND_PARAM = "targetKind";
+
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -140,7 +143,7 @@ public class RelationTreeQueries {
                 : "SELECT DISTINCT l.source_id, l.target_id FROM relation_link l WHERE l.fk_relation_definition_id = :def "
                   + "AND l.source_kind = :sourceKind AND l.target_kind = :targetKind AND l.source_id IN (:ids)";
         return entityManager.createNativeQuery(sql).setParameter("def", definitionId)
-                .setParameter("sourceKind", sourceKind.name()).setParameter("targetKind", targetKind.name())
+                .setParameter(SOURCE_KIND_PARAM, sourceKind.name()).setParameter(TARGET_KIND_PARAM, targetKind.name())
                 .setParameter("ids", ownerIds).getResultList();
     }
 
@@ -154,7 +157,7 @@ public class RelationTreeQueries {
                 : "SELECT l.relation_link_id, l.target_id FROM relation_link l WHERE l.fk_relation_definition_id = :def "
                   + "AND l.source_kind = :sourceKind AND l.target_kind = :targetKind AND l.source_id = :id";
         return entityManager.createNativeQuery(sql).setParameter("def", definitionId)
-                .setParameter("sourceKind", sourceKind.name()).setParameter("targetKind", targetKind.name())
+                .setParameter(SOURCE_KIND_PARAM, sourceKind.name()).setParameter(TARGET_KIND_PARAM, targetKind.name())
                 .setParameter("id", ownerId).getResultList();
     }
 
@@ -167,16 +170,16 @@ public class RelationTreeQueries {
                                         long childId, Collection<Long> parentIds, long institutionId, Long projectId) {
         entityManager.createNativeQuery("DELETE FROM relation_link WHERE fk_relation_definition_id = :def "
                         + "AND source_kind = :sourceKind AND target_kind = :targetKind AND target_id = :child")
-                .setParameter("def", definitionId).setParameter("sourceKind", sourceKind.name())
-                .setParameter("targetKind", targetKind.name()).setParameter("child", childId).executeUpdate();
+                .setParameter("def", definitionId).setParameter(SOURCE_KIND_PARAM, sourceKind.name())
+                .setParameter(TARGET_KIND_PARAM, targetKind.name()).setParameter("child", childId).executeUpdate();
         for (Long parentId : parentIds) {
             entityManager.createNativeQuery("INSERT INTO relation_link (fk_relation_definition_id, fk_institution_id, "
                             + "fk_action_unit_id, source_kind, source_id, target_kind, target_id, uncertain, simple) "
                             + "VALUES (:def, :institution, :project, :sourceKind, :parent, :targetKind, :child, false, true) "
                             + "ON CONFLICT DO NOTHING")
                     .setParameter("def", definitionId).setParameter("institution", institutionId)
-                    .setParameter("project", projectId).setParameter("sourceKind", sourceKind.name())
-                    .setParameter("parent", parentId).setParameter("targetKind", targetKind.name())
+                    .setParameter("project", projectId).setParameter(SOURCE_KIND_PARAM, sourceKind.name())
+                    .setParameter("parent", parentId).setParameter(TARGET_KIND_PARAM, targetKind.name())
                     .setParameter("child", childId).executeUpdate();
         }
     }
