@@ -39,6 +39,7 @@ public class RecordingUnitSeeder {
     private final ActionUnitRepository actionUnitRepository;
     private final PersonSeeder personSeeder;
     private final PhaseRepository phaseRepository;
+    private final fr.siamois.domain.services.PhaseLinks phaseLinks;
     private final InstitutionRepository institutionRepository;
     private final ConceptRepository conceptRepository;
     private final ConceptSeeder conceptSeeder;
@@ -169,7 +170,7 @@ public class RecordingUnitSeeder {
 
         for (int i = 0; i < toInsert.size(); i += FLUSH_CHUNK_SIZE) {
             List<RecordingUnit> chunk = toInsert.subList(i, Math.min(i + FLUSH_CHUNK_SIZE, toInsert.size()));
-            recordingUnitRepository.saveAll(chunk);
+            savePhases(chunk, recordingUnitRepository.saveAll(chunk));
             entityManager.flush();
             entityManager.clear();
             progress.advance(chunk.size());
@@ -177,7 +178,7 @@ public class RecordingUnitSeeder {
         }
         for (int i = 0; i < toUpdate.size(); i += FLUSH_CHUNK_SIZE) {
             List<RecordingUnit> chunk = toUpdate.subList(i, Math.min(i + FLUSH_CHUNK_SIZE, toUpdate.size()));
-            recordingUnitRepository.saveAll(chunk);
+            savePhases(chunk, recordingUnitRepository.saveAll(chunk));
             entityManager.flush();
             entityManager.clear();
             progress.advance(chunk.size());
@@ -297,6 +298,19 @@ public class RecordingUnitSeeder {
                             + "', institution '" + s.actionUnitIdentifier.institutionIdentifier() + "')");
             return found;
         });
+    }
+
+    /** The phases of the saved units, on relation_link; only the units the file gives phases for are touched. */
+    private void savePhases(List<RecordingUnit> given, Iterable<RecordingUnit> saved) {
+        java.util.Iterator<RecordingUnit> savedUnits = saved.iterator();
+        for (RecordingUnit wanted : given) {
+            if (!savedUnits.hasNext()) return;
+            RecordingUnit unit = savedUnits.next();
+            if (wanted.getPhases() == null || wanted.getPhases().isEmpty() || unit.getId() == null) continue;
+            phaseLinks.recordingUnits().setParentsUnchecked(unit.getId(),
+                    wanted.getPhases().stream().map(Phase::getId).collect(java.util.stream.Collectors.toSet()),
+                    unit.getCreatedByInstitution().getId(), unit.getActionUnit().getId());
+        }
     }
 
     private Set<Phase> resolvePhases(RecordingUnitSpecs s, ActionUnit au, Map<String, Phase> phasesByCompositeKey) {

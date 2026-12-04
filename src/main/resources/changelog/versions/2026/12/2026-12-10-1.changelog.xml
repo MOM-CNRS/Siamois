@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!--
+    Lot 7 (phases): a phase contains recording units ("contient" -511, the phase being the source) which are part of
+    it ("phases" -324), and finds (-512 on the phase, the existing -422 on the find). Simple, hierarchical relations on
+    relation_link between two kinds of record of one project. Every changeSet can run again without effect.
+    -->
+
+    <changeSet id="2026-12-10-1-phase-system-fields" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.custom_field (custom_field_id, answer_type, label, is_system_field, value_binding)
+            SELECT v.id, v.answer_type, v.label, true, v.binding
+            FROM (VALUES (-324, 'SELECT_MULTIPLE_PHASE', 'recordingunit.field.phases', 'phases'),
+                         (-511, 'SELECT_MULTIPLE_RECORDING_UNIT', 'phase.field.recordingUnits', 'recordingUnits'),
+                         (-422, 'SELECT_MULTIPLE_PHASE', 'specimen.field.phases', 'phases'),
+                         (-512, 'SELECT_MULTIPLE_SPECIMEN', 'phase.field.specimens', 'specimens'))
+                 AS v(id, answer_type, label, binding)
+            WHERE NOT EXISTS (SELECT 1 FROM public.custom_field f WHERE f.custom_field_id = v.id);
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-10-1-phase-recording-units-definition" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.relation_definition (fk_source_field_id, fk_target_field_id, kind, is_symmetric, is_hierarchical)
+            SELECT -511, -324, 'SIMPLE', false, true
+            WHERE NOT EXISTS (SELECT 1 FROM public.relation_definition WHERE fk_source_field_id = -511);
+
+            DO $do$
+            DECLARE
+                v_def  bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -511);
+                v_rule bigint;
+            BEGIN
+                SELECT relation_rule_id INTO v_rule FROM public.relation_rule
+                WHERE fk_relation_definition_id = v_def AND fk_institution_id IS NULL AND fk_action_unit_id IS NULL;
+                IF v_rule IS NULL THEN
+                    INSERT INTO public.relation_rule (fk_relation_definition_id, no_cycle, cross_project)
+                    VALUES (v_def, false, false) RETURNING relation_rule_id INTO v_rule;
+                    INSERT INTO public.relation_rule_kind (fk_relation_rule_id, side, kind)
+                    VALUES (v_rule, 'SOURCE', 'PHASE'), (v_rule, 'TARGET', 'RECORDING_UNIT');
+                END IF;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-10-1-phase-specimens-definition" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.relation_definition (fk_source_field_id, fk_target_field_id, kind, is_symmetric, is_hierarchical)
+            SELECT -512, -422, 'SIMPLE', false, true
+            WHERE NOT EXISTS (SELECT 1 FROM public.relation_definition WHERE fk_source_field_id = -512);
+
+            DO $do$
+            DECLARE
+                v_def  bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -512);
+                v_rule bigint;
+            BEGIN
+                SELECT relation_rule_id INTO v_rule FROM public.relation_rule
+                WHERE fk_relation_definition_id = v_def AND fk_institution_id IS NULL AND fk_action_unit_id IS NULL;
+                IF v_rule IS NULL THEN
+                    INSERT INTO public.relation_rule (fk_relation_definition_id, no_cycle, cross_project)
+                    VALUES (v_def, false, false) RETURNING relation_rule_id INTO v_rule;
+                    INSERT INTO public.relation_rule_kind (fk_relation_rule_id, side, kind)
+                    VALUES (v_rule, 'SOURCE', 'PHASE'), (v_rule, 'TARGET', 'SPECIMEN');
+                END IF;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-10-1-phase-recording-units-takeover" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DO $do$
+            DECLARE
+                v_def bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -511);
+                v_inserted integer; v_total integer; v_skipped integer;
+            BEGIN
+                IF to_regclass('public.recording_unit_phase') IS NULL THEN
+                    RAISE NOTICE 'Phases of the recording units: no old table to take over';
+                    RETURN;
+                END IF;
+                SELECT count(*) INTO v_total FROM public.recording_unit_phase;
+                INSERT INTO public.relation_link (fk_relation_definition_id, fk_institution_id, fk_action_unit_id,
+                                                  source_kind, source_id, target_kind, target_id, uncertain, simple)
+                SELECT v_def, o.fk_institution_id, o.fk_action_unit_id,
+                       'PHASE', t.fk_phase_id, 'RECORDING_UNIT', t.fk_recording_unit_id, false, true
+                FROM public.recording_unit_phase t
+                JOIN public.phase p ON p.phase_id = t.fk_phase_id
+                JOIN public.recording_unit o ON o.recording_unit_id = t.fk_recording_unit_id
+                WHERE o.fk_action_unit_id IS NOT NULL
+                  AND o.fk_action_unit_id = p.fk_action_unit_id
+                  AND o.fk_institution_id = p.fk_institution_id
+                ON CONFLICT DO NOTHING;
+                GET DIAGNOSTICS v_inserted = ROW_COUNT;
+                v_skipped := v_total - (SELECT count(*) FROM public.relation_link WHERE fk_relation_definition_id = v_def);
+                RAISE NOTICE 'Phases of the recording units: % rows in the old table, % taken over now, % not taken over (two projects or no project)',
+                    v_total, v_inserted, v_skipped;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-10-1-phase-specimens-takeover" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DO $do$
+            DECLARE
+                v_def bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -512);
+                v_inserted integer; v_total integer; v_skipped integer;
+            BEGIN
+                IF to_regclass('public.specimen_phase') IS NULL THEN
+                    RAISE NOTICE 'Phases of the finds: no old table to take over';
+                    RETURN;
+                END IF;
+                SELECT count(*) INTO v_total FROM public.specimen_phase;
+                INSERT INTO public.relation_link (fk_relation_definition_id, fk_institution_id, fk_action_unit_id,
+                                                  source_kind, source_id, target_kind, target_id, uncertain, simple)
+                SELECT v_def, o.fk_institution_id, o.fk_action_unit_id,
+                       'PHASE', t.fk_phase_id, 'SPECIMEN', t.fk_specimen_id, false, true
+                FROM public.specimen_phase t
+                JOIN public.phase p ON p.phase_id = t.fk_phase_id
+                JOIN public.specimen o ON o.specimen_id = t.fk_specimen_id
+                WHERE o.fk_action_unit_id IS NOT NULL
+                  AND o.fk_action_unit_id = p.fk_action_unit_id
+                  AND o.fk_institution_id = p.fk_institution_id
+                ON CONFLICT DO NOTHING;
+                GET DIAGNOSTICS v_inserted = ROW_COUNT;
+                v_skipped := v_total - (SELECT count(*) FROM public.relation_link WHERE fk_relation_definition_id = v_def);
+                RAISE NOTICE 'Phases of the finds: % rows in the old table, % taken over now, % not taken over (two projects or no project)',
+                    v_total, v_inserted, v_skipped;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

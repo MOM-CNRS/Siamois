@@ -6,6 +6,7 @@ import fr.siamois.domain.models.form.customfield.actionunit.CustomFieldSelectOne
 import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldInteger;
 import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldText;
 import fr.siamois.domain.models.form.customfield.recordingunit.CustomFieldSelectMultipleRecordingUnit;
+import fr.siamois.domain.models.form.customfield.specimen.CustomFieldSelectMultipleSpecimen;
 import fr.siamois.domain.models.form.customfield.vocabulary.CustomFieldSelectMultipleFromFieldCode;
 import fr.siamois.domain.models.form.customfield.vocabulary.CustomFieldSelectOneFromFieldCode;
 import fr.siamois.domain.models.phase.Phase;
@@ -42,6 +43,8 @@ public abstract class PhaseForm {
             .vocabulary(SYSTEM_THESO).externalId("1863").build();
     protected static final Concept recordingUnitsConcept = new Concept.Builder()
             .vocabulary(SYSTEM_THESO).externalId("1864").build();
+    protected static final Concept specimensConcept = new Concept.Builder()
+            .vocabulary(SYSTEM_THESO).externalId("1837").build();
 
     @Transient
     protected static final CustomFieldText identifierField = CustomFieldText.builder()
@@ -157,6 +160,16 @@ public abstract class PhaseForm {
             .concept(recordingUnitsConcept)
             .build();
 
+    // The finds of a phase (specimen_phase became a relation on relation_link): the inverse of a find's phases.
+    @Transient
+    protected static final CustomFieldSelectMultipleSpecimen specimensField = CustomFieldSelectMultipleSpecimen.builder()
+            .label("phase.field.specimens")
+            .isSystemField(true)
+            .id(-512L)
+            .valueBinding("specimens")
+            .concept(specimensConcept)
+            .build();
+
     /**
      * The table's system fields, in their default order, with the properties intrinsic to each.
      * This is the field set everything reads; layouts (groups, order, widths) live in configuration.
@@ -171,6 +184,7 @@ public abstract class PhaseForm {
             SystemFieldSpec.of(keywordsField),
             SystemFieldSpec.of(descriptionField),
             SystemFieldSpec.of(recordingUnitsField),
+            SystemFieldSpec.of(specimensField),
             SystemFieldSpec.of(periodsField),
             SystemFieldSpec.of(lowerBoundField),
             SystemFieldSpec.of(upperBoundField));

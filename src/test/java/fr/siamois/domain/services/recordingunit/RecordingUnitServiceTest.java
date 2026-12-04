@@ -118,6 +118,9 @@ class RecordingUnitServiceTest {
     @Mock
     private fr.siamois.domain.services.EntityLinkGuard entityLinkGuard;
 
+    @Mock(answer = org.mockito.Answers.RETURNS_DEEP_STUBS)
+    private fr.siamois.domain.services.PhaseLinks phaseLinks;
+
     @Mock
     private fr.siamois.domain.services.recordingunit.RecordingUnitHierarchy hierarchy;
 
@@ -774,25 +777,20 @@ class RecordingUnitServiceTest {
     class SynchronizeCollectionTests {
 
         @Test
-        void save_synchronizesPhases_addsNewAndRemovesStale() {
-            Phase p1 = new Phase();
-            p1.setId(1L);
+        void save_writesTheIncomingPhasesOnTheRelation() {
             Phase p2 = new Phase();
             p2.setId(2L);
             Phase p3 = new Phase();
             p3.setId(3L);
-
             RecordingUnit source = new RecordingUnit();
             source.setId(1L);
             source.setFullIdentifier("SRC-1");
             source.setPhases(new HashSet<>(Set.of(p2, p3)));
             source.setParents(null);
             source.setChildren(null);
-
             RecordingUnit managed = new RecordingUnit();
             managed.setId(1L);
             managed.setFullIdentifier("MANAGED-1");
-            managed.setPhases(new HashSet<>(Set.of(p1, p2)));
 
             when(recordingUnitMapper.invertConvert(any(RecordingUnitDTO.class))).thenReturn(source);
             when(recordingUnitRepository.findById(1L)).thenReturn(Optional.of(managed));
@@ -801,25 +799,20 @@ class RecordingUnitServiceTest {
 
             recordingUnitService.save(new RecordingUnitDTO());
 
-            assertEquals(Set.of(p2, p3), managed.getPhases());
+            verify(phaseLinks.recordingUnits()).setParents(1L, Set.of(2L, 3L));
         }
 
         @Test
-        void save_synchronizesPhases_nullIncomingClearsManaged() {
-            Phase p1 = new Phase();
-            p1.setId(1L);
-
+        void save_nullIncomingPhasesClearTheRelation() {
             RecordingUnit source = new RecordingUnit();
             source.setId(1L);
             source.setFullIdentifier("SRC-1");
             source.setPhases(null);
             source.setParents(null);
             source.setChildren(null);
-
             RecordingUnit managed = new RecordingUnit();
             managed.setId(1L);
             managed.setFullIdentifier("MANAGED-1");
-            managed.setPhases(new HashSet<>(Set.of(p1)));
 
             when(recordingUnitMapper.invertConvert(any(RecordingUnitDTO.class))).thenReturn(source);
             when(recordingUnitRepository.findById(1L)).thenReturn(Optional.of(managed));
@@ -828,7 +821,7 @@ class RecordingUnitServiceTest {
 
             recordingUnitService.save(new RecordingUnitDTO());
 
-            assertTrue(managed.getPhases().isEmpty());
+            verify(phaseLinks.recordingUnits()).setParents(1L, Set.of());
         }
     }
 
@@ -2257,9 +2250,6 @@ class RecordingUnitServiceTest {
             source.getParents().add(parent);
             parent.getChildren().add(source);
             source.getChildren().add(child);
-            Phase phase = new Phase();
-            phase.setId(7L);
-            source.getPhases().add(phase);
             // The source is posterior to "older": an order link from the source to it.
             RelationLink link = new RelationLink();
             link.setProjectId(10L);
@@ -2275,7 +2265,7 @@ class RecordingUnitServiceTest {
             recordingUnitService.copyRelations(1L, 2L);
 
             verify(hierarchy).setParents(2L, hierarchy.parentIdsOf(1L));
-            assertThat(copy.getPhases()).containsExactly(phase);
+            verify(phaseLinks.recordingUnits()).setParents(2L, phaseLinks.recordingUnits().parentIdsOf(1L));
             ArgumentCaptor<RelationLink> saved = ArgumentCaptor.forClass(RelationLink.class);
             verify(relationLinkRepository).save(saved.capture());
             assertThat(saved.getValue().getSourceId()).isEqualTo(2L);

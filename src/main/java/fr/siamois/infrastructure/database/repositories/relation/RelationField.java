@@ -29,7 +29,7 @@ public enum RelationField implements RelationSource {
             Target.RECORDING_UNIT, false),
 
     RECORDING_UNIT_CHILDREN(RecordingUnit.class, "children",
-            "SELECT h.source_id AS owner_id, h.target_id AS target_id, " + NoQualifier.COLUMNS
+            FromSource.SELECT + NoQualifier.COLUMNS
                     + " FROM relation_link h " + Hierarchy.UNITS,
             Target.RECORDING_UNIT, false),
 
@@ -75,9 +75,16 @@ public enum RelationField implements RelationSource {
             Target.RECORDING_UNIT, true),
 
     PHASE_RECORDING_UNITS(Phase.class, "recordingUnits",
-            "SELECT rp.fk_phase_id AS owner_id, rp.fk_recording_unit_id AS target_id, " + NoQualifier.COLUMNS
-                    + " FROM recording_unit_phase rp",
+            FromSource.SELECT + NoQualifier.COLUMNS
+                    + " FROM relation_link h WHERE h.fk_relation_definition_id = " + definitionOf(-511L)
+                    + " AND h.source_kind = 'PHASE' AND h.target_kind = 'RECORDING_UNIT'",
             Target.RECORDING_UNIT, true),
+
+    PHASE_FINDS(Phase.class, "specimens",
+            FromSource.SELECT + NoQualifier.COLUMNS
+                    + " FROM relation_link h WHERE h.fk_relation_definition_id = " + definitionOf(-512L)
+                    + " AND h.source_kind = 'PHASE' AND h.target_kind = 'SPECIMEN'",
+            Target.FIND, true),
 
     CONTAINER_FINDS(Container.class, "specimens",
             "SELECT sc.fk_container_id AS owner_id, sc.fk_specimen_id AS target_id, " + NoQualifier.COLUMNS
@@ -224,6 +231,19 @@ public enum RelationField implements RelationSource {
 
         private Stratigraphy() {
         }
+    }
+
+    /** The columns of a field read from the source (the parent) to the target of a link. */
+    private static final class FromSource {
+        static final String SELECT = "SELECT h.source_id AS owner_id, h.target_id AS target_id, ";
+
+        private FromSource() {
+        }
+    }
+
+    /** The definition whose source field is {@code sourceFieldId}, read once as an InitPlan. */
+    static String definitionOf(long sourceFieldId) {
+        return "(SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = " + sourceFieldId + ")";
     }
 
     /**

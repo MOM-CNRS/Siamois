@@ -21,6 +21,10 @@
       "fieldId" : -511,
       "binding" : "recordingUnits",
       "width" : "FULL"
+    }, {
+      "fieldId" : -512,
+      "binding" : "specimens",
+      "width" : "FULL"
     } ]
   }, {
     "label" : "common.header.chronologie",

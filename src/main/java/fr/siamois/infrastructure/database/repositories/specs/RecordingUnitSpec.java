@@ -5,7 +5,6 @@ import fr.siamois.domain.models.recordingunit.RecordingUnit;
 import fr.siamois.domain.models.relation.RelationEndKind;
 import fr.siamois.domain.models.relation.RelationLink;
 import fr.siamois.domain.models.vocabulary.label.ConceptPrefLabel;
-import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.domain.Sort;
@@ -294,13 +293,9 @@ public class RecordingUnitSpec {
     /** Recording units attached to phase {@code phaseId} (recording_unit_phase), same subquery form as {@link #hasParent}. */
     @NonNull
     public static Specification<RecordingUnit> inPhase(long phaseId) {
-        return (root, query, cb) -> {
-            Subquery<Long> members = query.subquery(Long.class);
-            Root<RecordingUnit> ru = members.from(RecordingUnit.class);
-            Join<Object, Object> phase = ru.join("phases");
-            members.select(ru.get("id")).where(cb.equal(phase.get("id"), phaseId));
-            return root.get("id").in(members);
-        };
+        return RelationLinkSpecs.linkedTo(fr.siamois.domain.services.PhaseLinks::recordingUnitDefinitionOf,
+                fr.siamois.domain.models.relation.RelationEndKind.PHASE,
+                fr.siamois.domain.models.relation.RelationEndKind.RECORDING_UNIT, true, phaseId);
     }
 
     /**

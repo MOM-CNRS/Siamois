@@ -59,8 +59,6 @@ public class ProjectDeletionService {
     }
 
     private static final List<Cross> CROSS_LINKS = List.of(
-            new Cross("des phases", "recording_unit_phase", C_RU, RU, C_PHASE, PH),
-            new Cross("des phases (mobiliers)", "specimen_phase", C_SPECIMEN, SP, C_PHASE, PH),
             new Cross("des contenants (mobiliers)", "specimen_container", C_SPECIMEN, SP, C_CONTAINER, CO),
             new Cross("des études (unités d'enregistrement)", "study_recording_unit",
                     C_STUDY, ST, C_RU, RU),
@@ -86,7 +84,6 @@ public class ProjectDeletionService {
 
     private static final List<LinkDeletion> LINK_DELETIONS = List.of(
             new LinkDeletion("recording_unit_contributors", C_RU, RU),
-            new LinkDeletion("recording_unit_phase", C_RU, RU),
             new LinkDeletion("recording_unit_document", C_RU, RU),
             new LinkDeletion("recording_unit_on_the_fly_fields", C_RU, RU),
             new LinkDeletion("specimen_on_the_fly_fields", C_SPECIMEN, SP),
@@ -97,7 +94,6 @@ public class ProjectDeletionService {
             new LinkDeletion("study_recording_unit", C_RU, RU),
             new LinkDeletion("specimen_document", C_SPECIMEN, SP),
             new LinkDeletion("specimen_container", C_SPECIMEN, SP),
-            new LinkDeletion("specimen_phase", C_SPECIMEN, SP),
             new LinkDeletion("study_specimen", C_SPECIMEN, SP),
             new LinkDeletion("phase_document", C_PHASE, PH),
             new LinkDeletion("container_document", C_CONTAINER, CO),

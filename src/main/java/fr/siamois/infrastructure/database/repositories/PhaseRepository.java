@@ -36,16 +36,19 @@ public interface PhaseRepository extends CrudRepository<Phase, Long>, JpaSpecifi
   
     @Query(nativeQuery = true, value = "SELECT p.* " +
             "FROM phase p " +
-            "JOIN recording_unit_phase rup ON p.phase_id = rup.fk_phase_id " +
-            "WHERE rup.fk_recording_unit_id = :ruId")
+            "JOIN relation_link rup ON rup.source_kind = 'PHASE' AND rup.source_id = p.phase_id " +
+            "AND rup.target_kind = 'RECORDING_UNIT' " +
+            "JOIN relation_definition d ON d.relation_definition_id = rup.fk_relation_definition_id AND d.fk_source_field_id = -511 " +
+            "WHERE rup.target_id = :ruId")
     Set<Phase> findByRecordingUnitId(Long ruId);
 
     /**
      * Recording-unit/phase edges of a whole page of units in a single query, for in-memory
      * grouping — avoids one {@link #findByRecordingUnitId} call per row.
      */
-    @Query(nativeQuery = true, value = "SELECT rup.fk_recording_unit_id AS owner_id, rup.fk_phase_id AS related_id " +
-            "FROM recording_unit_phase rup " +
-            "WHERE rup.fk_recording_unit_id IN (:ruIds)")
+    @Query(nativeQuery = true, value = "SELECT rup.target_id AS owner_id, rup.source_id AS related_id " +
+            "FROM relation_link rup " +
+            "JOIN relation_definition d ON d.relation_definition_id = rup.fk_relation_definition_id AND d.fk_source_field_id = -511 " +
+            "WHERE rup.source_kind = 'PHASE' AND rup.target_kind = 'RECORDING_UNIT' AND rup.target_id IN (:ruIds)")
     List<Object[]> findPhaseEdges(@Param("ruIds") Collection<Long> ruIds);
 }

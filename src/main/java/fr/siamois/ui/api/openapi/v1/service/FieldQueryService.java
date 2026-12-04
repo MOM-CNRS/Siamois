@@ -384,7 +384,9 @@ public class FieldQueryService {
     @Nullable
     private Target resolve(Class<?> entityType, CustomField field) {
         if (Boolean.TRUE.equals(field.getIsSystemField())) {
-            return field.getValueBinding() == null ? null : resolveSystem(entityType, field.getValueBinding());
+            Target mapped = field.getValueBinding() == null ? null : resolveSystem(entityType, field.getValueBinding());
+            // A system field kept on relation_link (a phase of a unit) is no property: its links are read like a configured relation's.
+            return mapped != null ? mapped : relationTarget(field);
         }
         return resolveAdditional(entityType, field);
     }

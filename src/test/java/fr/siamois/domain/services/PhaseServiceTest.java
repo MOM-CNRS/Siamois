@@ -64,6 +64,9 @@ class PhaseServiceTest {
     @Mock
     private fr.siamois.mapper.RecordingUnitSummaryMapper recordingUnitSummaryMapper;
 
+    @Mock(answer = org.mockito.Answers.RETURNS_DEEP_STUBS)
+    private fr.siamois.domain.services.PhaseLinks phaseLinks;
+
     @InjectMocks
     private PhaseService phaseService;
 
@@ -846,10 +849,6 @@ class PhaseServiceTest {
         return ru;
     }
 
-    private static boolean linkedTo(fr.siamois.domain.models.recordingunit.RecordingUnit ru, long phaseId) {
-        return ru.getPhases().stream().anyMatch(p -> p.getId() == phaseId);
-    }
-
     @Test
     void save_recordingUnitsNotLoaded_leavesTheLinksUntouched() {
         PhaseDTO inputDTO = new PhaseDTO();
@@ -862,59 +861,43 @@ class PhaseServiceTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void save_recordingUnits_unlinksTheRemovedOnesAndLinksTheAddedOnes() {
+    void save_recordingUnits_writesThemAsTheChildrenOfThePhase() {
         PhaseDTO inputDTO = new PhaseDTO();
         inputDTO.setId(42L);
         inputDTO.setRecordingUnits(Set.of(new fr.siamois.dto.entity.RecordingUnitSummaryDTO(1L),
                 new fr.siamois.dto.entity.RecordingUnitSummaryDTO(3L)));
-        Phase saved = existingPhaseSavedInProject(inputDTO, 7L);
-        var kept = recordingUnit(1L, 7L, saved);
-        var removed = recordingUnit(2L, 7L, saved);
-        var added = recordingUnit(3L, 7L);
-        when(recordingUnitRepository.findAll(any(Specification.class))).thenReturn(List.of(kept, removed));
-        when(recordingUnitRepository.findAllById(Set.of(3L))).thenReturn(List.of(added));
+        existingPhaseSavedInProject(inputDTO, 7L);
+        when(recordingUnitRepository.findAllById(Set.of(1L, 3L)))
+                .thenReturn(List.of(recordingUnit(1L, 7L), recordingUnit(3L, 7L)));
 
         phaseService.save(inputDTO);
 
-        assertTrue(linkedTo(kept, 42L));
-        assertFalse(linkedTo(removed, 42L));
-        assertTrue(linkedTo(added, 42L));
-        ArgumentCaptor<Iterable<fr.siamois.domain.models.recordingunit.RecordingUnit>> changed = ArgumentCaptor.forClass(Iterable.class);
-        verify(recordingUnitRepository).saveAll(changed.capture());
-        assertEquals(List.of(removed, added), changed.getValue());
+        verify(phaseLinks.recordingUnits()).setChildren(42L, Set.of(1L, 3L));
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void save_emptyRecordingUnits_unlinksThemAll() {
         PhaseDTO inputDTO = new PhaseDTO();
         inputDTO.setId(42L);
         inputDTO.setRecordingUnits(Set.of());
-        Phase saved = existingPhaseSavedInProject(inputDTO, 7L);
-        var linked = recordingUnit(1L, 7L, saved);
-        when(recordingUnitRepository.findAll(any(Specification.class))).thenReturn(List.of(linked));
+        existingPhaseSavedInProject(inputDTO, 7L);
 
         phaseService.save(inputDTO);
 
-        assertFalse(linkedTo(linked, 42L));
-        verify(recordingUnitRepository, never()).findAllById(any());
-        verify(recordingUnitRepository).saveAll(List.of(linked));
+        verify(phaseLinks.recordingUnits()).setChildren(42L, Set.of());
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void save_recordingUnitOfAnotherProject_isRefused() {
         PhaseDTO inputDTO = new PhaseDTO();
         inputDTO.setId(42L);
         inputDTO.setRecordingUnits(Set.of(new fr.siamois.dto.entity.RecordingUnitSummaryDTO(3L)));
         existingPhaseSavedInProject(inputDTO, 7L);
-        when(recordingUnitRepository.findAll(any(Specification.class))).thenReturn(List.of());
         when(recordingUnitRepository.findAllById(Set.of(3L))).thenReturn(List.of(recordingUnit(3L, 8L)));
 
         assertThrows(IllegalArgumentException.class, () -> phaseService.save(inputDTO));
 
-        verify(recordingUnitRepository, never()).saveAll(any());
+        verify(phaseLinks.recordingUnits(), never()).setChildren(anyLong(), any());
     }
 
     @Test

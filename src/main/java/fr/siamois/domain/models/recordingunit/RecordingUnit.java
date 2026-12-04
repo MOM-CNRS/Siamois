@@ -115,13 +115,9 @@ public class RecordingUnit extends RecordingUnitParent implements ArkEntity, Ref
     @JsonIgnore
     private Set<Specimen> specimenList;
 
-    @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(
-            name = "recording_unit_phase",
-            joinColumns = @JoinColumn(name = "fk_recording_unit_id"),
-            inverseJoinColumns = @JoinColumn(name = "fk_phase_id")
-    )
-    @NotAudited
+    /** The phases of the unit, on relation_link (docs/modele-relations.md, §7): filled by the service, never mapped. */
+    @jakarta.persistence.Transient
+    @JsonIgnore
     private Set<Phase> phases = new HashSet<>();
 
     @NotAudited

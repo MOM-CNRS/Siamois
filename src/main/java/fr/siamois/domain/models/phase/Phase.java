@@ -6,15 +6,12 @@ import fr.siamois.domain.models.TraceableEntity;
 import fr.siamois.domain.models.actionunit.ActionUnit;
 import fr.siamois.domain.models.auth.Person;
 import fr.siamois.domain.models.identifier.ProjectIdentifierConstraints;
-import fr.siamois.domain.models.recordingunit.RecordingUnit;
 import fr.siamois.domain.models.vocabulary.Concept;
 import fr.siamois.domain.models.form.customfield.recordingunit.CustomFieldOnTheFly;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
-import lombok.ToString;
 import org.hibernate.envers.Audited;
 import org.hibernate.envers.NotAudited;
 
@@ -109,15 +106,6 @@ public class Phase extends TraceableEntity {
     )
     @NotAudited
     private Set<Concept> keywords = new HashSet<>();
-
-    // The inverse of RecordingUnit.phases, mapped only so a phase list can sort and filter on its
-    // recording units (FieldQueryService reads the metamodel); never loaded otherwise.
-    @ManyToMany(mappedBy = "phases", fetch = FetchType.LAZY)
-    @NotAudited
-    @JsonIgnore
-    @EqualsAndHashCode.Exclude
-    @ToString.Exclude
-    private Set<RecordingUnit> recordingUnits = new HashSet<>();
 
 
 }

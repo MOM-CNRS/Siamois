@@ -13,6 +13,7 @@ import fr.siamois.domain.models.exceptions.recordingunit.RecordingUnitNotFoundEx
 import fr.siamois.domain.models.form.customfield.CustomField;
 import fr.siamois.domain.models.institution.Institution;
 import fr.siamois.domain.models.permissions.PermissionConstants;
+import fr.siamois.domain.models.phase.Phase;
 import fr.siamois.domain.models.recordingunit.RecordingUnit;
 import fr.siamois.domain.models.relation.RelationEndKind;
 import fr.siamois.domain.models.relation.RelationLink;
@@ -88,6 +89,7 @@ public class RecordingUnitService implements ArkEntityService {
     private final RecordingUnitMapper recordingUnitMapper;
     private final RelationLinkRepository relationLinkRepository;
     private final RecordingUnitHierarchy hierarchy;
+    private final fr.siamois.domain.services.PhaseLinks phaseLinks;
     private final RecordingUnitSummaryMapper recordingUnitSummaryMapper;
     private final RecordingUnitSortFilterService recordingUnitSortFilterService;
     private final ConversionService conversionService;
@@ -206,7 +208,6 @@ public class RecordingUnitService implements ArkEntityService {
                 managedRecordingUnit.setFullIdentifier(CodeUtils.generateCode(20));
             }
             setupOtherFields(recordingUnit, managedRecordingUnit);
-            synchronizeCollection(managedRecordingUnit.getPhases(), recordingUnit.getPhases());
 
             // IMPORTANT: keep working with the instance save() RETURNS, never with the one passed in.
             // syncRevision is a @Version wrapper initialised to 0L, so Spring Data's isNew() check
@@ -217,6 +218,7 @@ public class RecordingUnitService implements ArkEntityService {
             // "references an unsaved transient instance" - only ever for units that have a parent.
             RecordingUnit savedRecordingUnit = recordingUnitRepository.save(managedRecordingUnit);
 
+            setupPhases(recordingUnit, savedRecordingUnit);
             setupParents(recordingUnit, savedRecordingUnit);
             setupChilds(recordingUnit, savedRecordingUnit);
             return savedRecordingUnit;
@@ -229,16 +231,14 @@ public class RecordingUnitService implements ArkEntityService {
         }
     }
 
-    private <T> void synchronizeCollection(java.util.Collection<T> managed, java.util.Collection<T> incoming) {
-        if (managed == null) return;
-        if (incoming == null || incoming.isEmpty()) {
-            managed.clear();
-            return;
-        }
-        managed.retainAll(incoming);
-        for (T item : incoming) {
-            if (!managed.contains(item)) managed.add(item);
-        }
+    /** The phases of the unit, on relation_link: made exactly the incoming ones once the unit has its id. */
+    private void setupPhases(RecordingUnit recordingUnit, RecordingUnit savedRecordingUnit) {
+        if (savedRecordingUnit.getId() == null) return;
+        Set<Long> phaseIds = recordingUnit.getPhases() == null ? Set.of() : recordingUnit.getPhases().stream()
+                .filter(p -> p != null && p.getId() != null)
+                .map(Phase::getId)
+                .collect(Collectors.toSet());
+        phaseLinks.recordingUnits().setParents(savedRecordingUnit.getId(), phaseIds);
     }
 
     private RecordingUnit newOrGetRecordingUnit(RecordingUnit recordingUnit) {
@@ -530,7 +530,7 @@ public class RecordingUnitService implements ArkEntityService {
         RecordingUnit copy = requireRecordingUnitEntity(copyId);
         assertSameActionUnit(source, copy);
         hierarchy.setParents(copyId, hierarchy.parentIdsOf(sourceId));
-        copy.getPhases().addAll(source.getPhases());
+        phaseLinks.recordingUnits().setParents(copyId, phaseLinks.recordingUnits().parentIdsOf(sourceId));
         // The copy gets the same links as its source, at the same end (stratigraphy and every other relation).
         for (RelationLink link : relationLinkRepository.findAllOfRecord(RelationEndKind.RECORDING_UNIT, sourceId)) {
             // the hierarchy is copied above, parents only: its links must not follow the generic loop (children)

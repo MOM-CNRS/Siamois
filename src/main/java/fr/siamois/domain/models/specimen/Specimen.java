@@ -215,13 +215,9 @@ public class Specimen extends TraceableEntity implements ArkEntity {
     @NotAudited
     private Set<Container> containers = new HashSet<>();
 
-    @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(
-            name = "specimen_phase",
-            joinColumns = @JoinColumn(name = "fk_specimen_id"),
-            inverseJoinColumns = @JoinColumn(name = "fk_phase_id")
-    )
-    @NotAudited
+    /** The phases of the find, on relation_link (docs/modele-relations.md, §7): filled by the service, never mapped. */
+    @jakarta.persistence.Transient
+    @JsonIgnore
     private Set<Phase> phases = new HashSet<>();
 
     @NotNull

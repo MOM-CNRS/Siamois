@@ -1,7 +1,6 @@
 package fr.siamois.domain.services.specimen;
 
 import java.util.Set;
-import fr.siamois.domain.models.phase.Phase;
 import fr.siamois.domain.models.container.Container;
 import fr.siamois.domain.models.ArkEntity;
 import fr.siamois.domain.models.UserInfo;
@@ -72,6 +71,9 @@ class SpecimenServiceTest {
 
     @Mock
     private fr.siamois.domain.services.EntityLinkGuard entityLinkGuard;
+
+    @Mock(answer = org.mockito.Answers.RETURNS_DEEP_STUBS)
+    private fr.siamois.domain.services.PhaseLinks phaseLinks;
 
     @Mock
     private SpecimenHierarchy hierarchy;
@@ -1708,16 +1710,13 @@ class SpecimenServiceTest {
     }
 
     @Test
-    void save_clearsPhasesWhenIncomingNull() {
+    void save_clearsThePhaseLinksWhenIncomingNull() {
         SpecimenDTO dto = saveDtoWithFullId("NULL-PHASES");
         Specimen incoming = new Specimen();
         incoming.setId(1L);
         incoming.setPhases(null);
         Specimen managed = new Specimen();
         managed.setId(1L);
-        fr.siamois.domain.models.phase.Phase phase = new fr.siamois.domain.models.phase.Phase();
-        phase.setId(1L);
-        managed.setPhases(new HashSet<>(Set.of(phase)));
 
         when(specimenMapper.invertConvert(dto)).thenReturn(incoming);
         when(specimenRepository.findById(1L)).thenReturn(Optional.of(managed));
@@ -1726,7 +1725,28 @@ class SpecimenServiceTest {
 
         specimenService.save(dto);
 
-        assertTrue(managed.getPhases().isEmpty());
+        verify(phaseLinks.specimens()).setParents(1L, Set.of());
+    }
+
+    @Test
+    void save_writesTheIncomingPhasesOnTheRelation() {
+        SpecimenDTO dto = saveDtoWithFullId("PHASES");
+        Specimen incoming = new Specimen();
+        incoming.setId(1L);
+        fr.siamois.domain.models.phase.Phase phase = new fr.siamois.domain.models.phase.Phase();
+        phase.setId(4L);
+        incoming.setPhases(new HashSet<>(Set.of(phase)));
+        Specimen managed = new Specimen();
+        managed.setId(1L);
+
+        when(specimenMapper.invertConvert(dto)).thenReturn(incoming);
+        when(specimenRepository.findById(1L)).thenReturn(Optional.of(managed));
+        when(specimenRepository.save(managed)).thenReturn(managed);
+        when(specimenMapper.convert(managed)).thenReturn(dto);
+
+        specimenService.save(dto);
+
+        verify(phaseLinks.specimens()).setParents(1L, Set.of(4L));
     }
 
     @Test
@@ -1893,9 +1913,6 @@ class SpecimenServiceTest {
         Container container = new Container();
         container.setId(5L);
         source.getContainers().add(container);
-        Phase phase = new Phase();
-        phase.setId(6L);
-        source.getPhases().add(phase);
         when(specimenRepository.findById(1L)).thenReturn(Optional.of(source));
         when(specimenRepository.findById(2L)).thenReturn(Optional.of(copy));
 
@@ -1904,7 +1921,7 @@ class SpecimenServiceTest {
         verify(hierarchy).setParents(2L, Set.of(3L));
         verify(hierarchy, never()).setChildren(anyLong(), any());
         assertEquals(Set.of(container), copy.getContainers());
-        assertEquals(Set.of(phase), copy.getPhases());
+        verify(phaseLinks.specimens()).setParents(2L, phaseLinks.specimens().parentIdsOf(1L));
         verify(specimenRepository).save(copy);
     }
 

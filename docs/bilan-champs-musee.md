@@ -15,14 +15,31 @@ Le CSV (`bilan-champs-musee.csv`) porte maintenant, pour chaque champ : `Statut`
 
 **Décision de structure (2026-12-03).** Les traitements, mouvements et études vont dans une seule table « Autre (traitement, mouvement, étude) » (l'actuelle `Study`) avec des types variés. Le RDF distingue `TBL_mouvement` et `TBL_study` ; dans le CSV, les deux sont ramenés à cette table. Le mouvement est un type.
 
+**Table cible : la ventilation du classeur fait foi (2026-12-04).** Le classeur a un onglet « Ventilation » qui range chaque champ dans une ou plusieurs tables (`TBL_*`). Les « onglets » de la fiche mobilier du cahier (Général, Statut, Traitement, Documentation) ne sont que des présentations : une partie de leurs champs appartient à une autre table, ou à une table de liaison (par exemple l'onglet Documentation est une liste de documents associés au mobilier ; l'onglet Traitement liste des études). Le CSV porte la colonne `Tables du classeur (ventilation)`, et `Table cible` en est déduite (la table « Autre » regroupe `TBL_mouvement` et `TBL_study`). 79 champs ont changé de table par rapport au premier classement :
+
+| Changement | Champs | Exemples |
+|---|---:|---|
+| Mobilier → Autre | 37 | localisation temporaire, mise en dépôt (type Dépôt), champs de récolement et de constat d'état, résidu de prélèvement |
+| Mobilier → lien Mobilier ↔ Document | 10 | bibliographie, archives, référence du PSBC, avis de la CTRA, acte administratif lié |
+| Mobilier → Document | 8 | type, nom et lieu d'archivage de la ressource du chercheur, objet de l'acte administratif |
+| Autre → Mobilier | 7 | champs d'entrée (mode d'acquisition, date d'entrée physique, prix) |
+| Autre → lien Autre ↔ Document | 10 | rapports, tableaux, pièces jointes, catalogue, attestation d'assurance |
+| Mobilier → Projet | 5 | datation absolue et ses blocs |
+| Autre → Document | 4 | demande de reproduction (cadre, image existante, cession, prix) |
+| Autres | 8 | propriétaire du terrain (Lieu), conditionnement d'origine et nouveau (Contenant), hiérarchies |
+
+Les 33 champs que le classeur laisse « Hors base » (récolement, sinistre, acquisition, chantier) restent rangés dans « Autre » (décision du 2026-12-03) ; les 4 champs de l'annuaire restent hors base.
+
+**Précision sur le lien étude ↔ document (§3, §6).** Il **existe en base** (table `study_document`, portée par `Document.studies`) ; ce qui manque, c'est son affichage : ni `STUDY.json` ni `DOCUMENT.json` ne le proposent, et `DocumentForm` non plus. Les 12 liens Autre ↔ Document et les 11 liens Mobilier ↔ Document se ramènent donc à ajouter ce lien aux mises en page et à créer les types de document correspondants dans `SIAD.TYPE`.
+
 **410 champs** (428 lignes moins 16 valeurs de vocabulaire et 2 lignes « export / vue »).
 
 | Suite | Champs | Sens |
 |---|---:|---|
 | Déjà dans le gabarit | 96 | Un champ de th338 est dans une mise en page, un type de `definition.json` ou un champ système. |
 | Dans th338, formulaire fixe | 9 | Le champ existe côté projet ou lieu, dont le formulaire n'est pas configurable (décision : il le sera à l'échelle de l'institution). |
-| À ajouter gabarit collection | 162 | Champ simple (texte, liste, date, nombre), configuration seule. |
-| À discuter avant d'aller plus loin | 143 | Nouveau type ou comportement (54), lien (43), annuaire (3), et 43 champs simples de types suspendus pour la V1 (récolement, sinistre, chantier, entrées, collection, regroupement, acquisition). |
+| À ajouter gabarit collection | 182 | Champ simple (texte, liste, date, nombre) ou lien document à ajouter aux mises en page : configuration seule. |
+| À discuter avant d'aller plus loin | 123 | Nouveau type ou comportement (54), lien entre fiches (≈20), annuaire (3), et champs de types suspendus pour la V1 (récolement, sinistre, chantier, entrées, collection, regroupement, acquisition). |
 
 Les 16 valeurs de vocabulaire (9 valeurs de `SIAST.TYPE`, 5 valeurs de `SIAMD.TYPE`, `SIAS.CAT`, la liste de l'annuaire) sont comptées à part, comme les listes à construire dans th338 (environ 46).
 
@@ -30,16 +47,21 @@ Par table cible :
 
 | Table cible | Champs | Déjà | Formulaire fixe | À ajouter | À discuter |
 |---|---:|---:|---:|---:|---:|
-| Mobilier | 190 | 57 | 4 | 82 | 47 |
-| Autre (traitement, mouvement, étude) | 160 | 18 | 1 | 63 | 78 |
-| Document | 30 | 12 | 0 | 12 | 6 |
+| Autre (traitement, mouvement, étude) | 168 | 25 | 0 | 70 | 73 |
+| Mobilier | 136 | 43 | 5 | 65 | 23 |
+| Document | 42 | 16 | 0 | 20 | 6 |
+| Lien Autre ↔ Document | 12 | 0 | 0 | 12 | 0 |
+| Lien Mobilier ↔ Document | 11 | 1 | 0 | 10 | 0 |
 | Projet | 9 | 1 | 0 | 3 | 5 |
-| Lieu | 8 | 1 | 4 | 2 | 1 |
-| Contenant | 4 | 3 | 0 | 0 | 1 |
+| Lieu | 7 | 1 | 3 | 2 | 1 |
+| Contenant | 6 | 3 | 0 | 0 | 3 |
 | Toutes les fiches | 4 | 2 | 0 | 0 | 2 |
 | Annuaire (hors base) | 3 | 0 | 0 | 0 | 3 |
+| Hiérarchie Mobilier | 3 | 1 | 0 | 0 | 2 |
+| Hiérarchie Projet, lien Projet ↔ Document | 4 | 0 | 0 | 0 | 4 |
 | UE | 2 | 2 | 0 | 0 | 0 |
-| **Total** | **410** | **96** | **9** | **162** | **143** |
+| Hiérarchie Lieu, lien Projet ↔ Lieu, lien Mobilier ↔ Contenant | 3 | 1 | 1 | 0 | 1 |
+| **Total** | **410** | **96** | **9** | **182** | **123** |
 
 **Ce que le croisement corrige.** Les 28 champs que le classeur rapproche d'une colonne du référentiel et que le premier décompte disait absents ont tous, sauf le propriétaire du terrain, un champ dans th338 (lieu de conservation, objectif du prélèvement, condition de conservation, rapport, lieu et période du traitement, droits, nombre d'éléments, etc.). Le MNP ne crée pas ces champs ; il change souvent leur **placement** (par exemple le mode opératoire du prélèvement, système sur le mobilier, MNP sur l'étude), ce que la colonne `Commentaire` signale. 19 champs passent de « à ajouter » à « existant ».
 
