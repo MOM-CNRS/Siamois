@@ -263,7 +263,6 @@ public enum RelationField implements RelationSource {
         }
     }
 
-    /** The definition whose source field is {@code sourceFieldId}, read once as an InitPlan. */
     /** Pieces of SQL several of the relations share. */
     private static final class Sql {
         static final String FROM_LINKS_OF_DEFINITION = " FROM relation_link h WHERE h.fk_relation_definition_id = ";
@@ -272,6 +271,7 @@ public enum RelationField implements RelationSource {
         }
     }
 
+    /** The definition whose source field is {@code sourceFieldId}, read once as an InitPlan. */
     static String definitionOf(long sourceFieldId) {
         return "(SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = " + sourceFieldId + ")";
     }

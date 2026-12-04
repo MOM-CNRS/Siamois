@@ -28,6 +28,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.RETURNS_SELF;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -138,8 +139,8 @@ class ReferenceAnswerLinksTest {
     void forgetDropsTheLinksThenTheDefinition() {
         links.forget(8L);
 
-        verify(entityManager, org.mockito.Mockito.times(2)).createNativeQuery(anyString());
-        verify(query, org.mockito.Mockito.times(2)).executeUpdate();
+        verify(entityManager, times(2)).createNativeQuery(anyString());
+        verify(query, times(2)).executeUpdate();
     }
 
     @Test
