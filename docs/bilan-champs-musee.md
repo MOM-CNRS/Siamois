@@ -1,11 +1,11 @@
-# Bilan : ce qu'il faut créer pour les besoins du musée (cahier MNP / Ishtar)
+# Bilan : ce qu'il faut créer pour les besoins du musée (cahier MNP)
 
-> Rédigé le 2026-12-02 à partir de `Analyse_cahier_des_charges_MNP_Ishtar.xlsx` (428 champs) et du RDF « Référentiel national … collections TBL ».
+> Rédigé le 2026-12-02 à partir de `le classeur d'analyse du cahier des charges MNP` (428 champs) et du RDF « Référentiel national … collections TBL ».
 > Détail champ par champ : [bilan-champs-musee.csv](bilan-champs-musee.csv) (clé = identifiant `mn…` du classeur).
 > **Le classement est indicatif.** Il croise les 428 champs avec les champs système du socle (`siamois-socle-commun-v2.rdf`) et les types de champ
 > du code (`FieldType`). Il n'a pas été relu champ par champ avec le MNP.
 > Le classeur et le CSV restent la proposition du collègue, non modifiés : mes désaccords sont consignés ici (§4, §11, §12), pas dans le CSV.
-> Le cahier des charges d'origine (`Cahier des charges Ishtar Vdef.pdf`, pages 1 à 74) a été relu le 2026-12-02 : voir §12.
+> Le cahier des charges d'origine (`Cahier des charges Vdef.pdf`, pages 1 à 74) a été relu le 2026-12-02 : voir §12.
 
 ## 0. Croisement refait le 2026-12-03 (th338, RDF th230, gabarit)
 
@@ -297,7 +297,7 @@ Les types d'étude à retenir sont donc les 20 du §4, sans Datation ni Évaluat
 
 ## 12. Ce que le cahier d'origine ajoute (relu le 2026-12-02, pages 1 à 74)
 
-Le cahier n'expose que les besoins **non couverts par Ishtar** (p.12). Le classeur, lui, rapproche les champs du Référentiel national. Ni l'un ni l'autre ne compare à Siamois : le bilan ci-dessus le fait.
+Le cahier n'expose que les besoins **non couverts par l'outil existant** (p.12). Le classeur, lui, rapproche les champs du Référentiel national. Ni l'un ni l'autre ne compare à Siamois : le bilan ci-dessus le fait.
 
 ### 12.1 Besoins fonctionnels hors champs (absents du classeur)
 
