@@ -68,4 +68,15 @@ class SpecimenOriginLinksTest {
 
         verify(queries, never()).pairs(anyLong(), any(), any(), anyCollection(), any(Boolean.class));
     }
+
+    @Test
+    void theStaticSpecificationsReadTheDefinitionOfTheLinksOnceRegistered() {
+        links.register();
+        when(queries.pairs(eq(9L), eq(RelationEndKind.RECORDING_UNIT), eq(RelationEndKind.SPECIMEN), anyCollection(), eq(false)))
+                .thenReturn(List.<Object[]>of(new Object[]{50L, 1L}, new Object[]{50L, 2L}));
+
+        assertThat(SpecimenOriginLinks.definitionIds()).containsExactly(9L);
+        assertThat(links.relation()).isNotNull();
+        assertThat(links.specimenIdsOf(50L)).containsExactlyInAnyOrder(1L, 2L);
+    }
 }

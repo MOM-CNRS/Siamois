@@ -127,6 +127,9 @@ class RecordingUnitServiceTest {
     @Mock
     private fr.siamois.domain.services.measurement.UnitDefinitionService unitDefinitionService;
 
+    @Mock
+    private fr.siamois.domain.services.PlaceLinks placeLinks;
+
     @InjectMocks
     private RecordingUnitService recordingUnitService;
 
@@ -319,6 +322,29 @@ class RecordingUnitServiceTest {
         RecordingUnit savedEntity = entityCaptor.getValue();
         assertNotNull(savedEntity);
 
+    }
+
+    @Test
+    void save_writesThePlaceOfTheUnitOnTheLinks() {
+        fr.siamois.domain.models.spatialunit.SpatialUnit place = new fr.siamois.domain.models.spatialunit.SpatialUnit();
+        place.setId(66L);
+        RecordingUnit incoming = new RecordingUnit();
+        incoming.setSpatialUnit(place);
+        fr.siamois.domain.models.institution.Institution institution = new fr.siamois.domain.models.institution.Institution();
+        institution.setId(3L);
+        incoming.setCreatedByInstitution(institution);
+
+        when(recordingUnitMapper.invertConvert(any(RecordingUnitDTO.class))).thenReturn(incoming);
+        when(recordingUnitRepository.save(any(RecordingUnit.class))).thenAnswer(inv -> {
+            RecordingUnit saved = inv.getArgument(0);
+            saved.setId(9L);
+            return saved;
+        });
+        when(recordingUnitMapper.convert(any(RecordingUnit.class))).thenReturn(new RecordingUnitDTO());
+
+        recordingUnitService.save(new RecordingUnitDTO());
+
+        verify(placeLinks).setRecordingUnitPlace(9L, 66L, 3L, null);
     }
 
     @Test

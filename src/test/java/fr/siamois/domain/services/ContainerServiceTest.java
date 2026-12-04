@@ -72,6 +72,9 @@ class ContainerServiceTest {
     @Mock
     private fr.siamois.domain.services.form.CustomFieldAnswerService customFieldAnswerService;
 
+    @Mock
+    private fr.siamois.domain.services.PlaceLinks placeLinks;
+
     @InjectMocks
     private ContainerService containerService;
 
@@ -268,6 +271,23 @@ class ContainerServiceTest {
         assertSame(containerDTO, result);
         verify(containerRepository).save(container);
         verify(identifierGenerator).generateIdentifierIfRequired(eq(container), any());
+    }
+
+    @Test
+    void save_writesThePlaceOfTheContainerOnTheLinks() {
+        fr.siamois.domain.models.spatialunit.SpatialUnit place = new fr.siamois.domain.models.spatialunit.SpatialUnit();
+        place.setId(66L);
+        container.setSpatialUnit(place);
+        fr.siamois.domain.models.institution.Institution institution = new fr.siamois.domain.models.institution.Institution();
+        institution.setId(3L);
+        container.setCreatedByInstitution(institution);
+        when(containerMapper.invertConvert(containerDTO)).thenReturn(container);
+        when(containerRepository.save(container)).thenReturn(container);
+        when(containerMapper.convert(container)).thenReturn(containerDTO);
+
+        containerService.save(containerDTO);
+
+        verify(placeLinks).setContainerPlace(100L, 66L, 3L, null);
     }
 
     @Test
