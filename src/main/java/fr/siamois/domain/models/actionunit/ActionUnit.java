@@ -69,8 +69,12 @@ public class ActionUnit extends TraceableEntity implements ArkEntity {
     @OneToMany(mappedBy = "actionUnit")
     private Set<RecordingUnit> recordingUnitList;
 
+    // Read from relation_link (PlaceLinks writes it): a formula, so that every query on the place keeps working.
     @ManyToOne
-    @JoinColumn(name = "fk_main_location")
+    @org.hibernate.annotations.JoinFormula(referencedColumnName = "spatial_unit_id", value =
+            "(SELECT l.target_id FROM relation_link l JOIN relation_definition d ON d.relation_definition_id = l.fk_relation_definition_id "
+            + "WHERE d.fk_source_field_id = -108 AND l.source_kind = 'ACTION_UNIT' AND l.source_id = action_unit_id AND l.target_kind = 'SPATIAL_UNIT' LIMIT 1)")
+    @org.hibernate.envers.NotAudited
     private SpatialUnit mainLocation;
 
     // The spatial context is on relation_link (SpatialContextLinks): filled by the services before the project is mapped.

@@ -410,6 +410,36 @@ class FieldQueryServiceQueryTest {
         verify(cb, atLeastOnce()).count(any());
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aPlaceFieldIsFilteredAndSortedOnTheLinksOfItsOwnRelation(boolean withDefinition) {
+        field(new fr.siamois.domain.models.form.customfield.spatialunit.CustomFieldSelectOneSpatialUnit(), false, null);
+        entityWith(fr.siamois.domain.models.spatialunit.SpatialUnit.class, "name");
+        if (withDefinition) {
+            relationDefinition(FIELD, FIELD, false);
+        }
+
+        run(build(RecordingUnit.class, filter(values("3"))));
+        run(build(RecordingUnit.class, sort(true)));
+
+        verify(cb, atLeastOnce()).exists(any());
+    }
+
+    @Test
+    void aMultiplePlaceFieldAndAProjectFieldAreSortedByTheirLinks() {
+        field(new fr.siamois.domain.models.form.customfield.spatialunit.CustomFieldSelectMultipleSpatialUnitTree(), false, null);
+        entityWith(fr.siamois.domain.models.spatialunit.SpatialUnit.class, "name");
+        run(build(RecordingUnit.class, filter(values("3"))));
+        run(build(RecordingUnit.class, sort(false)));
+
+        field(new CustomFieldSelectOneActionUnit(), false, null);
+        entityWith(fr.siamois.domain.models.actionunit.ActionUnit.class, "name");
+        run(build(RecordingUnit.class, filter(values("4"))));
+        run(build(RecordingUnit.class, sort(true)));
+
+        verify(cb, atLeastOnce()).count(any());
+    }
+
     @Test
     void aRelationFieldReadFromItsSourceSideFiltersFromTheSource() {
         field(new CustomFieldRelation(), false, null);

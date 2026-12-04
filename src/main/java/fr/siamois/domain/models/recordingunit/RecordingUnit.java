@@ -111,7 +111,8 @@ public class RecordingUnit extends RecordingUnitParent implements ArkEntity, Ref
     @JsonIgnore
     private List<Person> contributors = new ArrayList<>();
 
-    @OneToMany(mappedBy = "recordingUnit")
+    // The finds of the unit are on relation_link (SpecimenOriginLinks), never mapped.
+    @jakarta.persistence.Transient
     @JsonIgnore
     private Set<Specimen> specimenList;
 

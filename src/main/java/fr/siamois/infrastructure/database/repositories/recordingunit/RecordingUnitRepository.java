@@ -22,7 +22,9 @@ import java.util.Set;
 @Repository
 public interface RecordingUnitRepository extends CrudRepository<RecordingUnit, Long>, RevisionRepository<RecordingUnit, Long, Long>, JpaSpecificationExecutor<RecordingUnit> {
 
-    @Query("SELECT COUNT(s) FROM Specimen s WHERE s.recordingUnit.id = :recordingUnitId")
+    @Query(nativeQuery = true, value = "SELECT COUNT(*) FROM relation_link l WHERE l.source_kind = 'RECORDING_UNIT' "
+            + "AND l.target_kind = 'SPECIMEN' AND l.source_id = :recordingUnitId AND l.fk_relation_definition_id = "
+            + "(SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = -326)")
     Long countSpecimensByRecordingUnitId(@Param("recordingUnitId") Long recordingUnitId);
 
     /** The unit's stratigraphic links (order and synchrony), at either end. */
@@ -34,7 +36,11 @@ public interface RecordingUnitRepository extends CrudRepository<RecordingUnit, L
                OR (l.target_kind = 'RECORDING_UNIT' AND l.target_id = :recordingUnitId)
             """)
     long countStratigraphicRelationshipsByRecordingUnitId(@Param("recordingUnitId") Long recordingUnitId);
-    @Query("SELECT r.id as id, COUNT(s) as cnt FROM RecordingUnit r LEFT JOIN r.specimenList s WHERE r.id IN :ids GROUP BY r.id")
+    @Query(nativeQuery = true, value = "SELECT l.source_id AS id, COUNT(*) AS cnt FROM relation_link l "
+            + "WHERE l.source_kind = 'RECORDING_UNIT' AND l.target_kind = 'SPECIMEN' AND l.source_id IN (:ids) "
+            + "AND l.fk_relation_definition_id = "
+            + "(SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = -326) "
+            + "GROUP BY l.source_id")
     List<Object[]> countSpecimensByIds(@Param("ids") List<Long> ids);
 
     @Query("SELECT r.spatialUnit.id as id, COUNT(r) as cnt FROM RecordingUnit r WHERE r.spatialUnit.id IN :ids GROUP BY r.spatialUnit.id")
@@ -205,7 +211,7 @@ public interface RecordingUnitRepository extends CrudRepository<RecordingUnit, L
 
 
     @Query(
-            value = "SELECT COUNT(*) FROM recording_unit WHERE fk_spatial_unit_id = :spatialUnitId",
+            value = "SELECT COUNT(*) FROM relation_link l WHERE l.source_kind = 'RECORDING_UNIT' AND l.target_kind = 'SPATIAL_UNIT' AND l.target_id = :spatialUnitId AND l.fk_relation_definition_id = (SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = -304)",
             nativeQuery = true
     )
     Integer countBySpatialContext(@Param("spatialUnitId") Long spatialUnitId);

@@ -81,8 +81,7 @@ BEGIN
                          row_number() OVER (ORDER BY similarity(s.full_identifier, p_input) DESC,
                                                      s.specimen_id)             AS rn
                   FROM specimen s
-                           JOIN recording_unit ru ON ru.recording_unit_id = s.fk_recording_unit_id
-                           JOIN action_unit au ON au.action_unit_id = COALESCE(s.fk_action_unit_id, ru.fk_action_unit_id)
+                           JOIN action_unit au ON au.action_unit_id = s.fk_action_unit_id
                   WHERE s.full_identifier ILIKE v_pattern
                     AND s.fk_institution_id = p_institution_id
                     AND (p_project_ids IS NULL OR au.action_unit_id = ANY (p_project_ids))
@@ -108,15 +107,14 @@ BEGIN
                     AND (p_project_ids IS NULL AND p_visible_project_ids IS NULL
                         OR EXISTS (SELECT 1
                                    FROM action_unit au
-                                   WHERE (au.fk_main_location = su.spatial_unit_id
-                                       OR EXISTS (SELECT 1
+                                   WHERE (EXISTS (SELECT 1
                                                   FROM relation_link c
                                                   WHERE c.source_kind = 'ACTION_UNIT' AND c.target_kind = 'SPATIAL_UNIT'
                                                     AND c.source_id = au.action_unit_id
                                                     AND c.target_id = su.spatial_unit_id
-                                                    AND c.fk_relation_definition_id =
+                                                    AND c.fk_relation_definition_id IN
                                                         (SELECT d.relation_definition_id FROM relation_definition d
-                                                         WHERE d.fk_source_field_id = -104)))
+                                                         WHERE d.fk_source_field_id IN (-104, -108))))
                                      AND (p_project_ids IS NULL OR au.action_unit_id = ANY (p_project_ids))
                                      AND (p_visible_project_ids IS NULL
                                        OR au.action_unit_id = ANY (p_visible_project_ids))))) r

@@ -100,9 +100,8 @@ public class RelationEndpointResolver {
         return actionUnit != null ? actionUnit.getId() : null;
     }
 
-    /** A find carries its project directly, or only through its recording unit. */
+    /** A find carries its project directly. */
     private static Long projectOf(Specimen specimen) {
-        if (specimen.getActionUnit() != null) return specimen.getActionUnit().getId();
-        return specimen.getRecordingUnit() != null ? idOf(specimen.getRecordingUnit().getActionUnit()) : null;
+        return specimen.getActionUnit() != null ? specimen.getActionUnit().getId() : null;
     }
 }

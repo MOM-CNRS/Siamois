@@ -50,6 +50,7 @@ public class ExportSourceReader {
     private final RelationLinkRepository relationLinkRepository;
     private final SpatialUnitRepository spatialUnitRepository;
     private final SpatialUnitHierarchy spatialUnitHierarchy;
+    private final fr.siamois.domain.services.SpecimenOriginLinks originLinks;
     private final fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
 
     /**
@@ -90,7 +91,7 @@ public class ExportSourceReader {
     private List<?> entitiesOf(ExportSubject subject, Long projectId) {
         return switch (subject) {
             case RECORDING_UNIT -> recordingUnitRepository.findAllByActionUnitId(projectId);
-            case SPECIMEN -> specimenRepository.findAllByActionUnitId(projectId);
+            case SPECIMEN -> withOrigins(specimenRepository.findAllByActionUnitId(projectId));
             case PHASE -> phaseRepository.findAllByActionUnitId(projectId);
             case DOCUMENT -> documentRepository.findAllByActionUnitId(projectId);
             case CONTAINER -> containerRepository.findAllByActionUnitId(projectId);
@@ -136,6 +137,12 @@ public class ExportSourceReader {
     @Transactional(readOnly = true)
     public int countTechnical(ExportTechnicalSource key, Long projectId) {
         return readTechnical(key, projectId).size();
+    }
+
+    /** The finds with their origin unit (on relation_link), which the export navigates. */
+    private List<Specimen> withOrigins(List<Specimen> specimens) {
+        originLinks.fill(specimens);
+        return specimens;
     }
 
     /** Lieu principal et contexte spatial du projet, avec tous leurs descendants. */

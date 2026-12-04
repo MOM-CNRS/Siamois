@@ -51,13 +51,18 @@ public class ProjectStratigraphyQueries {
             + "LEFT JOIN concept c ON c.concept_id = l.fk_qualifier_concept_id "
             + "WHERE " + STRATIGRAPHIC + " ORDER BY l.relation_link_id";
 
+    /** The place of the unit {@code ru}, read from relation_link. */
+    private static final String UNIT_PLACE = "(SELECT l.target_id FROM relation_link l WHERE l.source_kind = 'RECORDING_UNIT' "
+            + "AND l.source_id = ru.recording_unit_id AND l.target_kind = 'SPATIAL_UNIT' AND l.fk_relation_definition_id = "
+            + "(SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = -304) LIMIT 1)";
+
     private static final String HIERARCHY_SQL = WITH_RECURSIVE + LINKED_CTE + ", " + ABOVE_CTE
             + " SELECT child_id, parent_id FROM above ORDER BY child_id, parent_id";
 
     /** The linked units and the units above them: the latter are flagged as not linked when they are only containers. */
     private static final String UNITS_SQL = WITH_RECURSIVE + LINKED_CTE + ", " + ABOVE_CTE + ", "
             + "wanted(id) AS (SELECT id FROM linked UNION SELECT parent_id FROM above) "
-            + "SELECT ru.recording_unit_id, ru.full_identifier, ru.fk_type, ct.external_id, ru.fk_spatial_unit_id, "
+            + "SELECT ru.recording_unit_id, ru.full_identifier, ru.fk_type, ct.external_id, " + UNIT_PLACE + ", "
             + "EXISTS (SELECT 1 FROM linked WHERE linked.id = ru.recording_unit_id) "
             + "FROM recording_unit ru JOIN wanted ON wanted.id = ru.recording_unit_id "
             + "LEFT JOIN concept ct ON ct.concept_id = ru.fk_type "
@@ -65,8 +70,9 @@ public class ProjectStratigraphyQueries {
 
     /** The places of the linked units and every place above them, with the (child, parent) pairs between them. */
     private static final String PLACES_CTE = WITH_RECURSIVE + LINKED_CTE + ", "
-            + "own(id) AS (SELECT DISTINCT ru.fk_spatial_unit_id FROM recording_unit ru JOIN linked ON linked.id = ru.recording_unit_id "
-            + "WHERE ru.fk_spatial_unit_id IS NOT NULL), "
+            + "own(id) AS (SELECT DISTINCT l.target_id FROM relation_link l JOIN linked ON linked.id = l.source_id "
+            + "WHERE l.source_kind = 'RECORDING_UNIT' AND l.target_kind = 'SPATIAL_UNIT' AND l.fk_relation_definition_id = (SELECT d.relation_definition_id "
+            + "FROM relation_definition d WHERE d.fk_source_field_id = -304)), "
             + "up(child_id, parent_id) AS ("
             + "SELECT h.target_id, h.source_id FROM relation_link h JOIN own ON own.id = h.target_id "
             + "WHERE h.fk_relation_definition_id IN " + RelationField.HIERARCHICAL_DEFINITIONS

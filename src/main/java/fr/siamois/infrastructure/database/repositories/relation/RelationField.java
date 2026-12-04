@@ -35,8 +35,9 @@ public enum RelationField implements RelationSource {
             Target.RECORDING_UNIT, false),
 
     RECORDING_UNIT_FINDS(RecordingUnit.class, "specimenList",
-            "SELECT s.fk_recording_unit_id AS owner_id, s.specimen_id AS target_id, " + NoQualifier.COLUMNS
-                    + " FROM specimen s",
+            FromSource.SELECT + NoQualifier.COLUMNS
+                    + Sql.FROM_LINKS_OF_DEFINITION + definitionOf(-326L)
+                    + " AND h.source_kind = 'RECORDING_UNIT' AND h.target_kind = 'SPECIMEN'",
             Target.FIND, true),
 
     // The stratigraphy, on the configurable relations (docs/reprise-stratigraphie.md): the order goes from the
@@ -77,31 +78,31 @@ public enum RelationField implements RelationSource {
 
     PHASE_RECORDING_UNITS(Phase.class, "recordingUnits",
             FromSource.SELECT + NoQualifier.COLUMNS
-                    + " FROM relation_link h WHERE h.fk_relation_definition_id = " + definitionOf(-511L)
+                    + Sql.FROM_LINKS_OF_DEFINITION + definitionOf(-511L)
                     + " AND h.source_kind = 'PHASE' AND h.target_kind = 'RECORDING_UNIT'",
             Target.RECORDING_UNIT, true),
 
     PHASE_FINDS(Phase.class, Binding.SPECIMENS,
             FromSource.SELECT + NoQualifier.COLUMNS
-                    + " FROM relation_link h WHERE h.fk_relation_definition_id = " + definitionOf(-512L)
+                    + Sql.FROM_LINKS_OF_DEFINITION + definitionOf(-512L)
                     + " AND h.source_kind = 'PHASE' AND h.target_kind = 'SPECIMEN'",
             Target.FIND, true),
 
     CONTAINER_FINDS(Container.class, Binding.SPECIMENS,
             FromSource.SELECT + NoQualifier.COLUMNS
-                    + " FROM relation_link h WHERE h.fk_relation_definition_id = " + definitionOf(-609L)
+                    + Sql.FROM_LINKS_OF_DEFINITION + definitionOf(-609L)
                     + " AND h.source_kind = 'CONTAINER' AND h.target_kind = 'SPECIMEN'",
             Target.FIND, true),
 
     STUDY_RECORDING_UNITS(Study.class, "recordingUnits",
             FromSource.SELECT + NoQualifier.COLUMNS
-                    + " FROM relation_link h WHERE h.fk_relation_definition_id = " + definitionOf(-806L)
+                    + Sql.FROM_LINKS_OF_DEFINITION + definitionOf(-806L)
                     + " AND h.source_kind = 'STUDY' AND h.target_kind = 'RECORDING_UNIT'",
             Target.RECORDING_UNIT, true),
 
     STUDY_FINDS(Study.class, Binding.SPECIMENS,
             FromSource.SELECT + NoQualifier.COLUMNS
-                    + " FROM relation_link h WHERE h.fk_relation_definition_id = " + definitionOf(-807L)
+                    + Sql.FROM_LINKS_OF_DEFINITION + definitionOf(-807L)
                     + " AND h.source_kind = 'STUDY' AND h.target_kind = 'SPECIMEN'",
             Target.FIND, true);
 
@@ -263,6 +264,14 @@ public enum RelationField implements RelationSource {
     }
 
     /** The definition whose source field is {@code sourceFieldId}, read once as an InitPlan. */
+    /** Pieces of SQL several of the relations share. */
+    private static final class Sql {
+        static final String FROM_LINKS_OF_DEFINITION = " FROM relation_link h WHERE h.fk_relation_definition_id = ";
+
+        private Sql() {
+        }
+    }
+
     static String definitionOf(long sourceFieldId) {
         return "(SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = " + sourceFieldId + ")";
     }

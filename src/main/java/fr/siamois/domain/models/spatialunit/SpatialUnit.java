@@ -101,7 +101,8 @@ public class SpatialUnit extends TraceableEntity implements ArkEntity {
     @JsonIgnore
     private Set<SpatialUnit> parents = new HashSet<>();
 
-    @OneToMany(mappedBy="spatialUnit")
+    /** Not mapped: the place of a recording unit is read from relation_link (PlaceLinks). */
+    @jakarta.persistence.Transient
     @JsonIgnore
     private Set<RecordingUnit> recordingUnitList;
 

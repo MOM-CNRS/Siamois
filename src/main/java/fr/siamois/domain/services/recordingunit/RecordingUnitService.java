@@ -90,6 +90,7 @@ public class RecordingUnitService implements ArkEntityService {
     private final RelationLinkRepository relationLinkRepository;
     private final RecordingUnitHierarchy hierarchy;
     private final fr.siamois.domain.services.PhaseLinks phaseLinks;
+    private final fr.siamois.domain.services.PlaceLinks placeLinks;
     private final RecordingUnitSummaryMapper recordingUnitSummaryMapper;
     private final RecordingUnitSortFilterService recordingUnitSortFilterService;
     private final ConversionService conversionService;
@@ -219,6 +220,7 @@ public class RecordingUnitService implements ArkEntityService {
             RecordingUnit savedRecordingUnit = recordingUnitRepository.save(managedRecordingUnit);
 
             setupPhases(recordingUnit, savedRecordingUnit);
+            writePlace(savedRecordingUnit, recordingUnit.getSpatialUnit());
             setupParents(recordingUnit, savedRecordingUnit);
             setupChilds(recordingUnit, savedRecordingUnit);
             return savedRecordingUnit;
@@ -229,6 +231,14 @@ public class RecordingUnitService implements ArkEntityService {
             log.error(e.getMessage(), e);
             throw new FailedRecordingUnitSaveException(e.getMessage(), e);
         }
+    }
+
+    /** The place of a saved unit, on relation_link (none when null). */
+    private void writePlace(RecordingUnit saved, fr.siamois.domain.models.spatialunit.SpatialUnit place) {
+        if (saved.getId() == null || saved.getCreatedByInstitution() == null) return;
+        placeLinks.setRecordingUnitPlace(saved.getId(), place == null ? null : place.getId(),
+                saved.getCreatedByInstitution().getId(), saved.getActionUnit() == null ? null : saved.getActionUnit().getId());
+        saved.setSpatialUnit(place);
     }
 
     /** The phases of the unit, on relation_link: made exactly the incoming ones once the unit has its id. */
@@ -626,7 +636,9 @@ public class RecordingUnitService implements ArkEntityService {
     @Override
     public RecordingUnitDTO save(AbstractEntityDTO toSave) {
         assertWritePermission((RecordingUnitDTO) toSave);
-        RecordingUnit toReturn = recordingUnitRepository.save(Objects.requireNonNull(recordingUnitMapper.invertConvert((RecordingUnitDTO) toSave)));
+        RecordingUnit incoming = Objects.requireNonNull(recordingUnitMapper.invertConvert((RecordingUnitDTO) toSave));
+        RecordingUnit toReturn = recordingUnitRepository.save(incoming);
+        writePlace(toReturn, incoming.getSpatialUnit());
         return recordingUnitMapper.convert(toReturn);
     }
 

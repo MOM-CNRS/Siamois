@@ -2,6 +2,7 @@ package fr.siamois.domain.services.form;
 
 import fr.siamois.domain.models.UserInfo;
 import fr.siamois.domain.models.actionunit.ActionUnit;
+import fr.siamois.domain.models.relation.RelationEndKind;
 import fr.siamois.domain.models.auth.Person;
 import fr.siamois.domain.models.form.config.FormConfig;
 import fr.siamois.domain.models.form.config.FormConfigAnswer;
@@ -78,6 +79,8 @@ public class CustomFieldAnswerService {
     private final ActionUnitRepository actionUnitRepository;
     private final ActionUnitSummaryMapper actionUnitSummaryMapper;
     private final RecordingUnitRepository recordingUnitRepository;
+    private final ReferenceAnswerLinks referenceAnswerLinks;
+    private final fr.siamois.infrastructure.database.repositories.form.CustomFieldRepository customFieldRepository;
 
     // ========== Owners ==========
 
@@ -92,7 +95,9 @@ public class CustomFieldAnswerService {
                                Function<FormConfig, Optional<FormConfigAnswer>> find,
                                Function<FormConfig, FormConfigAnswer> createOrGet,
                                Supplier<List<FormConfigAnswer>> allSets,
-                               Supplier<Collection<? extends CustomField>> extraActiveFields) {
+                               Supplier<Collection<? extends CustomField>> extraActiveFields,
+                               RelationEndKind kind,
+                               Long id) {
     }
 
     /** The measurement fields added on the fly to the record, which are active on it whatever its form. */
@@ -107,7 +112,8 @@ public class CustomFieldAnswerService {
                 config -> formConfigAnswerService.findFormConfigAnswer(config, dto),
                 config -> formConfigAnswerService.createOrGetFormConfigAnswer(config, dto),
                 () -> formConfigAnswerService.findAllFormConfigAnswers(dto),
-                onTheFly(ConfigurableTable.UE, dto.getId()));
+                onTheFly(ConfigurableTable.UE, dto.getId()),
+                RelationEndKind.RECORDING_UNIT, dto.getId());
     }
 
     private AnswerOwner ownerOf(SpecimenDTO dto) {
@@ -120,7 +126,8 @@ public class CustomFieldAnswerService {
                 config -> formConfigAnswerService.findFormConfigAnswer(config, dto),
                 config -> formConfigAnswerService.createOrGetFormConfigAnswer(config, dto),
                 () -> formConfigAnswerService.findAllFormConfigAnswers(dto),
-                onTheFly(ConfigurableTable.MOBILIER, dto.getId()));
+                onTheFly(ConfigurableTable.MOBILIER, dto.getId()),
+                RelationEndKind.SPECIMEN, dto.getId());
     }
 
     private AnswerOwner ownerOf(PhaseDTO dto) {
@@ -130,7 +137,8 @@ public class CustomFieldAnswerService {
                 config -> formConfigAnswerService.findFormConfigAnswer(config, dto),
                 config -> formConfigAnswerService.createOrGetFormConfigAnswer(config, dto),
                 () -> formConfigAnswerService.findAllFormConfigAnswers(dto),
-                onTheFly(ConfigurableTable.PHASE, dto.getId()));
+                onTheFly(ConfigurableTable.PHASE, dto.getId()),
+                RelationEndKind.PHASE, dto.getId());
     }
 
     private AnswerOwner ownerOf(ContainerDTO dto) {
@@ -140,7 +148,8 @@ public class CustomFieldAnswerService {
                 config -> formConfigAnswerService.findFormConfigAnswer(config, dto),
                 config -> formConfigAnswerService.createOrGetFormConfigAnswer(config, dto),
                 () -> formConfigAnswerService.findAllFormConfigAnswers(dto),
-                onTheFly(ConfigurableTable.CONTENANT, dto.getId()));
+                onTheFly(ConfigurableTable.CONTENANT, dto.getId()),
+                RelationEndKind.CONTAINER, dto.getId());
     }
 
     private AnswerOwner ownerOf(DocumentDTO dto) {
@@ -151,7 +160,8 @@ public class CustomFieldAnswerService {
                 config -> formConfigAnswerService.findFormConfigAnswer(config, dto),
                 config -> formConfigAnswerService.createOrGetFormConfigAnswer(config, dto),
                 () -> formConfigAnswerService.findAllFormConfigAnswers(dto),
-                onTheFly(ConfigurableTable.DOCUMENT, dto.getId()));
+                onTheFly(ConfigurableTable.DOCUMENT, dto.getId()),
+                RelationEndKind.DOCUMENT, dto.getId());
     }
 
     private AnswerOwner ownerOf(StudyDTO dto) {
@@ -162,7 +172,8 @@ public class CustomFieldAnswerService {
                 config -> formConfigAnswerService.findFormConfigAnswer(config, dto),
                 config -> formConfigAnswerService.createOrGetFormConfigAnswer(config, dto),
                 () -> formConfigAnswerService.findAllFormConfigAnswers(dto),
-                onTheFly(ConfigurableTable.STUDY, dto.getId()));
+                onTheFly(ConfigurableTable.STUDY, dto.getId()),
+                RelationEndKind.STUDY, dto.getId());
     }
 
     /** A find carries its project directly, or only through its recording unit (as SpecimenPanel resolves it). */
@@ -430,7 +441,20 @@ public class CustomFieldAnswerService {
                         result.computeIfAbsent(ownerId, k -> new HashMap<>()).put(answer.getCustomField(), viewModel);
                     }
                 });
+        referenceViewModels(referenceAnswerLinks.read(kindOf(owner), ownerIds, fieldIds))
+                .forEach((ownerId, byField) -> result.computeIfAbsent(ownerId, k -> new HashMap<>()).putAll(byField));
         return result;
+    }
+
+    private static RelationEndKind kindOf(ListOwner owner) {
+        return switch (owner) {
+            case RECORDING_UNIT -> RelationEndKind.RECORDING_UNIT;
+            case SPECIMEN -> RelationEndKind.SPECIMEN;
+            case PHASE -> RelationEndKind.PHASE;
+            case CONTAINER -> RelationEndKind.CONTAINER;
+            case DOCUMENT -> RelationEndKind.DOCUMENT;
+            case STUDY -> RelationEndKind.STUDY;
+        };
     }
 
     private static Long ownerIdOf(ListOwner owner, FormConfigAnswer set) {
@@ -505,7 +529,72 @@ public class CustomFieldAnswerService {
                 result.put(answer.getCustomField(), viewModel);
             }
         }
+        // The reference fields' answers are links, whatever the form config the record was saved under.
+        referenceViewModels(Map.of(owner.id(), referenceAnswerLinks.read(owner.kind(), owner.id()))).getOrDefault(owner.id(), Map.of())
+                .forEach(result::put);
         return result;
+    }
+
+    /** The view-models of reference answers ({@code ownerId -> fieldId -> target ids}), keyed by the answered field. */
+    private Map<Long, Map<CustomField, CustomFieldAnswerViewModel>> referenceViewModels(Map<Long, Map<Long, List<Long>>> picks) {
+        Map<Long, Map<CustomField, CustomFieldAnswerViewModel>> out = new HashMap<>();
+        if (picks.values().stream().allMatch(Map::isEmpty)) return out;
+        Set<Long> fieldIds = new HashSet<>();
+        picks.values().forEach(byField -> fieldIds.addAll(byField.keySet()));
+        Map<Long, CustomField> fields = new HashMap<>();
+        customFieldRepository.findAllById(fieldIds).forEach(f -> fields.put(f.getId(), f));
+        Map<Long, Object> targets = loadReferenceTargets(picks, fields);
+        picks.forEach((ownerId, byField) -> byField.forEach((fieldId, ids) -> {
+            CustomField field = fields.get(fieldId);
+            CustomFieldAnswerViewModel viewModel = field == null ? null : referenceViewModel(field, ids, targets);
+            if (viewModel != null) out.computeIfAbsent(ownerId, k -> new HashMap<>()).put(field, viewModel);
+        }));
+        return out;
+    }
+
+    /** The places and projects the picks point at, by id: the ids of the two kinds never meet in one field. */
+    private Map<Long, Object> loadReferenceTargets(Map<Long, Map<Long, List<Long>>> picks, Map<Long, CustomField> fields) {
+        Set<Long> placeIds = new HashSet<>();
+        Set<Long> projectIds = new HashSet<>();
+        picks.values().forEach(byField -> byField.forEach((fieldId, ids) -> {
+            CustomField field = fields.get(fieldId);
+            if (field == null) return;
+            (ReferenceAnswerLinks.targetKindOf(field) == RelationEndKind.ACTION_UNIT ? projectIds : placeIds).addAll(ids);
+        }));
+        Map<Long, Object> targets = new HashMap<>();
+        spatialUnitRepository.findAllById(placeIds).forEach(p -> targets.put(p.getId(), p));
+        actionUnitRepository.findAllById(projectIds).forEach(p -> targets.put(-p.getId() - 1, p));
+        return targets;
+    }
+
+    private CustomFieldAnswerViewModel referenceViewModel(CustomField field, List<Long> ids, Map<Long, Object> targets) {
+        CustomFieldAnswerViewModel viewModel = CustomFieldAnswerFactory.instantiateAnswerForField(field);
+        if (viewModel == null) return null;
+        boolean projects = ReferenceAnswerLinks.targetKindOf(field) == RelationEndKind.ACTION_UNIT;
+        List<?> value = ids.stream().map(id -> targets.get(projects ? -id - 1 : id)).filter(Objects::nonNull).toList();
+        if (value.isEmpty() || !fillReference(viewModel, value)) return null;
+        viewModel.setHasBeenModified(false);
+        return viewModel;
+    }
+
+    /** The answers of a record's reference field, written as links to the entities the view-model holds. */
+    private void writeReferenceAnswer(FormConfigAnswer set, CustomField field, CustomFieldAnswerViewModel viewModel) {
+        RelationEndKind kind;
+        Long id;
+        if (set.getRecordingUnit() != null) { kind = RelationEndKind.RECORDING_UNIT; id = set.getRecordingUnit().getId(); }
+        else if (set.getSpecimen() != null) { kind = RelationEndKind.SPECIMEN; id = set.getSpecimen().getId(); }
+        else if (set.getPhase() != null) { kind = RelationEndKind.PHASE; id = set.getPhase().getId(); }
+        else if (set.getContainer() != null) { kind = RelationEndKind.CONTAINER; id = set.getContainer().getId(); }
+        else if (set.getDocument() != null) { kind = RelationEndKind.DOCUMENT; id = set.getDocument().getId(); }
+        else if (set.getStudy() != null) { kind = RelationEndKind.STUDY; id = set.getStudy().getId(); }
+        else return;
+        Object raw = viewModel.getValue();
+        List<Long> ids = ReferenceAnswerLinks.targetKindOf(field) == RelationEndKind.ACTION_UNIT
+                ? references(raw, ActionUnit.class, CustomFieldAnswerService::idOfEntity, actionUnitRepository::findAllById, ActionUnit::getId)
+                        .stream().map(ActionUnit::getId).toList()
+                : references(raw, SpatialUnit.class, CustomFieldAnswerService::idOfSpatialUnit, spatialUnitRepository::findAllById, SpatialUnit::getId)
+                        .stream().map(SpatialUnit::getId).toList();
+        referenceAnswerLinks.write(field, kind, id, ids);
     }
 
     private CustomFieldAnswerViewModel toViewModel(CustomField field, CustomFieldAnswer answer) {
@@ -642,6 +731,10 @@ public class CustomFieldAnswerService {
     }
 
     private void createOrUpdateAnswer(FormConfigAnswer formConfigAnswer, CustomField customField, CustomFieldAnswerViewModel customFieldAnswerViewModel) {
+        if (ReferenceAnswerLinks.isReferenceField(customField)) {
+            writeReferenceAnswer(formConfigAnswer, customField, customFieldAnswerViewModel);
+            return;
+        }
         Optional<CustomFieldAnswer> optAnswer = customFieldAnswerRepository.findByFormConfigAnswerAndCustomField(formConfigAnswer, customField);
         CustomFieldAnswer answer;
         if(optAnswer.isPresent()) {

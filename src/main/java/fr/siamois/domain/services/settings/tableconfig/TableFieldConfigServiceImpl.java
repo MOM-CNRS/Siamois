@@ -83,6 +83,7 @@ public class TableFieldConfigServiceImpl implements TableFieldConfigService {
     public static final String NO_VOCABULARY_CONFIGURED_FOR_FIELD = "No vocabulary configured for field ";
 
     private final FieldConfigurationService fieldConfigurationService;
+    private final fr.siamois.domain.services.form.ReferenceAnswerLinks referenceAnswerLinks;
     private final LabelService labelService;
     private final ConceptService conceptService;
     private final ActionUnitRepository actionUnitRepository;
@@ -371,7 +372,8 @@ public class TableFieldConfigServiceImpl implements TableFieldConfigService {
         }
 
         CustomField field = links.get(0).getField();
-        if (customFieldAnswerRepository.countByFieldIdAndProjectId(field.getId(), projectId) > 0) {
+        if (customFieldAnswerRepository.countByFieldIdAndProjectId(field.getId(), projectId) > 0
+                || referenceAnswerLinks.countAnswers(field.getId(), projectId) > 0) {
             log.debug("Field '{}' is answered in project {}; it is kept on type '{}' of table {}",
                     fieldName, projectId, typeName, table);
             return false;
@@ -522,6 +524,7 @@ public class TableFieldConfigServiceImpl implements TableFieldConfigService {
         customFieldCandidateService.transfer(current, result.savedReplacement());
         if (fieldFormConfigRepository.countByFieldId(current.getId()) == 0) {
             customFieldCandidateService.deletePendingCandidatesOf(current);
+            referenceAnswerLinks.forget(current.getId());
             customFieldRepository.delete(current);
         }
         return toDto(link);
@@ -613,7 +616,7 @@ public class TableFieldConfigServiceImpl implements TableFieldConfigService {
             CustomField target = definition.getTargetField();
             CustomField mirror = null;
             if (ids.contains(source.getId())) mirror = target;
-            else if (ids.contains(target.getId())) mirror = source;
+            else if (target != null && ids.contains(target.getId())) mirror = source;
             if (mirror != null && mirror.getLabel() != null && !Boolean.TRUE.equals(mirror.getIsSystemField())) {
                 byLabel.putIfAbsent(mirror.getLabel(), mirror);
             }

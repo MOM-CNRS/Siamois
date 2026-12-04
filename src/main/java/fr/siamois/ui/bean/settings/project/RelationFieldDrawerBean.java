@@ -492,7 +492,7 @@ public class RelationFieldDrawerBean implements Serializable {
 
     private String labelOf(RelationDefinition definition) {
         String source = labelOf(definition.getSourceField());
-        if (definition.isSymmetric()) return source;
+        if (definition.isSymmetric() || definition.getTargetField() == null) return source;
         return source + " / " + labelOf(definition.getTargetField());
     }
 

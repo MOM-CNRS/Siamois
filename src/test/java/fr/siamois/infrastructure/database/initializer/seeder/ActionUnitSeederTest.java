@@ -40,6 +40,7 @@ class ActionUnitSeederTest {
     @Mock SpatialUnitRepository spatialUnitRepository;
     @Mock ActionUnitRepository actionUnitRepository;
     @Mock fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
+    @Mock fr.siamois.domain.services.PlaceLinks placeLinks;
 
     @Captor ArgumentCaptor<ActionUnit> actionUnitCaptor;
 
@@ -53,7 +54,8 @@ class ActionUnitSeederTest {
                 institutionRepository,
                 spatialUnitRepository,
                 actionUnitRepository,
-                spatialContextLinks
+                spatialContextLinks,
+                placeLinks
         );
     }
 

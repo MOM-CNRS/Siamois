@@ -73,7 +73,7 @@ public class RelationFieldIndex {
             boolean complex = !definition.isSimple();
             out.put(definition.getSourceField().getId(), new Side(definition.getId(), RelationSide.SOURCE,
                     definition.isSymmetric(), complex));
-            if (!definition.isSymmetric()) {
+            if (!definition.isSymmetric() && definition.getTargetField() != null) {
                 out.put(definition.getTargetField().getId(), new Side(definition.getId(), RelationSide.TARGET,
                         false, complex));
             }

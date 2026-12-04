@@ -62,6 +62,7 @@ public class SpecimenService implements ArkEntityService {
     private final EntityLinkGuard entityLinkGuard;
     private final SpecimenHierarchy hierarchy;
     private final fr.siamois.domain.services.PhaseLinks phaseLinks;
+    private final fr.siamois.domain.services.SpecimenOriginLinks originLinks;
     private final fr.siamois.domain.services.ContainerSpecimenLinks containerLinks;
     private final fr.siamois.infrastructure.database.repositories.PhaseRepository phaseRepository;
     private final fr.siamois.mapper.PhaseMapper phaseMapper;
@@ -97,6 +98,9 @@ public class SpecimenService implements ArkEntityService {
      */
     public int generateNextIdentifier(SpecimenDTO specimen) {
         // Generate next identifier
+        if (specimen.getRecordingUnit() == null || specimen.getRecordingUnit().getId() == null) {
+            return 1;
+        }
         Integer currentMaxIdentifier = specimenRepository.findMaxUsedIdentifierByRecordingUnit(specimen.getRecordingUnit().getId());
         return ((currentMaxIdentifier == null) ? 1 : currentMaxIdentifier + 1);
     }
@@ -126,6 +130,15 @@ public class SpecimenService implements ArkEntityService {
                 .map(fr.siamois.domain.models.container.Container::getId)
                 .collect(java.util.stream.Collectors.toSet());
         containerLinks.relation().setParents(savedSpecimen.getId(), containerIds);
+    }
+
+    /** The origin unit of the find, on relation_link: made the incoming one (or none) once the find has its id. */
+    private void setupOrigin(Specimen specimen, Specimen savedSpecimen) {
+        if (savedSpecimen.getId() == null) return;
+        RecordingUnit unit = specimen.getRecordingUnit();
+        Set<Long> unitIds = unit == null || unit.getId() == null ? Set.of() : Set.of(unit.getId());
+        originLinks.relation().setParents(savedSpecimen.getId(), unitIds);
+        savedSpecimen.setRecordingUnit(unit);
     }
 
     /** The phases of the find, on relation_link: made exactly the incoming ones once the find has its id. */
@@ -261,6 +274,7 @@ public class SpecimenService implements ArkEntityService {
         Specimen savedSpecimen = specimenRepository.save(managedSpecimen);
 
         // The hierarchy lives on relation_link: written once the find has its id
+        setupOrigin(specimen, savedSpecimen);
         setupPhases(specimen, savedSpecimen);
         setupContainers(specimen, savedSpecimen);
         setupParents(specimen, savedSpecimen);
@@ -411,6 +425,7 @@ public class SpecimenService implements ArkEntityService {
         assertWritePermission((SpecimenDTO) abstractEntityDTO);
         Specimen specimen = specimenMapper.invertConvert((SpecimenDTO) abstractEntityDTO);
         Specimen saved = specimenRepository.save(specimen);
+        setupOrigin(specimen, saved);
         return toDto(saved);
     }
 
@@ -654,11 +669,11 @@ public class SpecimenService implements ArkEntityService {
      */
     public SpecimenDTO findNextByActionUnit(RecordingUnitSummaryDTO recordingUnit, SpecimenDTO current) {
         return specimenRepository
-                .findFirstByRecordingUnitIdAndCreationTimeAfterOrderByCreationTimeAsc(
+                .findFirstInRecordingUnitCreatedAfter(
                         recordingUnit.getId(), current.getCreationTime())
                 .map(this::toDto)
                 .orElseGet(() -> specimenRepository
-                        .findFirstByRecordingUnitIdOrderByCreationTimeAsc(recordingUnit.getId())
+                        .findOldestInRecordingUnit(recordingUnit.getId())
                         .map(this::toDto)
                         .orElseThrow(() -> new ActionUnitNotFoundException("No ActionUnit found for institution " + recordingUnit.getId()))
                 );
@@ -675,11 +690,11 @@ public class SpecimenService implements ArkEntityService {
     public SpecimenDTO findPreviousByActionUnit(RecordingUnitSummaryDTO recordingUnit,
                                                 SpecimenDTO current) {
         return specimenRepository
-                .findFirstByRecordingUnitIdAndCreationTimeBeforeOrderByCreationTimeDesc(
+                .findFirstInRecordingUnitCreatedBefore(
                         recordingUnit.getId(), current.getCreationTime())
                 .map(this::toDto)
                 .orElseGet(() -> specimenRepository
-                        .findFirstByRecordingUnitIdOrderByCreationTimeDesc(recordingUnit.getId())
+                        .findNewestInRecordingUnit(recordingUnit.getId())
                         .map(this::toDto)
                         .orElseThrow(() -> new ActionUnitNotFoundException("No ActionUnit found for institution " + recordingUnit.getId()))
                 );
@@ -891,6 +906,7 @@ public class SpecimenService implements ArkEntityService {
         Specimen source = requireSpecimenEntity(sourceId);
         Specimen copy = requireSpecimenEntity(copyId);
         hierarchy.setParents(copyId, hierarchy.parentIdsOf(sourceId));
+        originLinks.relation().setParents(copyId, originLinks.relation().parentIdsOf(sourceId));
         containerLinks.relation().setParents(copyId, containerLinks.relation().parentIdsOf(sourceId));
         phaseLinks.specimens().setParents(copyId, phaseLinks.specimens().parentIdsOf(sourceId));
         specimenRepository.save(copy);
@@ -906,6 +922,7 @@ public class SpecimenService implements ArkEntityService {
 
     /** A find as a DTO, its parents and children read on relation_link. */
     private SpecimenDTO toDto(Specimen specimen) {
+        originLinks.fill(List.of(specimen));
         SpecimenDTO dto = specimenMapper.convert(specimen);
         if (dto != null) hydrateHierarchy(List.of(dto));
         return dto;
@@ -913,6 +930,7 @@ public class SpecimenService implements ArkEntityService {
 
     /** A page of finds as DTOs: the parents and children of the whole page in two queries. */
     private Page<SpecimenDTO> toDtos(Page<Specimen> page) {
+        originLinks.fill(page.getContent());
         Page<SpecimenDTO> out = page.map(specimenMapper::convert);
         hydrateHierarchy(out.getContent());
         return out;

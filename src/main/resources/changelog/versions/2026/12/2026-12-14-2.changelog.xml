@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!-- The origin unit of a find is on relation_link (2026-12-14-1): the column goes, with its audit column. -->
+    <changeSet id="2026-12-14-2-drop-specimen-recording-unit" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            ALTER TABLE public.specimen DROP COLUMN IF EXISTS fk_recording_unit_id;
+            ALTER TABLE public.specimen_aud DROP COLUMN IF EXISTS fk_recording_unit_id;
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

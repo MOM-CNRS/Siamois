@@ -49,6 +49,7 @@ public class ContainerService {
 
     private final EntityLinkGuard entityLinkGuard;
     private final ContainerHierarchy hierarchy;
+    private final PlaceLinks placeLinks;
 
     private final ContainerRepository containerRepository;
     private final CustomFieldAnswerService customFieldAnswerService;
@@ -177,7 +178,9 @@ public class ContainerService {
         }
         resolveUnitsOf(entity);
         identifierGenerator.generateIdentifierIfRequired(entity, containerIdentifierSpec());
+        fr.siamois.domain.models.spatialunit.SpatialUnit place = entity.getSpatialUnit();
         entity = containerRepository.save(entity);
+        writePlace(entity, place);
         // The parent lives on relation_link: written through the hierarchy (loop and project checks included). A DTO
         // without a parent leaves it as it is; the parents field of the fiche is what removes it.
         if (dto.getParentId() != null) {
@@ -186,6 +189,14 @@ public class ContainerService {
         ContainerDTO saved = containerMapper.convert(entity);
         saved.setParentId(dto.getParentId());
         return saved;
+    }
+
+    /** The place of a saved container, on relation_link (none when null). */
+    private void writePlace(Container saved, fr.siamois.domain.models.spatialunit.SpatialUnit place) {
+        if (saved.getId() == null || saved.getCreatedByInstitution() == null) return;
+        placeLinks.setContainerPlace(saved.getId(), place == null ? null : place.getId(),
+                saved.getCreatedByInstitution().getId(), saved.getActionUnit() == null ? null : saved.getActionUnit().getId());
+        saved.setSpatialUnit(place);
     }
 
     /**

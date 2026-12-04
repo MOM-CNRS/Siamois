@@ -119,6 +119,11 @@ class CustomFieldAnswerServiceTest {
     @Mock
     private fr.siamois.infrastructure.database.repositories.actionunit.ActionUnitRepository actionUnitRepository;
 
+    @Mock
+    private ReferenceAnswerLinks referenceAnswerLinks;
+    @Mock
+    private fr.siamois.infrastructure.database.repositories.form.CustomFieldRepository customFieldRepository;
+
     @InjectMocks
     private CustomFieldAnswerService service;
 
@@ -155,8 +160,6 @@ class CustomFieldAnswerServiceTest {
     static Stream<Arguments> fieldTypesAndTheirAnswers() {
         Concept concept = concept(10L);
         Person person = person(20L);
-        SpatialUnit spatialUnit = spatialUnit(30L);
-        ActionUnit actionUnit = actionUnit(40L);
         LocalDateTime moment = LocalDateTime.of(2026, Month.JULY, 28, 14, 30);
 
         return Stream.of(
@@ -175,13 +178,7 @@ class CustomFieldAnswerServiceTest {
                 arguments(CustomFieldSelectOnePerson.builder().id(6L).build(),
                         person, CustomFieldAnswerSelectOnePerson.class, person),
                 arguments(CustomFieldSelectMultiplePerson.builder().id(7L).build(),
-                        List.of(person), CustomFieldAnswerSelectMultiplePerson.class, List.of(person)),
-                arguments(CustomFieldSelectOneSpatialUnit.builder().id(8L).build(),
-                        spatialUnit, CustomFieldAnswerSelectOneSpatialUnit.class, spatialUnit),
-                arguments(CustomFieldSelectMultipleSpatialUnitTree.builder().id(9L).build(),
-                        List.of(spatialUnit), CustomFieldAnswerSelectMultipleSpatialUnitTree.class, List.of(spatialUnit)),
-                arguments(CustomFieldSelectOneActionUnit.builder().id(11L).build(),
-                        actionUnit, CustomFieldAnswerSelectOneActionUnit.class, actionUnit)
+                        List.of(person), CustomFieldAnswerSelectMultiplePerson.class, List.of(person))
         );
     }
 
@@ -194,6 +191,19 @@ class CustomFieldAnswerServiceTest {
 
         assertThat(saved).isExactlyInstanceOf(expectedType);
         assertThat(saved.getValue()).isEqualTo(expectedValue);
+    }
+
+    @Test
+    void save_shouldWriteTheAnswerOfAReferenceFieldAsLinksNotAnAnswerRow() {
+        CustomFieldSelectOneSpatialUnit field = CustomFieldSelectOneSpatialUnit.builder().id(8L).build();
+        formConfigAnswer.setRecordingUnit(new fr.siamois.domain.models.recordingunit.RecordingUnit());
+        formConfigAnswer.getRecordingUnit().setId(55L);
+
+        service.save(response(field, viewModelOf(spatialUnit(30L))));
+
+        verify(referenceAnswerLinks).write(eq(field), eq(fr.siamois.domain.models.relation.RelationEndKind.RECORDING_UNIT),
+                eq(55L), any());
+        verify(customFieldAnswerRepository, never()).save(any());
     }
 
     @ParameterizedTest(name = "{2}")
@@ -455,6 +465,77 @@ class CustomFieldAnswerServiceTest {
         service.save(response(field, new CustomFieldAnswerSelectOneFromFieldCodeViewModel()));
 
         verify(customFieldAnswerRepository, never()).save(any());
+    }
+
+    @Test
+    void loadAdditionalFieldAnswers_readsTheReferenceAnswersOnTheLinksOfTheRecord() {
+        RecordingUnitDTO unit = recordingUnitDto(100L, 7L, null);
+        FormConfig formConfig = new FormConfig();
+        formConfig.setId(9L);
+        when(tableFieldConfigService.findFormConfig(7L, ConfigurableTable.UE, (Long) null))
+                .thenReturn(Optional.of(formConfig));
+        when(formConfigAnswerService.findFormConfigAnswer(formConfig, unit)).thenReturn(Optional.empty());
+        CustomFieldSelectOneSpatialUnit place = CustomFieldSelectOneSpatialUnit.builder().id(31L).build();
+        CustomFieldSelectOneActionUnit project = CustomFieldSelectOneActionUnit.builder().id(32L).build();
+        when(referenceAnswerLinks.read(fr.siamois.domain.models.relation.RelationEndKind.RECORDING_UNIT, 100L))
+                .thenReturn(Map.of(31L, List.of(5L), 32L, List.of(6L)));
+        when(customFieldRepository.findAllById(any())).thenReturn(List.of(place, project));
+        when(spatialUnitRepository.findAllById(any())).thenReturn(List.of(spatialUnit(5L)));
+        when(actionUnitRepository.findAllById(any())).thenReturn(List.of(actionUnit(6L)));
+        when(placeSuggestionMapper.convert(any())).thenReturn(new fr.siamois.dto.PlaceSuggestionDTO());
+        when(actionUnitSummaryMapper.convert(any(ActionUnit.class))).thenReturn(new ActionUnitSummaryDTO());
+
+        Map<CustomField, CustomFieldAnswerViewModel> result = service.loadAdditionalFieldAnswers(unit);
+
+        assertThat(result).containsOnlyKeys(place, project);
+        assertThat(result.get(place).getHasBeenModified()).isFalse();
+        verify(placeSuggestionMapper).convert(any());
+        verify(actionUnitSummaryMapper).convert(actionUnit(6L));
+    }
+
+    @Test
+    void loadAdditionalFieldAnswers_leavesOutAReferenceAnswerWhoseTargetOrFieldIsGone() {
+        RecordingUnitDTO unit = recordingUnitDto(100L, 7L, null);
+        FormConfig formConfig = new FormConfig();
+        formConfig.setId(9L);
+        when(tableFieldConfigService.findFormConfig(7L, ConfigurableTable.UE, (Long) null))
+                .thenReturn(Optional.of(formConfig));
+        when(formConfigAnswerService.findFormConfigAnswer(formConfig, unit)).thenReturn(Optional.empty());
+        CustomFieldSelectOneSpatialUnit place = CustomFieldSelectOneSpatialUnit.builder().id(31L).build();
+        when(referenceAnswerLinks.read(fr.siamois.domain.models.relation.RelationEndKind.RECORDING_UNIT, 100L))
+                .thenReturn(Map.of(31L, List.of(5L), 99L, List.of(6L)));
+        when(customFieldRepository.findAllById(any())).thenReturn(List.of(place));
+        when(spatialUnitRepository.findAllById(any())).thenReturn(List.of());
+
+        assertThat(service.loadAdditionalFieldAnswers(unit)).isEmpty();
+    }
+
+    @Test
+    void loadAdditionalFieldAnswers_ofAPage_includesTheReferenceAnswers() {
+        CustomFieldSelectMultipleSpatialUnitTree places = CustomFieldSelectMultipleSpatialUnitTree.builder().id(33L).build();
+        when(referenceAnswerLinks.read(eq(fr.siamois.domain.models.relation.RelationEndKind.RECORDING_UNIT), any(), any()))
+                .thenReturn(Map.of(100L, Map.of(33L, List.of(5L, 8L))));
+        when(customFieldRepository.findAllById(any())).thenReturn(List.of(places));
+        when(spatialUnitRepository.findAllById(any())).thenReturn(List.of(spatialUnit(5L), spatialUnit(8L)));
+        when(placeSuggestionMapper.convert(any())).thenReturn(new fr.siamois.dto.PlaceSuggestionDTO());
+
+        Map<Long, Map<CustomField, CustomFieldAnswerViewModel>> result = service.loadAdditionalFieldAnswers(
+                CustomFieldAnswerService.ListOwner.RECORDING_UNIT, List.of(100L), List.of(33L));
+
+        assertThat(result.get(100L)).containsOnlyKeys(places);
+        verify(placeSuggestionMapper, times(2)).convert(any());
+    }
+
+    @Test
+    void save_shouldWriteTheAnswerOfAProjectFieldAsLinks() {
+        CustomFieldSelectOneActionUnit field = CustomFieldSelectOneActionUnit.builder().id(11L).build();
+        formConfigAnswer.setSpecimen(new fr.siamois.domain.models.specimen.Specimen());
+        formConfigAnswer.getSpecimen().setId(77L);
+
+        service.save(response(field, viewModelOf(actionUnit(40L))));
+
+        verify(referenceAnswerLinks).write(eq(field), eq(fr.siamois.domain.models.relation.RelationEndKind.SPECIMEN),
+                eq(77L), any());
     }
 
     @Test

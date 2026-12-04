@@ -28,8 +28,9 @@ public class RelationDefinition {
     @JoinColumn(name = "fk_source_field_id", nullable = false)
     private CustomField sourceField;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "fk_target_field_id", nullable = false)
+    /** The field of the other side: none when only this side is defined (a reference field of a form, for instance). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "fk_target_field_id")
     private CustomField targetField;
 
     @Enumerated(EnumType.STRING)

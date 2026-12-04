@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!--
+    Lot 10, stage 1 (the origin recording unit of a find): "finds" -326 on the recording unit, "recording unit" -401
+    on the find, a simple hierarchical relation (the unit is the parent) with at most one parent per find. The
+    column specimen.fk_recording_unit_id, which was mandatory, goes: a find no longer needs an origin unit.
+    Every changeSet can run again without effect.
+    -->
+
+    <changeSet id="2026-12-14-1-specimen-origin-system-fields" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.custom_field (custom_field_id, answer_type, label, is_system_field, value_binding)
+            SELECT v.id, v.answer_type, v.label, true, v.binding
+            FROM (VALUES (-326, 'SELECT_MULTIPLE_SPECIMEN', 'recordingunit.field.finds', 'specimenList'),
+                         (-401, 'SELECT_ONE_RECORDING_UNIT', 'specimen.field.recordingUnit', 'recordingUnit'))
+                 AS v(id, answer_type, label, binding)
+            WHERE NOT EXISTS (SELECT 1 FROM public.custom_field f WHERE f.custom_field_id = v.id);
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-14-1-specimen-origin-definition" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.relation_definition (fk_source_field_id, fk_target_field_id, kind, is_symmetric, is_hierarchical)
+            SELECT -326, -401, 'SIMPLE', false, true
+            WHERE NOT EXISTS (SELECT 1 FROM public.relation_definition WHERE fk_source_field_id = -326);
+
+            DO $do$
+            DECLARE
+                v_def  bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -326);
+                v_rule bigint;
+            BEGIN
+                SELECT relation_rule_id INTO v_rule FROM public.relation_rule
+                WHERE fk_relation_definition_id = v_def AND fk_institution_id IS NULL AND fk_action_unit_id IS NULL;
+                IF v_rule IS NULL THEN
+                    INSERT INTO public.relation_rule (fk_relation_definition_id, no_cycle, cross_project, target_max)
+                    VALUES (v_def, false, false, 1) RETURNING relation_rule_id INTO v_rule;
+                    INSERT INTO public.relation_rule_kind (fk_relation_rule_id, side, kind)
+                    VALUES (v_rule, 'SOURCE', 'RECORDING_UNIT'), (v_rule, 'TARGET', 'SPECIMEN');
+                END IF;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-14-1-specimen-origin-takeover" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DO $do$
+            DECLARE
+                v_def bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -326);
+                v_inserted integer; v_total integer; v_skipped integer;
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                               WHERE table_schema = 'public' AND table_name = 'specimen' AND column_name = 'fk_recording_unit_id') THEN
+                    RAISE NOTICE 'Origin units of the finds: no old column to take over';
+                    RETURN;
+                END IF;
+                EXECUTE 'SELECT count(*) FROM public.specimen WHERE fk_recording_unit_id IS NOT NULL' INTO v_total;
+                EXECUTE $sql$
+                    INSERT INTO public.relation_link (fk_relation_definition_id, fk_institution_id, fk_action_unit_id,
+                                                      source_kind, source_id, target_kind, target_id, uncertain, simple)
+                    SELECT $1, s.fk_institution_id, s.fk_action_unit_id,
+                           'RECORDING_UNIT', s.fk_recording_unit_id, 'SPECIMEN', s.specimen_id, false, true
+                    FROM public.specimen s
+                    JOIN public.recording_unit u ON u.recording_unit_id = s.fk_recording_unit_id
+                    WHERE s.fk_action_unit_id IS NOT NULL
+                      AND u.fk_action_unit_id = s.fk_action_unit_id
+                      AND u.fk_institution_id = s.fk_institution_id
+                    ON CONFLICT DO NOTHING
+                $sql$ USING v_def;
+                GET DIAGNOSTICS v_inserted = ROW_COUNT;
+                v_skipped := v_total - (SELECT count(*) FROM public.relation_link WHERE fk_relation_definition_id = v_def);
+                RAISE NOTICE 'Origin units of the finds: % finds with one, % taken over now, % not taken over (two projects or no project)',
+                    v_total, v_inserted, v_skipped;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

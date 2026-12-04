@@ -130,7 +130,9 @@ class SpatialContextPostgresTest {
 
     @Test
     void theMainLocationCountsEvenWithoutSpatialContext() {
-        jdbc.update("UPDATE action_unit SET fk_main_location = ? WHERE action_unit_id = ?", place, project);
+        jdbc.update("INSERT INTO relation_link (fk_relation_definition_id, source_kind, source_id, target_kind, target_id, "
+                + "uncertain, simple, fk_institution_id) VALUES ((SELECT relation_definition_id FROM relation_definition "
+                + "WHERE fk_source_field_id = -108), 'ACTION_UNIT', ?, 'SPATIAL_UNIT', ?, false, true, ?)", project, place, institution);
 
         assertThat(actionUnitRepository.countByLocation(place)).isEqualTo(1);
         assertThat(actionUnitRepository.findAll(ActionUnitSpec.actionUnitInSpatialUnit(place))).hasSize(1);

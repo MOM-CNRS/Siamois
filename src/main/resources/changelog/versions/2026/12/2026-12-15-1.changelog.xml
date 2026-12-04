@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!--
+    Lot 10, stage 3: a relation may define one side only. The field of the other side is optional: a reference field of
+    a form (a place, a project) is the source of a relation whose target needs no field of its own. The symmetric check
+    now says it plainly: a relation is symmetric when its two fields are one and the same field.
+    -->
+    <changeSet id="2026-12-15-1-optional-target-field" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            ALTER TABLE public.relation_definition ALTER COLUMN fk_target_field_id DROP NOT NULL;
+            ALTER TABLE public.relation_definition DROP CONSTRAINT IF EXISTS ck_relation_definition_symmetric_fields;
+            ALTER TABLE public.relation_definition ADD CONSTRAINT ck_relation_definition_symmetric_fields
+                CHECK (is_symmetric = (fk_target_field_id IS NOT NULL AND fk_source_field_id = fk_target_field_id));
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

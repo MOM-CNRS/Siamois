@@ -165,7 +165,9 @@ public class EntityBreadcrumbsService {
             case RECORDING_UNIT:
                 return chains(id, this::recordingUnitParents, crumbOf);
             case FIND: {
-                Long ruId = one("select e.recordingUnit.id from Specimen e where e.id = :id", id);
+                Long ruId = one("select l.sourceId from RelationLink l where l.targetKind = fr.siamois.domain.models.relation.RelationEndKind.SPECIMEN "
+                        + "and l.sourceKind = fr.siamois.domain.models.relation.RelationEndKind.RECORDING_UNIT and l.targetId = :id "
+                        + "and l.definition.sourceField.id = -326", id);
                 Chains ruChains = ruId == null
                         ? new Chains(List.of(List.of()), false)
                         : chains(ruId, this::recordingUnitParents, nodeId -> crumb(Kind.RECORDING_UNIT, nodeId));

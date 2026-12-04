@@ -49,8 +49,12 @@ public class Container extends TraceableEntity {
     @JoinColumn(name = "fk_type")
     protected Concept type;
 
+    // Read from relation_link (PlaceLinks writes it): a formula, so that every query on the place keeps working.
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "fk_spatial_unit_id")
+    @org.hibernate.annotations.JoinFormula(referencedColumnName = "spatial_unit_id", value =
+            "(SELECT l.target_id FROM relation_link l JOIN relation_definition d ON d.relation_definition_id = l.fk_relation_definition_id "
+            + "WHERE d.fk_source_field_id = -603 AND l.source_kind = 'CONTAINER' AND l.source_id = container_id AND l.target_kind = 'SPATIAL_UNIT' LIMIT 1)")
+    @org.hibernate.envers.NotAudited
     protected SpatialUnit spatialUnit;
 
     @ManyToOne(fetch = FetchType.EAGER)

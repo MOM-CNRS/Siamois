@@ -93,6 +93,9 @@ class SpecimenServiceTest {
     @Mock
     private SpecimenHierarchy hierarchy;
 
+    @Mock(answer = org.mockito.Answers.RETURNS_DEEP_STUBS)
+    private fr.siamois.domain.services.SpecimenOriginLinks originLinks;
+
     @InjectMocks
     private SpecimenService specimenService;
 
@@ -650,7 +653,7 @@ class SpecimenServiceTest {
         Specimen nextSpecimen = new Specimen();
         SpecimenDTO nextDTO = new SpecimenDTO();
 
-        when(specimenRepository.findFirstByRecordingUnitIdAndCreationTimeAfterOrderByCreationTimeAsc(eq(1L), any()))
+        when(specimenRepository.findFirstInRecordingUnitCreatedAfter(eq(1L), any()))
                 .thenReturn(Optional.of(nextSpecimen));
         when(specimenMapper.convert(nextSpecimen)).thenReturn(nextDTO);
 
@@ -660,7 +663,7 @@ class SpecimenServiceTest {
         // Assert
         assertNotNull(result);
         assertEquals(nextDTO, result);
-        verify(specimenRepository, never()).findFirstByRecordingUnitIdOrderByCreationTimeAsc(anyLong());
+        verify(specimenRepository, never()).findOldestInRecordingUnit(anyLong());
     }
 
     @Test
@@ -675,10 +678,10 @@ class SpecimenServiceTest {
         SpecimenDTO oldestDTO = new SpecimenDTO();
 
         // No next specimen found
-        when(specimenRepository.findFirstByRecordingUnitIdAndCreationTimeAfterOrderByCreationTimeAsc(eq(1L), any()))
+        when(specimenRepository.findFirstInRecordingUnitCreatedAfter(eq(1L), any()))
                 .thenReturn(Optional.empty());
         // Return the oldest instead
-        when(specimenRepository.findFirstByRecordingUnitIdOrderByCreationTimeAsc(1L))
+        when(specimenRepository.findOldestInRecordingUnit(1L))
                 .thenReturn(Optional.of(oldestSpecimen));
         when(specimenMapper.convert(oldestSpecimen)).thenReturn(oldestDTO);
 
@@ -700,7 +703,7 @@ class SpecimenServiceTest {
         Specimen prevSpecimen = new Specimen();
         SpecimenDTO prevDTO = new SpecimenDTO();
 
-        when(specimenRepository.findFirstByRecordingUnitIdAndCreationTimeBeforeOrderByCreationTimeDesc(eq(1L), any()))
+        when(specimenRepository.findFirstInRecordingUnitCreatedBefore(eq(1L), any()))
                 .thenReturn(Optional.of(prevSpecimen));
         when(specimenMapper.convert(prevSpecimen)).thenReturn(prevDTO);
 
@@ -722,9 +725,9 @@ class SpecimenServiceTest {
         Specimen mostRecentSpecimen = new Specimen();
         SpecimenDTO mostRecentDTO = new SpecimenDTO();
 
-        when(specimenRepository.findFirstByRecordingUnitIdAndCreationTimeBeforeOrderByCreationTimeDesc(anyLong(), any()))
+        when(specimenRepository.findFirstInRecordingUnitCreatedBefore(anyLong(), any()))
                 .thenReturn(Optional.empty());
-        when(specimenRepository.findFirstByRecordingUnitIdOrderByCreationTimeDesc(1L))
+        when(specimenRepository.findNewestInRecordingUnit(1L))
                 .thenReturn(Optional.of(mostRecentSpecimen));
         when(specimenMapper.convert(mostRecentSpecimen)).thenReturn(mostRecentDTO);
 
@@ -1136,9 +1139,9 @@ class SpecimenServiceTest {
         ru.setId(1L);
         SpecimenDTO current = new SpecimenDTO();
         current.setCreationTime(OffsetDateTime.now());
-        when(specimenRepository.findFirstByRecordingUnitIdAndCreationTimeAfterOrderByCreationTimeAsc(anyLong(), any()))
+        when(specimenRepository.findFirstInRecordingUnitCreatedAfter(anyLong(), any()))
                 .thenReturn(Optional.empty());
-        when(specimenRepository.findFirstByRecordingUnitIdOrderByCreationTimeAsc(1L))
+        when(specimenRepository.findOldestInRecordingUnit(1L))
                 .thenReturn(Optional.empty());
 
         assertThrows(ActionUnitNotFoundException.class,
@@ -1150,9 +1153,9 @@ class SpecimenServiceTest {
         RecordingUnitSummaryDTO ru = new RecordingUnitSummaryDTO();
         ru.setId(1L);
         SpecimenDTO current = new SpecimenDTO();
-        when(specimenRepository.findFirstByRecordingUnitIdAndCreationTimeBeforeOrderByCreationTimeDesc(anyLong(), any()))
+        when(specimenRepository.findFirstInRecordingUnitCreatedBefore(anyLong(), any()))
                 .thenReturn(Optional.empty());
-        when(specimenRepository.findFirstByRecordingUnitIdOrderByCreationTimeDesc(1L))
+        when(specimenRepository.findNewestInRecordingUnit(1L))
                 .thenReturn(Optional.empty());
 
         assertThrows(ActionUnitNotFoundException.class,

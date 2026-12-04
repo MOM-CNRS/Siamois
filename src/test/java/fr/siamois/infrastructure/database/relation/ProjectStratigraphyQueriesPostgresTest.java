@@ -126,10 +126,16 @@ class ProjectStratigraphyQueriesPostgresTest {
     }
 
     private long unit(long inProject, String label, Long place) {
-        return id("INSERT INTO recording_unit (sync_revision, fk_created_by, fk_institution_id, fk_action_unit_id, "
-                + "fk_author_id, validation_status, full_identifier, fk_spatial_unit_id) VALUES (0, " + person + ", "
-                + institution + ", " + inProject + ", " + person + ", 'INCOMPLETE', '" + label + "', " + place
-                + ") RETURNING recording_unit_id");
+        long unit = id("INSERT INTO recording_unit (sync_revision, fk_created_by, fk_institution_id, fk_action_unit_id, "
+                + "fk_author_id, validation_status, full_identifier) VALUES (0, " + person + ", "
+                + institution + ", " + inProject + ", " + person + ", 'INCOMPLETE', '" + label + "') RETURNING recording_unit_id");
+        if (place != null) {
+            jdbc.update("INSERT INTO relation_link (fk_relation_definition_id, source_kind, source_id, target_kind, target_id, "
+                    + "uncertain, simple, fk_institution_id, fk_action_unit_id) VALUES ((SELECT relation_definition_id FROM "
+                    + "relation_definition WHERE fk_source_field_id = -304), 'RECORDING_UNIT', ?, 'SPATIAL_UNIT', ?, false, true, ?, ?)",
+                    unit, place, institution, inProject);
+        }
+        return unit;
     }
 
     private long place(String name) {

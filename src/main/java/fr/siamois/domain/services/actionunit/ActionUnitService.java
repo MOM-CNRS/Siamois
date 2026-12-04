@@ -84,6 +84,7 @@ public class ActionUnitService implements ArkEntityService {
     private final ConceptService conceptService;
     private final ActionUnitMapper actionUnitMapper;
     private final fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
+    private final fr.siamois.domain.services.PlaceLinks placeLinks;
     private final PersonMapper personMapper;
     private final SpatialUnitRepository spatialUnitRepository;
     private final ConceptMapper conceptMapper;
@@ -149,6 +150,7 @@ public class ActionUnitService implements ArkEntityService {
 
         try {
             ActionUnit saved = actionUnitRepository.save(actionUnit);
+            writeMainLocation(saved, actionUnit.getMainLocation());
             spatialContext.ifPresent(places -> spatialContextLinks.replace(saved, places));
             return saved;
         } catch (RuntimeException e) {
@@ -209,6 +211,13 @@ public class ActionUnitService implements ArkEntityService {
                         () -> {
                             throw new FailedActionUnitSaveException("Lieu introuvable: " + mainLocation.getId());
                         });
+    }
+
+    /** The main location of a saved project, on relation_link: the place of the incoming project (none when null). */
+    private void writeMainLocation(ActionUnit saved, SpatialUnit place) {
+        if (saved.getId() == null || saved.getCreatedByInstitution() == null) return;
+        placeLinks.setMainLocation(saved.getId(), place == null ? null : place.getId(), saved.getCreatedByInstitution().getId());
+        saved.setMainLocation(place);
     }
 
     private SpatialUnit saveNewMainLocation(ActionUnit actionUnit, SpatialUnitSummaryDTO mainLocation) {
@@ -398,7 +407,9 @@ public class ActionUnitService implements ArkEntityService {
         assertWritePermission(info, (ActionUnitDTO) toSave);
         try {
             ActionUnitDTO dto = (ActionUnitDTO) toSave;
-            ActionUnit saved = actionUnitRepository.save(Objects.requireNonNull(actionUnitMapper.invertConvert(dto)));
+            ActionUnit incoming = Objects.requireNonNull(actionUnitMapper.invertConvert(dto));
+            ActionUnit saved = actionUnitRepository.save(incoming);
+            writeMainLocation(saved, incoming.getMainLocation());
             if (dto.getSpatialContext() != null) {
                 resolveSpatialContext(dto, saved).ifPresent(places -> spatialContextLinks.replace(saved, places));
             }

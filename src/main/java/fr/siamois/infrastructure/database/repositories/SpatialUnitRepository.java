@@ -140,10 +140,10 @@ public interface SpatialUnitRepository extends CrudRepository<SpatialUnit, Long>
 
 
 
-    @Query(nativeQuery = true, value = "SELECT COUNT(*) FROM action_unit WHERE fk_main_location = :spatialUnitId")
+    @Query(nativeQuery = true, value = "SELECT COUNT(*) FROM relation_link l WHERE l.source_kind = 'ACTION_UNIT' AND l.target_kind = 'SPATIAL_UNIT' AND l.target_id = :spatialUnitId AND l.fk_relation_definition_id = (SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = -108)")
     long countAsMainLocation(@Param("spatialUnitId") Long spatialUnitId);
 
-    @Query(nativeQuery = true, value = "SELECT COUNT(*) FROM container WHERE fk_spatial_unit_id = :spatialUnitId")
+    @Query(nativeQuery = true, value = "SELECT COUNT(*) FROM relation_link l WHERE l.source_kind = 'CONTAINER' AND l.target_kind = 'SPATIAL_UNIT' AND l.target_id = :spatialUnitId AND l.fk_relation_definition_id = (SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = -603)")
     long countContainersBySpatialUnit(@Param("spatialUnitId") Long spatialUnitId);
 
     /**

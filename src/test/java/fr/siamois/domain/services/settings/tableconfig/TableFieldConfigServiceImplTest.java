@@ -82,6 +82,8 @@ class TableFieldConfigServiceImplTest {
     @Mock
     private FieldConfigurationService fieldConfigurationService;
     @Mock
+    private fr.siamois.domain.services.form.ReferenceAnswerLinks referenceAnswerLinks;
+    @Mock
     private LabelService labelService;
     @Mock
     private ConceptService conceptService;

@@ -31,6 +31,7 @@ public class SpecimenSeeder {
     private final InstitutionRepository institutionRepository;
     private final RecordingUnitSeeder recordingUnitSeeder;
     private final SpecimenRepository specimenRepository;
+    private final fr.siamois.domain.services.SpecimenOriginLinks originLinks;
     private final PersonSeeder personSeeder;
     private final ConceptRepository conceptRepository;
     private final ConceptSeeder conceptSeeder;
@@ -241,10 +242,21 @@ public class SpecimenSeeder {
         for (int i = 0; i < toInsert.size(); i += FLUSH_CHUNK_SIZE) {
             List<Specimen> chunk = toInsert.subList(i, Math.min(i + FLUSH_CHUNK_SIZE, toInsert.size()));
             specimenRepository.saveAll(chunk);
+            linkOrigins(chunk);
             entityManager.flush();
             entityManager.clear();
             progress.advance(chunk.size());
             SeederUtils.logBatch("SpecimenSeeder", i + chunk.size(), FLUSH_CHUNK_SIZE, toInsert.size());
+        }
+    }
+
+    /** The origin unit of the finds just saved, on relation_link (written as the import's file says, without checks). */
+    private void linkOrigins(List<Specimen> chunk) {
+        for (Specimen sp : chunk) {
+            if (sp.getId() == null || sp.getRecordingUnit() == null || sp.getRecordingUnit().getId() == null) continue;
+            Long projectId = sp.getActionUnit() == null ? null : sp.getActionUnit().getId();
+            originLinks.relation().setParentsUnchecked(sp.getId(), Set.of(sp.getRecordingUnit().getId()),
+                    sp.getCreatedByInstitution().getId(), projectId);
         }
     }
 
@@ -267,9 +279,11 @@ public class SpecimenSeeder {
         }
         Map<String, Specimen> result = new HashMap<>();
         for (GroupKey key : groups) {
-            for (Specimen existing : specimenRepository.findAllByInstitutionIdAndActionUnitFullIdentifier(
-                    key.institutionId(), key.actionUnitFullIdentifier())) {
-                result.put(dedupKey(existing), existing);
+            List<Specimen> existingOnes = specimenRepository.findAllByInstitutionIdAndActionUnitFullIdentifier(
+                    key.institutionId(), key.actionUnitFullIdentifier());
+            originLinks.fill(existingOnes);
+            for (Specimen existing : existingOnes) {
+                if (existing.getRecordingUnit() != null) result.put(dedupKey(existing), existing);
             }
         }
         return result;

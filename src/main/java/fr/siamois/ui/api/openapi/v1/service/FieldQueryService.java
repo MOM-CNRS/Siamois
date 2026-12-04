@@ -1,5 +1,6 @@
 package fr.siamois.ui.api.openapi.v1.service;
 
+import fr.siamois.domain.services.form.ReferenceAnswerLinks;
 import fr.siamois.domain.models.actionunit.ActionUnit;
 import fr.siamois.domain.models.container.Container;
 import fr.siamois.domain.models.document.Document;
@@ -427,6 +428,7 @@ public class FieldQueryService {
     private Target resolveAdditional(Class<?> entityType, CustomField field) {
         if (!ANSWER_OWNERS.containsKey(entityType)) return null;
         if (Hibernate.unproxy(field) instanceof CustomFieldRelation) return relationTarget(field);
+        if (ReferenceAnswerLinks.isReferenceField(field)) return referenceTarget(field);
         Function<Void, ? extends CustomFieldAnswer> creator =
                 CustomFieldAnswerFactory.ANSWER_ENTITY_CREATORS.get(Hibernate.getClass(field));
         if (creator == null) return null;
@@ -439,6 +441,22 @@ public class FieldQueryService {
         LinkSide side = linkSideOf(field.getId());
         return side == null ? null
                 : new Target(false, RELATION_LINK, Kind.REFERENCES, Object.class, null, false, null, true, null, side);
+    }
+
+    /**
+     * A place or project reference field, whose answers are the links of its own relation: filtered on the links,
+     * sorted by the label of the single pick (by the number of picks for a multiple one) as before.
+     */
+    @Nullable
+    private Target referenceTarget(CustomField field) {
+        LinkSide side = linkSideOf(field.getId());
+        if (side == null) side = new LinkSide(-1L, false, true); // no answer yet: no link can match
+        boolean single = FieldAnswerWireService.answerTypeOf(field).startsWith("SELECT_ONE");
+        Class<?> targetType = ReferenceAnswerLinks.targetKindOf(field) == RelationEndKind.ACTION_UNIT
+                ? ActionUnit.class : SpatialUnit.class;
+        Target base = reference(false, RELATION_LINK, single ? Kind.REFERENCE : Kind.REFERENCES, targetType, null);
+        return base == null ? null : new Target(false, RELATION_LINK, base.kind(), base.valueType(), null, false,
+                base.labelAttribute(), base.idFilterable(), null, side);
     }
 
     /** An additional field stored as answers of {@code answerClass}. */
@@ -779,6 +797,16 @@ public class FieldQueryService {
     private Expression<?> sortKey(Target target, long fieldId, Root<?> root, CriteriaQuery<?> query,
                                   CriteriaBuilder cb, String lang) {
         if (!target.system && RELATION_LINK.equals(target.attribute)) {
+            if (target.kind == Kind.REFERENCE && target.labelAttribute != null) {
+                // A single pick sorts by the label of the place or project it points at.
+                Subquery<String> label = query.subquery(String.class);
+                Root<RelationLink> picked = label.from(RelationLink.class);
+                Root<?> entity = label.from(target.valueType);
+                label.select(cb.least(entity.<String>get(target.labelAttribute)))
+                        .where(relationLinkPredicate(cb, picked, root, target.links(), null),
+                                cb.equal(entity.get("id"), picked.get(TARGET_ID)));
+                return cb.lower(label);
+            }
             // By how many records the field links to, as a stratigraphic side is.
             Subquery<Long> count = query.subquery(Long.class);
             Root<RelationLink> link = count.from(RelationLink.class);
