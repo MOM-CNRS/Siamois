@@ -7,8 +7,10 @@ import fr.siamois.infrastructure.database.initializer.seeder.ImportSpecs;
 import fr.siamois.infrastructure.database.initializer.seeder.ProjectDataSeeder;
 import fr.siamois.infrastructure.dataimport.ImportResult;
 import fr.siamois.infrastructure.dataimport.OOXMLImportService;
+import fr.siamois.infrastructure.dataimport.SheetMetadata;
 import fr.siamois.utils.MessageUtils;
 import lombok.RequiredArgsConstructor;
+import org.springframework.lang.Nullable;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
@@ -29,11 +31,16 @@ public class ImportAsyncRunner {
     private final OOXMLImportService importService;
     private final ProjectDataSeeder seeder;
 
+    /**
+     * @param imposedMeta the mapping of the import template the person chose, replacing the file's {@code _meta};
+     *                    null to read the mapping from the file
+     */
     @Async("importTaskExecutor")
     public void parseAsync(byte[] fileBytes, OOXMLImportService.ImportScope scope, ActionUnitDTO project,
-                            ImportProgress progress, Consumer<ImportResult> onSuccess, Consumer<Exception> onError) {
+                            ImportProgress progress, @Nullable SheetMetadata imposedMeta,
+                            Consumer<ImportResult> onSuccess, Consumer<Exception> onError) {
         try (InputStream is = new ByteArrayInputStream(fileBytes)) {
-            ImportResult result = importService.importFromExcel(is, scope, project, progress);
+            ImportResult result = importService.importFromExcel(is, scope, project, progress, imposedMeta);
             // Bean field writes must happen before the volatile progress.complete() write below,
             // so the polling thread is guaranteed (via the JMM happens-before edge on that volatile
             // write) to see them once it observes phase == DONE — not just eventually.

@@ -2,7 +2,7 @@
 
 SIAMOIS importe un fichier Excel (`.xlsx`) de plusieurs feuilles dans un projet existant : lieux, unités d'enregistrement (UE), mobilier, phases et leurs relations. Un modèle prêt à remplir est téléchargeable depuis l'écran d'import.
 
-Le principe est simple : **chaque feuille et chaque colonne porte le nom de la table ou du champ correspondant dans SIAMOIS**. Si vous gardez ces noms, il n'y a rien à configurer. Si votre fichier utilise d'autres noms, la feuille facultative `_meta` explique à SIAMOIS comment les relier.
+Le principe est simple : **chaque feuille et chaque colonne porte le nom de la table ou du champ correspondant dans SIAMOIS**. Si vous gardez ces noms, il n'y a rien à configurer. Si votre fichier utilise d'autres noms, vous pouvez dire à SIAMOIS comment les relier de trois façons : la feuille facultative `_meta` dans le fichier, un **modèle d'import** choisi à l'écran, ou des corrections faites à l'écran une fois le fichier chargé (voir [Choisir ou corriger le mapping](#choisir-ou-corriger-le-mapping-à-lécran-dimport)).
 
 ---
 
@@ -136,7 +136,8 @@ Une ligne est importée si **Identifiant** est renseigné.
 
 ## La feuille `_meta` (facultative)
 
-Elle sert à **dire à SIAMOIS comment lire un fichier dont les noms sont différents**. Le modèle téléchargeable en contient une, **déjà remplie avec toutes les correspondances, y compris celles qui sont exactes** : copiez-la et adaptez-la.
+Elle sert à **dire à SIAMOIS comment lire un fichier dont les noms sont différents**. Si vous choisissez un modèle d'import
+à l'écran, la `_meta` du fichier est ignorée. Le modèle téléchargeable en contient une, **déjà remplie avec toutes les correspondances, y compris celles qui sont exactes** : copiez-la et adaptez-la.
 
 | Colonne | Ce qu'on y met |
 |---|---|
@@ -159,6 +160,43 @@ Quelques règles :
 |---|---|---|---|
 | Unité d'enregistrement | Contextes | | |
 | Unité d'enregistrement | Contextes | Couche | Identifiant |
+
+---
+
+## Choisir ou corriger le mapping à l'écran d'import
+
+### Choisir un modèle d'import
+
+Avant de charger le fichier, la liste « Mapping des feuilles et colonnes » propose :
+
+- **Celui du fichier** (par défaut) : la feuille `_meta` si le fichier en a une, sinon les noms habituels.
+- **Modèle : …** : un modèle d'import de votre organisation. Son mapping remplace la feuille `_meta` du fichier (elle
+  est alors ignorée). Les tables que le modèle ne cite pas restent reconnues par leurs noms habituels.
+
+Un modèle d'import est l'équivalent d'une feuille `_meta` que l'on garde : il dit quelle feuille alimente quelle table et
+quelle colonne alimente quel champ. Un modèle livré, « SIAMOIS standard », décrit les noms par défaut ; il sert de point de
+départ à dupliquer.
+
+### Corriger le mapping une fois le fichier chargé
+
+Le panneau « Correspondances » montre les feuilles et colonnes du fichier et ce que SIAMOIS en a compris. Il s'ouvre tout
+seul quand il reste quelque chose de non reconnu.
+
+- Une **feuille non reconnue** propose « Cette feuille alimente la table… ».
+- Une **colonne non reconnue** d'une feuille reconnue propose un menu des champs de la table.
+- **Appliquer les corrections** relit le fichier avec ces choix. Une feuille non reconnue se règle en deux temps : on
+  choisit sa table et on applique, puis ses colonnes proposent des champs.
+
+Seul ce qui n'est pas reconnu se corrige ici. Pour changer ce qui a été reconnu à tort, ou ignorer une colonne, passez par la
+feuille `_meta` ou par un modèle.
+
+### Enregistrer le mapping comme modèle
+
+Quand le mapping convient, **Enregistrer comme modèle** (avec un nom) le garde pour les fichiers suivants de même forme. Le
+modèle est ensuite proposé dans la liste, et géré dans *Paramètres → Services → Modèles d'import* (renommer, publier,
+dupliquer, supprimer, télécharger ou importer le JSON).
+
+Le fonctionnement détaillé est dans [module-import-modeles.md](module-import-modeles.md).
 
 ---
 

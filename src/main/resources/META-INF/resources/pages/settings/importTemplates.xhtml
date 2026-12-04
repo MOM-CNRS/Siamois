@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui:composition template="/template.xhtml"
+                xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
+                xmlns:h="http://xmlns.jcp.org/jsf/html"
+                xmlns:comp="http://java.sun.com/jsf/composite/pages/settings/components"
+                xmlns:p="http://primefaces.org/ui" xmlns:f="http://java.sun.com/jsf/core">
+
+    <ui:define name="metadata">
+        <f:event type="preRenderView" listener="#{navBean.onPreRenderView}"/>
+        <f:event type="preRenderView" listener="#{importTemplatesSettingsBean.checkAccessOrRedirect}"/>
+    </ui:define>
+
+    <ui:define name="title">#{langBean.msg('settings.tab.title', langBean.msg('nav.importTemplates'))}</ui:define>
+
+    <ui:define name="head">
+        <link rel="stylesheet" href="#{redirectBean.redirectUrlToResource('settings.css', 'css')}"/>
+        <h:outputStylesheet library="css" name="export-templates.css"/>
+    </ui:define>
+
+    <ui:define name="content">
+        <main>
+            <div class="xt xt-topbar-only">
+                <div class="xt-topbar">
+                    <div class="xt-crumb">
+                        <span>#{langBean.msg('exportTemplates.crumb.settings')}</span>
+                        <i class="bi bi-chevron-right xt-sep"/>
+                        <span class="xt-current">#{langBean.msg('nav.importTemplates')}</span>
+                    </div>
+                </div>
+            </div>
+
+            <comp:datatable
+                    id="importTemplatesDatatable"
+                    formId="importTemplatesForm"
+                    title="#{langBean.msg('nav.importTemplates')}"
+                    description="#{langBean.msg('importTemplates.description')}"
+                    filterAction="#{importTemplatesSettingsBean.onFilterType()}"
+                    addAction="#{importTemplatesSettingsBean.displayImportDialog()}"
+                    searchInputTextValue="#{importTemplatesSettingsBean.filterText}"
+                    searchInputPlaceholder="#{langBean.msg('importTemplates.search')}"
+                    renderCreateButton="#{importTemplatesSettingsBean.canManage()}"
+                    createButtonLabel="#{langBean.msg('importTemplates.import')}"
+            >
+                <p:dataTable
+                        id="importTemplatesTable"
+                        value="#{importTemplatesSettingsBean.filteredTemplates}"
+                        var="template"
+                        rowKey="#{template.id()}"
+                        emptyMessage="#{langBean.msg('importTemplates.empty')}">
+                    <p:column headerText="#{langBean.msg('common.label.name')}">
+                        #{template.name()}
+                    </p:column>
+                    <p:column headerText="#{langBean.msg('exportTemplates.version')}">
+                        v#{template.version()}
+                    </p:column>
+                    <p:column headerText="#{langBean.msg('exportTemplates.col.state')}">
+                        <span class="xt-state #{template.published() ? 'published' : 'draft'}">
+                            #{langBean.msg(template.published() ? 'exportTemplates.state.published' : 'exportTemplates.state.draft')}
+                        </span>
+                    </p:column>
+                    <p:column headerText="#{langBean.msg('exportTemplates.col.updated')}">
+                        #{importTemplatesSettingsBean.formatDate(template.updatedAt())}
+                    </p:column>
+                    <p:column styleClass="xt-row-actions">
+                        <p:commandLink ajax="false" title="#{langBean.msg('importTemplates.downloadJson')}">
+                            <p:fileDownload value="#{importTemplatesSettingsBean.downloadJson(template)}"/>
+                            <i class="bi bi-download"/>
+                        </p:commandLink>
+                        <p:commandLink action="#{importTemplatesSettingsBean.askRename(template)}" process="@this"
+                                       rendered="#{importTemplatesSettingsBean.canManage() and not template.published()}"
+                                       title="#{langBean.msg('importTemplates.rename')}">
+                            <i class="bi bi-pencil"/>
+                        </p:commandLink>
+                        <p:commandLink action="#{importTemplatesSettingsBean.publish(template)}" process="@this"
+                                       update="@form"
+                                       rendered="#{importTemplatesSettingsBean.canManage() and not template.published()}"
+                                       title="#{langBean.msg('importTemplates.publish')}">
+                            <i class="bi bi-lock"/>
+                        </p:commandLink>
+                        <p:commandLink action="#{importTemplatesSettingsBean.duplicate(template)}" process="@this"
+                                       update="@form" rendered="#{importTemplatesSettingsBean.canManage()}"
+                                       title="#{langBean.msg('common.action.duplicate')}">
+                            <i class="bi bi-copy"/>
+                        </p:commandLink>
+                        <p:commandLink action="#{importTemplatesSettingsBean.askDelete(template)}" process="@this"
+                                       rendered="#{importTemplatesSettingsBean.canManage()}"
+                                       styleClass="danger" title="#{langBean.msg('importTemplates.delete')}">
+                            <i class="bi bi-trash"/>
+                        </p:commandLink>
+                    </p:column>
+                </p:dataTable>
+            </comp:datatable>
+
+            <ui:include src="/dialog/importtemplate/importTemplateDialogs.xhtml"/>
+        </main>
+    </ui:define>
+
+</ui:composition>

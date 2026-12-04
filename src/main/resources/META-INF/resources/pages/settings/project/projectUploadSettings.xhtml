@@ -266,6 +266,15 @@
                         <p:outputPanel id="uploadPhase" style="display: flex; flex-direction: column; gap:16px;">
                             <!-- FILE UPLOAD (drag-and-drop) — affiché seulement sans fichier chargé ni import en cours -->
                             <h:panelGroup rendered="#{projectUploadSettingsBean.importResult == null and !projectUploadSettingsBean.progress.running and !projectUploadSettingsBean.importDone}">
+                                <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:0.8125rem;color:#666;">
+                                    <label for="projectImportForm:templateChoice" style="font-weight:600;">Mapping des feuilles et colonnes</label>
+                                    <p:selectOneMenu id="templateChoice" value="#{projectUploadSettingsBean.selectedTemplateKey}" style="min-width:18rem;">
+                                        <f:selectItem itemLabel="Celui du fichier (feuille _meta, sinon noms par défaut)" itemValue=""/>
+                                        <f:selectItems value="#{projectUploadSettingsBean.templateOptions}" var="o"
+                                                       itemLabel="Modèle : #{o.label()}" itemValue="#{o.key()}"/>
+                                        <p:ajax event="change" process="@this" update="@none"/>
+                                    </p:selectOneMenu>
+                                </div>
                                 <div class="custom-upload-container">
                                     <p:fileUpload listener="#{projectUploadSettingsBean.handleFileUpload}"
                                                   mode="advanced"
@@ -335,7 +344,7 @@
                                     <div class="mapping-head"
                                          style="background:#{projectUploadSettingsBean.mappingHeadBg};border-left:4px solid #{projectUploadSettingsBean.mappingOk ? '#5e8c61' : '#e0b64a'};"
                                          onclick="var b=document.getElementById('mappingBody'); b.style.display=b.style.display==='none'?'block':'none'; this.querySelector('.map-arrow').textContent=b.style.display==='none'?'▸':'▾';">
-                                        <span class="map-arrow" style="color:#bbb;font-size:0.8125rem;width:13px;">▸</span>
+                                        <span class="map-arrow" style="color:#bbb;font-size:0.8125rem;width:13px;">#{projectUploadSettingsBean.mappingOk ? '▸' : '▾'}</span>
                                         <span>Correspondances</span>
                                         <span style="font-size:0.8125rem;color:#999;">#{projectUploadSettingsBean.mappingSummary}</span>
                                         <span class="mapping-status-pill"
@@ -344,9 +353,10 @@
                                         </span>
                                     </div>
                                     <div id="mappingBody"
-                                         style="display:none;border-top:1px solid #ececec;padding:12px 16px;">
+                                         style="display:#{projectUploadSettingsBean.mappingOk ? 'none' : 'block'};border-top:1px solid #ececec;padding:12px 16px;">
                                         <div style="font-size:0.7812rem;color:#999;margin-bottom:10px;">
-                                            Le mapping est défini dans le fichier (feuille dédiée ou conventions de nommage) et n'est pas modifiable ici.
+                                            Le mapping vient du fichier (feuille _meta ou noms habituels) ou du modèle choisi. Rattachez ci-dessous
+                                            les feuilles et les colonnes non reconnues, puis appliquez : le fichier est relu avec ces corrections.
                                         </div>
                                         <ui:repeat value="#{projectUploadSettingsBean.sheetMappings}" var="m">
                                             <div class="mapping-sheet-row">
@@ -355,7 +365,7 @@
                                                      style="#{m.unmapped or m.hasUnmappedColumns ? 'background:#fffdf4;' : ''}"
                                                      onclick="var b=this.nextElementSibling; b.style.display=b.style.display==='none'?'block':'none'; this.querySelector('.sheet-arrow').textContent=b.style.display==='none'?'▸':'▾';">
                                                     <span class="sheet-arrow"
-                                                          style="color:#bbb;font-size:0.75rem;width:12px;">▸</span>
+                                                          style="color:#bbb;font-size:0.75rem;width:12px;">#{m.unmapped or m.hasUnmappedColumns ? '▾' : '▸'}</span>
                                                     <span style="font-weight:600;">#{m.sheetName}</span>
                                                     <!-- mapped → table badge (+ warning badge if some columns are unmapped) ; unmapped → warning badge -->
                                                     <h:panelGroup rendered="#{!m.unmapped}">
@@ -369,7 +379,17 @@
                                                         <span style="margin-left:auto;font-size:0.7812rem;font-weight:600;color:#8a6d1e;background:#fdf6e3;border:1px solid #ecdca0;border-radius:7px;padding:4px 11px;">⚠ feuille non mappée</span>
                                                     </h:panelGroup>
                                                 </div>
-                                                <div style="display:none;">
+                                                <div style="display:#{m.unmapped or m.hasUnmappedColumns ? 'block' : 'none'};">
+                                                    <h:panelGroup rendered="#{m.unmapped}">
+                                                        <div style="display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:0.8125rem;color:#666;">
+                                                            <span>Cette feuille alimente la table</span>
+                                                            <p:selectOneMenu value="#{projectUploadSettingsBean.pendingTables[m.sheetName]}" style="min-width:14rem;">
+                                                                <f:selectItem itemLabel="— choisir —" itemValue=""/>
+                                                                <f:selectItems value="#{projectUploadSettingsBean.tableChoices}" var="t"
+                                                                               itemLabel="#{t.label()}" itemValue="#{t.key()}"/>
+                                                            </p:selectOneMenu>
+                                                        </div>
+                                                    </h:panelGroup>
                                                     <div class="mapping-col-grid mapping-col-grid-header"
                                                          style="display:grid;">
                                                         <span>Colonne Excel</span>
@@ -385,14 +405,40 @@
                                                             <h:panelGroup rendered="#{!c.columnUnmapped}">
                                                                 <span style="color:#{c.alias ne c.canonical ? '#3a5a3c' : 'inherit'};">#{c.canonical}</span>
                                                             </h:panelGroup>
-                                                            <h:panelGroup rendered="#{c.columnUnmapped}">
+                                                            <h:panelGroup rendered="#{c.columnUnmapped and m.unmapped}">
                                                                 <span style="font-size:0.7188rem;font-weight:600;color:#8a6d1e;background:#fdf6e3;border:1px solid #ecdca0;border-radius:5px;padding:1px 7px;">⚠ non mappée</span>
+                                                            </h:panelGroup>
+                                                            <h:panelGroup rendered="#{c.columnUnmapped and !m.unmapped}">
+                                                                <p:selectOneMenu value="#{projectUploadSettingsBean.pendingColumns[c.editKey]}" style="min-width:14rem;">
+                                                                    <f:selectItem itemLabel="⚠ non mappée — choisir un champ" itemValue=""/>
+                                                                    <f:selectItems value="#{projectUploadSettingsBean.fieldChoices(m.tableId)}" var="f"
+                                                                                   itemLabel="#{f.label()}" itemValue="#{f.key()}"/>
+                                                                </p:selectOneMenu>
                                                             </h:panelGroup>
                                                         </div>
                                                     </ui:repeat>
                                                 </div>
                                             </div>
                                         </ui:repeat>
+
+                                        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid #ececec;">
+                                            <p:commandButton value="Appliquer les corrections" icon="pi pi-refresh"
+                                                             action="#{projectUploadSettingsBean.applyMappingEdits()}"
+                                                             update="projectImportForm:uploadPhase, projectImportForm:uploadOverview, projectImportForm:stickyBar"
+                                                             disabled="#{projectUploadSettingsBean.progress.running}"/>
+                                            <span style="flex:1;"/>
+                                            <p:inputText value="#{projectUploadSettingsBean.newTemplateName}" placeholder="Nom du modèle" style="width:14rem;"/>
+                                            <p:commandButton value="Enregistrer comme modèle" icon="pi pi-save"
+                                                             styleClass="ui-button-outlined"
+                                                             style="background-color: white;"
+                                                             action="#{projectUploadSettingsBean.saveMappingAsTemplate()}"
+                                                             update="projectImportForm:uploadOverview"/>
+                                        </div>
+                                        <h:panelGroup rendered="#{not empty projectUploadSettingsBean.templateSaveMessage}">
+                                            <div style="margin-top:8px;font-size:0.8125rem;color:#{projectUploadSettingsBean.templateSaveFailed ? '#b5403a' : '#3a5a3c'};">
+                                                #{projectUploadSettingsBean.templateSaveMessage}
+                                            </div>
+                                        </h:panelGroup>
                                     </div>
                                 </div>
 

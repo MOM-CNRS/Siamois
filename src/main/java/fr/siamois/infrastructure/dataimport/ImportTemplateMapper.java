@@ -1,0 +1,271 @@
+package fr.siamois.infrastructure.dataimport;
+
+import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition;
+import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.Column;
+import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.DirectRule;
+import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.NameField;
+import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.Rule;
+import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.Sheet;
+import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.Source;
+import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.TableSource;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static fr.siamois.infrastructure.dataimport.ImportSchema.EXPECTED_COLUMNS;
+import static fr.siamois.infrastructure.dataimport.ImportSchema.META_SHEET;
+import static fr.siamois.infrastructure.dataimport.ImportSchema.TABLE_LABELS;
+import static fr.siamois.infrastructure.dataimport.ImportSchema.columnKey;
+import static fr.siamois.infrastructure.dataimport.ImportSchema.tableIdOf;
+
+/**
+ * Lit un modèle d'import, qui est un modèle du langage de mapping v3 (voir {@code docs/mapping-description-langage.md})
+ * lu dans le sens inverse de l'export : les sources sont les feuilles du fichier de la personne
+ * ({@link TableSource}), les feuilles du modèle sont les tables SIAMOIS (leur libellé, par exemple
+ * « Unité d'enregistrement »), les colonnes du modèle sont les en-têtes standard de l'import
+ * ({@link ImportSchema#COLUMN_LABELS}) et chaque règle est un mapping direct d'une colonne du fichier
+ * ({@link NameField}) vers cette colonne standard. Rien d'autre n'est accepté.
+ *
+ * <p>Un modèle d'import équivaut exactement à une feuille {@code _meta} : {@link #toSheetMetadata} produit le
+ * {@link SheetMetadata} que les parseurs lisent déjà.
+ */
+public final class ImportTemplateMapper {
+
+    private ImportTemplateMapper() {
+        throw new UnsupportedOperationException();
+    }
+
+    /** Id du modèle « SIAMOIS standard » ; stable, il identifie le modèle d'une instance à l'autre. */
+    public static final String STANDARD_ID = "siamois-import-standard";
+
+    /** Tables lues par un import de projet, dans l'ordre du classeur modèle. */
+    private static final List<String> PROJECT_TABLES = List.of(
+            ImportSchema.SPATIAL_UNIT, ImportSchema.SPATIAL_UNIT_REL, ImportSchema.RECORDING_UNIT,
+            ImportSchema.RECORDING_REL, ImportSchema.STRATI_REL, ImportSchema.SPECIMEN, ImportSchema.PHASE);
+
+    /**
+     * Le modèle « SIAMOIS standard » : chaque table sur sa feuille par défaut, chaque colonne sous son en-tête
+     * par défaut. C'est l'équivalent de la feuille {@code _meta} du classeur modèle, et le point de départ pour
+     * en dupliquer un.
+     */
+    public static ExportTemplateDefinition standardTemplate() {
+        List<Sheet> sheets = new ArrayList<>();
+        for (String tableId : PROJECT_TABLES) {
+            List<Column> columns = new ArrayList<>();
+            ImportSchema.COLUMN_LABELS.getOrDefault(tableId, Map.of()).values().stream()
+                    .filter(header -> !isIgnoredInProject(header))
+                    .forEach(header -> columns.add(new Column(header, ExportTemplateDefinition.OutputType.TEXT,
+                            List.of(new DirectRule(List.of(), new NameField(header), List.of(), null)))));
+            sheets.add(new Sheet(TABLE_LABELS.get(tableId), false,
+                    List.of(new TableSource(ImportSchema.DEFAULT_SHEET_NAMES.get(tableId))), List.of(), columns));
+        }
+        return new ExportTemplateDefinition(ExportTemplateDefinition.CURRENT_SCHEMA_VERSION, STANDARD_ID, "1.0.0",
+                "SIAMOIS standard", null, sheets);
+    }
+
+    /** Les tables qu'un import de projet lit, dans l'ordre du classeur modèle. */
+    public static List<String> projectTables() {
+        return PROJECT_TABLES;
+    }
+
+    /**
+     * Les champs qu'une colonne du fichier peut alimenter dans une table : clé interne → en-tête par défaut,
+     * dans l'ordre du modèle. Sans les colonnes Institution et Projet, ignorées dans un import de projet.
+     */
+    public static Map<String, String> assignableFields(String tableId) {
+        Map<String, String> fields = new LinkedHashMap<>();
+        ImportSchema.COLUMN_LABELS.getOrDefault(tableId, Map.of()).forEach((key, header) -> {
+            if (!isIgnoredInProject(header)) {
+                fields.put(key, header);
+            }
+        });
+        return fields;
+    }
+
+    /**
+     * Le mapping {@code base} complété de corrections faites sur l'écran d'import : des feuilles rattachées à une
+     * table, des colonnes du fichier rattachées à un champ. Une correction l'emporte sur ce que {@code base} disait
+     * de la même colonne.
+     *
+     * @param sheetTables   nom de feuille → identifiant de table
+     * @param columnFields  nom de feuille → (en-tête dans le fichier → clé interne du champ)
+     */
+    public static SheetMetadata withEdits(SheetMetadata base, Map<String, String> sheetTables,
+                                          Map<String, Map<String, String>> columnFields) {
+        Map<String, List<String>> tableToSheets = new LinkedHashMap<>();
+        base.tableToSheets().forEach((table, sheets) -> tableToSheets.put(table, new ArrayList<>(sheets)));
+        Map<String, Map<String, String>> aliases = new HashMap<>();
+        base.columnAliases().forEach((sheet, columns) -> aliases.put(sheet, new HashMap<>(columns)));
+
+        sheetTables.forEach((sheet, table) -> {
+            List<String> sheets = tableToSheets.computeIfAbsent(table, k -> new ArrayList<>());
+            if (!sheets.contains(sheet)) {
+                sheets.add(sheet);
+            }
+        });
+        columnFields.forEach((sheet, columns) -> columns.forEach((header, key) ->
+                aliases.computeIfAbsent(sheet, k -> new HashMap<>()).put(ExcelCellHelper.normalize(header), key)));
+        return new SheetMetadata(tableToSheets, aliases);
+    }
+
+    /**
+     * Le modèle qui décrit un mapping tel que l'écran d'import le montre : pour chaque feuille du fichier rattachée à
+     * une table, les colonnes reconnues, sous leur en-tête d'origine. C'est le chemin inverse de
+     * {@link #toSheetMetadata}.
+     *
+     * @param sheetColumns en-têtes d'origine de chaque feuille du fichier ({@link ImportResult#allSheetColumns()})
+     */
+    public static ExportTemplateDefinition fromSheetMetadata(SheetMetadata meta, Map<String, List<String>> sheetColumns,
+                                                             String id, String name) {
+        List<Sheet> sheets = new ArrayList<>();
+        for (String tableId : PROJECT_TABLES) {
+            List<String> present = meta.tableToSheets().getOrDefault(tableId, List.of()).stream()
+                    .map(n -> findSheet(sheetColumns, n))
+                    .filter(java.util.Objects::nonNull)
+                    .distinct()
+                    .toList();
+            if (!present.isEmpty()) {
+                sheets.add(sheetOf(tableId, present, meta, sheetColumns));
+            }
+        }
+        return new ExportTemplateDefinition(ExportTemplateDefinition.CURRENT_SCHEMA_VERSION, id, "1.0.0", name, null, sheets);
+    }
+
+    private static Sheet sheetOf(String tableId, List<String> fileSheets, SheetMetadata meta,
+                                 Map<String, List<String>> sheetColumns) {
+        // en-tête standard → règles, dans l'ordre où les colonnes apparaissent
+        Map<String, List<Rule>> rules = new LinkedHashMap<>();
+        for (int i = 0; i < fileSheets.size(); i++) {
+            Map<String, String> aliases = meta.columnAliases().getOrDefault(fileSheets.get(i), Map.of());
+            java.util.Set<String> usedHere = new java.util.HashSet<>();
+            for (String raw : sheetColumns.getOrDefault(fileSheets.get(i), List.of())) {
+                String key = aliases.get(ExcelCellHelper.normalize(raw));
+                String header = key == null ? null : ImportSchema.COLUMN_LABELS.getOrDefault(tableId, Map.of()).getOrDefault(key, key);
+                if (header != null && usedHere.add(header)) {
+                    rules.computeIfAbsent(header, k -> new ArrayList<>())
+                            .add(new DirectRule(List.of(i), new NameField(raw), List.of(), null));
+                }
+            }
+        }
+        List<Column> columns = new ArrayList<>();
+        rules.forEach((header, r) -> columns.add(new Column(header, ExportTemplateDefinition.OutputType.TEXT, r)));
+        List<Source> sources = fileSheets.stream().<Source>map(TableSource::new).toList();
+        return new Sheet(TABLE_LABELS.get(tableId), false, sources, List.of(), columns);
+    }
+
+    /** Le nom de la feuille tel qu'il est dans le fichier ; POI retrouve une feuille sans tenir compte de la casse. */
+    private static String findSheet(Map<String, List<String>> sheetColumns, String name) {
+        return sheetColumns.keySet().stream().filter(n -> n.equalsIgnoreCase(name)).findFirst().orElse(null);
+    }
+
+    /** Les colonnes Institution et Projet sont ignorées dans un import de projet : le modèle ne les cite pas. */
+    private static boolean isIgnoredInProject(String header) {
+        return "Institution".equals(header) || "Projet".equals(header);
+    }
+
+    /**
+     * Ce que la grammaire JSON ne peut pas voir : tables et colonnes cibles connues de l'import, sources
+     * qui sont des feuilles de fichier, règles qui sont des mappings directs.
+     *
+     * @return les problèmes trouvés, chacun préfixé de son emplacement ; liste vide si le modèle est utilisable
+     */
+    public static List<String> check(ExportTemplateDefinition definition) {
+        return check(definition, false);
+    }
+
+    /**
+     * @param draft un brouillon peut être inachevé : une table sans feuille du fichier et une colonne sans colonne
+     *              du fichier ne sont alors pas des problèmes (ce qui est branché doit rester valide)
+     */
+    public static List<String> check(ExportTemplateDefinition definition, boolean draft) {
+        List<String> problems = new ArrayList<>();
+        for (Sheet sheet : definition.sheets()) {
+            checkSheet(sheet, draft, problems);
+        }
+        return problems;
+    }
+
+    private static void checkSheet(Sheet sheet, boolean draft, List<String> problems) {
+        String tableId = tableIdOf(sheet.name());
+        if (!TABLE_LABELS.containsKey(tableId)) {
+            problems.add(sheet.name() + " : unknown SIAMOIS table");
+            return;
+        }
+        if (sheet.sources().isEmpty() && !draft) {
+            problems.add(sheet.name() + " : no sheet of the file feeds this table");
+        }
+        for (int i = 0; i < sheet.sources().size(); i++) {
+            checkSource(sheet, i, problems);
+        }
+        for (Column column : sheet.columns()) {
+            checkColumn(sheet, tableId, column, draft, problems);
+        }
+    }
+
+    private static void checkSource(Sheet sheet, int index, List<String> problems) {
+        String where = sheet.name() + " / source " + (index + 1);
+        if (!(sheet.sources().get(index) instanceof TableSource table)) {
+            problems.add(where + " : an import template reads sheets of a file (kind TABLE) only");
+        } else if (table.name().isBlank() || META_SHEET.equalsIgnoreCase(table.name().trim())) {
+            problems.add(where + " : invalid sheet name '" + table.name() + "'");
+        }
+    }
+
+    private static void checkColumn(Sheet sheet, String tableId, Column column, boolean draft, List<String> problems) {
+        String where = sheet.name() + " / " + column.header();
+        if (!EXPECTED_COLUMNS.getOrDefault(tableId, List.of()).contains(columnKey(tableId, column.header()))) {
+            problems.add(where + " : unknown column of this table");
+        }
+        if (column.rules().isEmpty() && !draft) {
+            problems.add(where + " : no column of the file is mapped to it");
+        }
+        for (Rule rule : column.rules()) {
+            if (!(rule instanceof DirectRule direct) || !(direct.field() instanceof NameField)
+                    || !direct.path().isEmpty() || direct.list() != null) {
+                problems.add(where + " : only a direct mapping from a column of the file is supported");
+            }
+        }
+    }
+
+    /**
+     * Le mapping que décrit le modèle, au format que lisent les parseurs. Le modèle doit avoir passé
+     * {@link #check}. Les colonnes que le modèle ne cite pas restent reconnues par leur nom habituel, comme
+     * pour une feuille {@code _meta} qui ne les liste pas.
+     */
+    public static SheetMetadata toSheetMetadata(ExportTemplateDefinition definition) {
+        Map<String, List<String>> tableToSheets = new LinkedHashMap<>();
+        Map<String, Map<String, String>> columnAliases = new HashMap<>();
+        for (Sheet sheet : definition.sheets()) {
+            String tableId = tableIdOf(sheet.name());
+            List<String> names = sheet.sources().stream().map(ImportTemplateMapper::sheetNameOf).toList();
+            List<String> known = tableToSheets.computeIfAbsent(tableId, k -> new ArrayList<>());
+            names.stream().filter(n -> !known.contains(n)).forEach(known::add);
+            for (Column column : sheet.columns()) {
+                addAliases(tableId, names, column, columnAliases);
+            }
+        }
+        return new SheetMetadata(tableToSheets, columnAliases);
+    }
+
+    private static void addAliases(String tableId, List<String> sheetNames, Column column,
+                                   Map<String, Map<String, String>> columnAliases) {
+        String key = columnKey(tableId, column.header());
+        for (Rule rule : column.rules()) {
+            String fileColumn = ((NameField) ((DirectRule) rule).field()).name();
+            List<Integer> targets = rule.sources().isEmpty()
+                    ? java.util.stream.IntStream.range(0, sheetNames.size()).boxed().toList()
+                    : rule.sources();
+            for (int index : targets) {
+                columnAliases.computeIfAbsent(sheetNames.get(index), k -> new HashMap<>())
+                        .put(ExcelCellHelper.normalize(fileColumn), key);
+            }
+        }
+    }
+
+    private static String sheetNameOf(Source source) {
+        return ((TableSource) source).name().trim();
+    }
+}
