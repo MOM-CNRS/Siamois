@@ -141,8 +141,8 @@ public class StudyService {
             throw new ForbiddenOperationException("You are not allowed to edit this study");
         }
 
-                identifierGenerator.generateIdentifierIfRequired(entity, studyIdentifierSpec());
-        entity = studyRepository.save(entity);
+        identifierGenerator.generateIdentifierIfRequired(entity, studyIdentifierSpec());
+        entity = studyRepository.save(Objects.requireNonNull(entity));
         writeLinks(entity, dto);
         StudyDTO saved = studyMapper.convert(entity);
         hydrateLinks(List.of(saved));

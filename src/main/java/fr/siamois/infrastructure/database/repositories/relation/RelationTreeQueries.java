@@ -168,7 +168,7 @@ public class RelationTreeQueries {
      */
     public void replaceParentsUnchecked(long definitionId, RelationEndKind sourceKind, RelationEndKind targetKind,
                                         long childId, Collection<Long> parentIds, long institutionId, Long projectId) {
-        replaceUnchecked(definitionId, sourceKind, targetKind, childId, true, parentIds, institutionId, projectId);
+        replaceUnchecked(definitionId, sourceKind, targetKind, childId, true, parentIds, new Scope(institutionId, projectId));
     }
 
     /**
@@ -178,12 +178,15 @@ public class RelationTreeQueries {
      */
     public void replaceChildrenUnchecked(long definitionId, RelationEndKind sourceKind, RelationEndKind targetKind,
                                          long parentId, Collection<Long> childIds, long institutionId, Long projectId) {
-        replaceUnchecked(definitionId, sourceKind, targetKind, parentId, false, childIds, institutionId, projectId);
+        replaceUnchecked(definitionId, sourceKind, targetKind, parentId, false, childIds, new Scope(institutionId, projectId));
+    }
+
+    /** The institution and the project (null for none) the links of an unchecked write carry. */
+    private record Scope(long institutionId, Long projectId) {
     }
 
     private void replaceUnchecked(long definitionId, RelationEndKind sourceKind, RelationEndKind targetKind,
-                                  long ownerId, boolean ownerIsTarget, Collection<Long> otherIds, long institutionId,
-                                  Long projectId) {
+                                  long ownerId, boolean ownerIsTarget, Collection<Long> otherIds, Scope scope) {
         entityManager.createNativeQuery("DELETE FROM relation_link WHERE fk_relation_definition_id = :def "
                         + "AND source_kind = :sourceKind AND target_kind = :targetKind AND "
                         + (ownerIsTarget ? "target_id" : "source_id") + " = :owner")
@@ -194,8 +197,8 @@ public class RelationTreeQueries {
                             + "fk_action_unit_id, source_kind, source_id, target_kind, target_id, uncertain, simple) "
                             + "VALUES (:def, :institution, :project, :sourceKind, :source, :targetKind, :target, false, true) "
                             + "ON CONFLICT DO NOTHING")
-                    .setParameter("def", definitionId).setParameter("institution", institutionId)
-                    .setParameter("project", projectId).setParameter(SOURCE_KIND_PARAM, sourceKind.name())
+                    .setParameter("def", definitionId).setParameter("institution", scope.institutionId())
+                    .setParameter("project", scope.projectId()).setParameter(SOURCE_KIND_PARAM, sourceKind.name())
                     .setParameter("source", ownerIsTarget ? otherId : ownerId)
                     .setParameter(TARGET_KIND_PARAM, targetKind.name())
                     .setParameter("target", ownerIsTarget ? ownerId : otherId).executeUpdate();

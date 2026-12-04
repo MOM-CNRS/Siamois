@@ -81,13 +81,13 @@ public enum RelationField implements RelationSource {
                     + " AND h.source_kind = 'PHASE' AND h.target_kind = 'RECORDING_UNIT'",
             Target.RECORDING_UNIT, true),
 
-    PHASE_FINDS(Phase.class, "specimens",
+    PHASE_FINDS(Phase.class, Binding.SPECIMENS,
             FromSource.SELECT + NoQualifier.COLUMNS
                     + " FROM relation_link h WHERE h.fk_relation_definition_id = " + definitionOf(-512L)
                     + " AND h.source_kind = 'PHASE' AND h.target_kind = 'SPECIMEN'",
             Target.FIND, true),
 
-    CONTAINER_FINDS(Container.class, "specimens",
+    CONTAINER_FINDS(Container.class, Binding.SPECIMENS,
             FromSource.SELECT + NoQualifier.COLUMNS
                     + " FROM relation_link h WHERE h.fk_relation_definition_id = " + definitionOf(-609L)
                     + " AND h.source_kind = 'CONTAINER' AND h.target_kind = 'SPECIMEN'",
@@ -99,7 +99,7 @@ public enum RelationField implements RelationSource {
                     + " AND h.source_kind = 'STUDY' AND h.target_kind = 'RECORDING_UNIT'",
             Target.RECORDING_UNIT, true),
 
-    STUDY_FINDS(Study.class, "specimens",
+    STUDY_FINDS(Study.class, Binding.SPECIMENS,
             FromSource.SELECT + NoQualifier.COLUMNS
                     + " FROM relation_link h WHERE h.fk_relation_definition_id = " + definitionOf(-807L)
                     + " AND h.source_kind = 'STUDY' AND h.target_kind = 'SPECIMEN'",
@@ -244,6 +244,13 @@ public enum RelationField implements RelationSource {
         static final String BETWEEN_UNITS = "WHERE l.source_kind = 'RECORDING_UNIT' AND l.target_kind = 'RECORDING_UNIT' ";
 
         private Stratigraphy() {
+        }
+    }
+
+    private static final class Binding {
+        static final String SPECIMENS = "specimens";
+
+        private Binding() {
         }
     }
 

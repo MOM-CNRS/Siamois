@@ -145,13 +145,11 @@ public class ActionUnitService implements ArkEntityService {
         actionUnit.setType(conceptService.saveOrGetConcept(typeConceptDTO));
         actionUnit.setCreatedBy(personMapper.invertConvert(info.getUser()));
         applyMainLocation(actionUnitDTO, actionUnit);
-        Set<SpatialUnit> spatialContext = resolveSpatialContext(actionUnitDTO, actionUnit);
+        Optional<Set<SpatialUnit>> spatialContext = resolveSpatialContext(actionUnitDTO, actionUnit);
 
         try {
             ActionUnit saved = actionUnitRepository.save(actionUnit);
-            if (spatialContext != null) {
-                spatialContextLinks.replace(saved, spatialContext);
-            }
+            spatialContext.ifPresent(places -> spatialContextLinks.replace(saved, places));
             return saved;
         } catch (RuntimeException e) {
             throw new FailedActionUnitSaveException(e.getMessage());
@@ -223,16 +221,16 @@ public class ActionUnitService implements ArkEntityService {
         return spatialUnitRepository.save(toSave);
     }
 
-    /** The places of the DTO's spatial context (the new ones created), or null when the DTO carries none to write. */
-    private Set<SpatialUnit> resolveSpatialContext(ActionUnitDTO actionUnitDTO, ActionUnit actionUnit) {
+    /** The places of the DTO's spatial context (the new ones created), empty when the DTO carries none to write. */
+    private Optional<Set<SpatialUnit>> resolveSpatialContext(ActionUnitDTO actionUnitDTO, ActionUnit actionUnit) {
         if (actionUnitDTO.getSpatialContext() == null) {
-            return null;
+            return Optional.empty();
         }
         Set<SpatialUnit> persistentContext = new HashSet<>();
         for (SpatialUnitSummaryDTO summary : actionUnitDTO.getSpatialContext()) {
             resolveSpatialContextEntry(actionUnit, summary).ifPresent(persistentContext::add);
         }
-        return persistentContext;
+        return Optional.of(persistentContext);
     }
 
     private Optional<SpatialUnit> resolveSpatialContextEntry(ActionUnit actionUnit, SpatialUnitSummaryDTO summary) {
@@ -402,7 +400,7 @@ public class ActionUnitService implements ArkEntityService {
             ActionUnitDTO dto = (ActionUnitDTO) toSave;
             ActionUnit saved = actionUnitRepository.save(Objects.requireNonNull(actionUnitMapper.invertConvert(dto)));
             if (dto.getSpatialContext() != null) {
-                spatialContextLinks.replace(saved, resolveSpatialContext(dto, saved));
+                resolveSpatialContext(dto, saved).ifPresent(places -> spatialContextLinks.replace(saved, places));
             }
             return toDto(saved);
         } catch (DataIntegrityViolationException e) {
