@@ -1,0 +1,109 @@
+<ui:fragment xmlns="http://www.w3.org/1999/xhtml"
+             xmlns:ui="http://java.sun.com/jsf/facelets"
+             xmlns:p="http://primefaces.org/ui" xmlns:h="http://java.sun.com/jsf/html"
+             xmlns:f="http://java.sun.com/jsf/core">
+
+    <!-- Import d'un JSON de modèle -->
+    <p:dialog widgetVar="importTemplateImportDialog"
+              id="importTemplateImportDialog"
+              width="50vw"
+              showEffect="fade"
+              modal="true"
+              closable="false">
+        <f:facet name="header">
+            <h3>#{langBean.msg('importTemplates.dialog.import')}</h3>
+        </f:facet>
+        <h:form>
+            <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
+            <div class="sia-settings-dialog-form">
+                <p class="text-muted">#{langBean.msg('importTemplates.dialog.import.hint')}</p>
+                <p:inputTextarea id="importedJson"
+                                 rows="14"
+                                 style="width: 100%; font-family: monospace"
+                                 value="#{importTemplatesSettingsBean.importedJson}"/>
+            </div>
+            <hr/>
+            <p:toolbar class="dialog-buttons">
+                <p:toolbarGroup align="right">
+                    <p:commandButton value="#{langBean.msg('common.action.cancel')}"
+                                     styleClass="ui-button-secondary"
+                                     type="button"
+                                     onclick="PF('importTemplateImportDialog').hide()"/>
+                    <p:commandButton value="#{langBean.msg('importTemplates.import')}"
+                                     action="#{importTemplatesSettingsBean.importJson()}"
+                                     update="@form importTemplatesDatatable:formCC:importTemplatesForm"/>
+                </p:toolbarGroup>
+            </p:toolbar>
+        </h:form>
+    </p:dialog>
+
+    <!-- Renommage d'un modèle -->
+    <p:dialog widgetVar="importTemplateRenameDialog"
+              id="importTemplateRenameDialog"
+              width="40vw"
+              showEffect="fade"
+              modal="true"
+              closable="false">
+        <f:facet name="header">
+            <h3>#{langBean.msg('importTemplates.dialog.rename')}</h3>
+        </f:facet>
+        <h:form>
+            <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
+            <div class="sia-settings-dialog-form">
+                <div class="form-group row">
+                    <p:outputLabel class="col-lg-4 col-form-label" for="newName">
+                        #{langBean.msg('common.label.name')}
+                    </p:outputLabel>
+                    <div class="col-lg-8 ms-auto">
+                        <p:inputText id="newName"
+                                     style="width: 100%"
+                                     maxlength="150"
+                                     value="#{importTemplatesSettingsBean.newName}"/>
+                    </div>
+                </div>
+            </div>
+            <hr/>
+            <p:toolbar class="dialog-buttons">
+                <p:toolbarGroup align="right">
+                    <p:commandButton value="#{langBean.msg('common.action.cancel')}"
+                                     styleClass="ui-button-secondary"
+                                     type="button"
+                                     onclick="PF('importTemplateRenameDialog').hide()"/>
+                    <p:commandButton value="#{langBean.msg('importTemplates.rename')}"
+                                     action="#{importTemplatesSettingsBean.confirmRename()}"
+                                     update="@form importTemplatesDatatable:formCC:importTemplatesForm"/>
+                </p:toolbarGroup>
+            </p:toolbar>
+        </h:form>
+    </p:dialog>
+
+    <!-- Confirmation de suppression -->
+    <p:dialog widgetVar="importTemplateDeleteDialog"
+              id="importTemplateDeleteDialog"
+              width="30vw"
+              showEffect="fade"
+              modal="true"
+              closable="false">
+        <f:facet name="header">
+            <h3>#{langBean.msg('importTemplates.dialog.delete')}</h3>
+        </f:facet>
+        <h:form>
+            <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
+            <p>#{langBean.msg('importTemplates.dialog.delete.message', importTemplatesSettingsBean.templateToDeleteName)}</p>
+            <hr/>
+            <p:toolbar class="dialog-buttons">
+                <p:toolbarGroup align="right">
+                    <p:commandButton value="#{langBean.msg('common.action.cancel')}"
+                                     styleClass="ui-button-secondary"
+                                     type="button"
+                                     onclick="PF('importTemplateDeleteDialog').hide()"/>
+                    <p:commandButton value="#{langBean.msg('importTemplates.delete')}"
+                                     styleClass="ui-button-danger"
+                                     action="#{importTemplatesSettingsBean.confirmDelete()}"
+                                     update="@form importTemplatesDatatable:formCC:importTemplatesForm"/>
+                </p:toolbarGroup>
+            </p:toolbar>
+        </h:form>
+    </p:dialog>
+
+</ui:fragment>

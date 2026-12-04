@@ -1,12 +1,22 @@
 package fr.siamois.ui.bean.settings.project;
 
 
+import fr.siamois.domain.models.UserInfo;
 import fr.siamois.domain.models.events.LoginEvent;
+import fr.siamois.domain.models.exceptions.permission.ForbiddenOperationException;
+import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition;
+import fr.siamois.domain.models.exporttemplate.ExportTemplateJson;
+import fr.siamois.domain.models.exporttemplate.InvalidExportTemplateException;
+import fr.siamois.domain.models.importtemplate.DuplicateImportTemplateException;
 import fr.siamois.domain.models.misc.ImportProgress;
 import fr.siamois.domain.models.misc.SeedCounts;
 import fr.siamois.domain.services.dataimport.ImportAsyncRunner;
+import fr.siamois.domain.services.dataimport.ImportTemplateCatalog;
+import fr.siamois.domain.services.dataimport.ImportTemplateService;
+import fr.siamois.ui.bean.SessionSettingsBean;
 import fr.siamois.domain.services.dataimport.ImportVocabularyLinkService;
 import fr.siamois.dto.entity.ActionUnitDTO;
+import fr.siamois.dto.entity.ImportTemplateDTO;
 import fr.siamois.infrastructure.database.initializer.seeder.ProjectDataSeeder;
 import fr.siamois.infrastructure.database.initializer.seeder.SeedException;
 import fr.siamois.infrastructure.dataimport.*;
@@ -35,6 +45,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.UUID;
 
 @Component
 @Scope(value = "session", proxyMode = ScopedProxyMode.TARGET_CLASS)
@@ -73,7 +85,16 @@ public class ProjectUploadSettingsBean {
         String alias;
         String canonical;
         boolean columnUnmapped;
+        /** Key of the correction made on this column of this sheet, in {@link #pendingColumns}. */
+        String editKey;
     }
+
+    /** A value the person can pick in a mapping menu: the key that is kept and the label shown. */
+    public record Choice(String key, String label) {
+    }
+
+    /** Separates the sheet name from the column header in {@link ColumnAliasView#getEditKey()}. */
+    private static final char EDIT_KEY_SEPARATOR = '\u001F';
 
     /**
      * One row in the post-import summary, representing what actually happened in the DB for one
@@ -121,6 +142,9 @@ public class ProjectUploadSettingsBean {
     private final ProjectDataSeeder seeder;
     private final ImportAsyncRunner asyncRunner;
     private final ImportVocabularyLinkService vocabularyLinkService;
+    private final ImportTemplateCatalog templateCatalog;
+    private final transient SessionSettingsBean sessionSettingsBean;
+    private final ImportTemplateService importTemplateService;
     private final Map<String, ImportVocabularyLinkService.VocabularyLinks> vocabularyLinksCache = new HashMap<>();
 
     ActionUnitDTO project;
@@ -129,6 +153,24 @@ public class ProjectUploadSettingsBean {
     ImportResult importResult;
     List<ImportError> persistenceErrors = new ArrayList<>();
     boolean readyToUpload = false;
+    /** The import template whose mapping replaces the file's own; {@link ImportTemplateCatalog#FROM_FILE} to read the file's. */
+    String selectedTemplateKey = ImportTemplateCatalog.FROM_FILE;
+    /** Label of the template the loaded file was read with; empty when it was read with its own mapping. */
+    String appliedTemplateLabel = "";
+    /** The import templates offered besides the file's own mapping, read once when the page opens. */
+    List<ImportTemplateCatalog.Option> templateOptions = new ArrayList<>();
+    /** True once the person corrected the mapping on this screen: the loaded file was read with the corrected mapping. */
+    boolean mappingEdited = false;
+    /** Corrections not applied yet: sheet name → table id. */
+    Map<String, String> pendingTables = new HashMap<>();
+    /** Corrections not applied yet: {@link ColumnAliasView#getEditKey()} → internal key of the field the column feeds. */
+    Map<String, String> pendingColumns = new HashMap<>();
+    /** Name given to the mapping to save it as an import template. */
+    String newTemplateName = "";
+    String templateSaveMessage = "";
+    boolean templateSaveFailed = false;
+    /** The bytes of the loaded file, kept to read it again when the mapping is corrected. */
+    byte[] uploadedBytes;
     String uploadedFileName = "";
     long uploadedFileSize = 0;
 
@@ -152,6 +194,7 @@ public class ProjectUploadSettingsBean {
     public void init(ActionUnitDTO project) {
         reset();
         this.project = project;
+        templateOptions = new ArrayList<>(templateCatalog.options(sessionSettingsBean.getUserInfo()));
 
         templateFile = DefaultStreamedContent.builder()
                 .name("Import_Chartres_Projet.xlsx")
@@ -172,6 +215,7 @@ public class ProjectUploadSettingsBean {
     @EventListener(LoginEvent.class)
     public void reset() {
         project = null;
+        selectedTemplateKey = ImportTemplateCatalog.FROM_FILE;
         clearImportState();
     }
 
@@ -183,6 +227,9 @@ public class ProjectUploadSettingsBean {
      */
     private void clearImportState() {
         readyToUpload = false;
+        clearMappingEdits();
+        uploadedBytes = null;
+        appliedTemplateLabel = "";
         importResult = null;
         originalFile = null;
         persistenceErrors = new ArrayList<>();
@@ -199,6 +246,9 @@ public class ProjectUploadSettingsBean {
     }
 
     public void resetForNewFile() {
+        clearMappingEdits();
+        uploadedBytes = null;
+        appliedTemplateLabel = "";
         importResult = null;
         persistenceErrors = new ArrayList<>();
         readyToUpload = false;
@@ -215,8 +265,12 @@ public class ProjectUploadSettingsBean {
 
     public String getUploadedFileDetail() {
         if (importResult == null) return "";
-        int sheets = importResult.meta().tableToSheets().size();
-        return sheets + FEUILLE + (sheets > 1 ? "s" : "") + " · mapping détecté";
+        int sheets = importResult.allSheetColumns().size();
+        String mapping = appliedTemplateLabel.isEmpty() ? "mapping détecté" : "modèle « " + appliedTemplateLabel + " »";
+        if (mappingEdited) {
+            mapping += appliedTemplateLabel.isEmpty() ? " · modifié ici" : ", modifié ici";
+        }
+        return sheets + FEUILLE + (sheets > 1 ? "s" : "") + " · " + mapping;
     }
 
     public String getMappingHeadBg() {
@@ -266,24 +320,26 @@ public class ProjectUploadSettingsBean {
 
         List<ColumnAliasView> aliasList = new ArrayList<>();
         for (String col : columns) {
-            aliasList.add(buildColumnAliasView(col, aliases));
+            aliasList.add(buildColumnAliasView(sheetName, col, aliases));
         }
 
         return new SheetMappingView(sheetName, unmapped ? "" : tableId, aliasList, unmapped);
     }
 
-    private ColumnAliasView buildColumnAliasView(String col, Map<String, String> aliases) {
+    private ColumnAliasView buildColumnAliasView(String sheetName, String col, Map<String, String> aliases) {
         String norm = ExcelCellHelper.normalize(col);
+        String editKey = sheetName + EDIT_KEY_SEPARATOR + col;
         if (aliases.containsKey(norm)) {
-            return new ColumnAliasView(col, ImportSchema.columnLabel(aliases.get(norm)), false);
+            return new ColumnAliasView(col, ImportSchema.columnLabel(aliases.get(norm)), false, editKey);
         }
-        return new ColumnAliasView(col, "", true);
+        return new ColumnAliasView(col, "", true, editKey);
     }
 
     public String getMappingSummary() {
         if (importResult == null) return "";
         int sheets = getSheetMappings().size();
-        long tables = importResult.meta().tableToSheets().size();
+        // a template can list the sheets of tables the file does not have: only the tables fed by a sheet count
+        long tables = getSheetMappings().stream().filter(m -> !m.isUnmapped()).map(SheetMappingView::getTableId).distinct().count();
         return sheets + FEUILLE + (sheets > 1 ? "s" : "") + " → " + tables + " table" + (tables > 1 ? "s" : "");
     }
 
@@ -302,6 +358,91 @@ public class ProjectUploadSettingsBean {
                 .filter(m -> !m.isUnmapped())
                 .mapToInt(SheetMappingView::getUnmappedColumnCount)
                 .sum();
+    }
+
+    // ─── Mapping corrections ────────────────────────────────────────────────
+
+    /** The tables a sheet that no table claims can be attached to. */
+    public List<Choice> getTableChoices() {
+        return ImportTemplateMapper.projectTables().stream()
+                .map(id -> new Choice(id, ImportSchema.TABLE_LABELS.getOrDefault(id, id)))
+                .toList();
+    }
+
+    /** The fields a column of a sheet attached to the table can feed. */
+    public List<Choice> fieldChoices(String tableId) {
+        return ImportTemplateMapper.assignableFields(tableId).entrySet().stream()
+                .map(e -> new Choice(e.getKey(), e.getValue()))
+                .toList();
+    }
+
+    /** True when something picked in the mapping menus has not been applied yet. */
+    public boolean isHasPendingEdits() {
+        return pendingTables.values().stream().anyMatch(v -> v != null && !v.isBlank())
+                || pendingColumns.values().stream().anyMatch(v -> v != null && !v.isBlank());
+    }
+
+    private void clearMappingEdits() {
+        pendingTables = new HashMap<>();
+        pendingColumns = new HashMap<>();
+        mappingEdited = false;
+        newTemplateName = "";
+        templateSaveMessage = "";
+        templateSaveFailed = false;
+    }
+
+    /** Reads the loaded file again with the corrections picked in the mapping menus added to the current mapping. */
+    public void applyMappingEdits() {
+        if (importResult == null || uploadedBytes == null || progress.isRunning() || !isHasPendingEdits()) return;
+        Map<String, String> tables = new HashMap<>();
+        pendingTables.forEach((sheet, table) -> {
+            if (table != null && !table.isBlank()) tables.put(sheet, table);
+        });
+        Map<String, Map<String, String>> columns = new HashMap<>();
+        pendingColumns.forEach((editKey, field) -> {
+            int cut = editKey.indexOf(EDIT_KEY_SEPARATOR);
+            if (field != null && !field.isBlank() && cut > 0) {
+                columns.computeIfAbsent(editKey.substring(0, cut), k -> new HashMap<>()).put(editKey.substring(cut + 1), field);
+            }
+        });
+        SheetMetadata edited = ImportTemplateMapper.withEdits(importResult.meta(), tables, columns);
+        pendingTables = new HashMap<>();
+        pendingColumns = new HashMap<>();
+        templateSaveMessage = "";
+        mappingEdited = true;
+        persistenceErrors = new ArrayList<>();
+        progress.start(ImportProgress.Phase.OPENING, 0);
+        asyncRunner.parseAsync(uploadedBytes, OOXMLImportService.ImportScope.PROJECT, project, progress, edited,
+                this::onParseSuccess, this::onParseError);
+    }
+
+    /** Saves the mapping the loaded file was read with as an import template of the institution, and selects it. */
+    public void saveMappingAsTemplate() {
+        templateSaveMessage = "";
+        templateSaveFailed = true;
+        String name = newTemplateName == null ? "" : newTemplateName.trim();
+        if (importResult == null) return;
+        if (name.isEmpty()) {
+            templateSaveMessage = "Donnez un nom au modèle.";
+            return;
+        }
+        try {
+            UserInfo userInfo = sessionSettingsBean.getUserInfo();
+            ExportTemplateDefinition definition = ImportTemplateMapper.fromSheetMetadata(
+                    importResult.meta(), importResult.allSheetColumns(), UUID.randomUUID().toString(), name);
+            ImportTemplateDTO saved = importTemplateService.importJson(userInfo, ExportTemplateJson.toJson(definition));
+            templateOptions = new ArrayList<>(templateCatalog.options(userInfo));
+            selectedTemplateKey = String.valueOf(saved.id());
+            appliedTemplateLabel = saved.name() + " (" + saved.version() + ")";
+            mappingEdited = false;
+            newTemplateName = "";
+            templateSaveMessage = "Modèle « " + saved.name() + " » enregistré.";
+            templateSaveFailed = false;
+        } catch (DuplicateImportTemplateException e) {
+            templateSaveMessage = "Un modèle porte déjà ce nom : choisissez-en un autre.";
+        } catch (ForbiddenOperationException | InvalidExportTemplateException e) {
+            templateSaveMessage = MessageUtils.describe(e);
+        }
     }
 
     // ─── Errors ─────────────────────────────────────────────────────────────
@@ -612,8 +753,19 @@ public class ProjectUploadSettingsBean {
                 onParseError(e);
                 return;
             }
+            uploadedBytes = bytes;
+            clearMappingEdits();
+            SheetMetadata imposedMeta;
+            try {
+                imposedMeta = templateCatalog.metadataOf(sessionSettingsBean.getUserInfo(), selectedTemplateKey);
+            } catch (NoSuchElementException e) {
+                onParseError(e);
+                return;
+            }
+            appliedTemplateLabel = templateOptions.stream().filter(o -> o.key().equals(selectedTemplateKey))
+                    .map(ImportTemplateCatalog.Option::label).findFirst().orElse("");
             progress.start(ImportProgress.Phase.OPENING, 0);
-            asyncRunner.parseAsync(bytes, OOXMLImportService.ImportScope.PROJECT, project, progress,
+            asyncRunner.parseAsync(bytes, OOXMLImportService.ImportScope.PROJECT, project, progress, imposedMeta,
                     this::onParseSuccess, this::onParseError);
         }
     }

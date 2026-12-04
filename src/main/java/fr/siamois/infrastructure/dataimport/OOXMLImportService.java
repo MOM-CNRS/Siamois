@@ -43,10 +43,23 @@ public class OOXMLImportService {
     // -------------------------------------------------------------------------
 
     public SheetMetadata readSheetMetadata(Workbook workbook) {
+        return readSheetMetadata(workbook, null);
+    }
+
+    /**
+     * @param imposed the mapping of an import template, which then replaces the {@code _meta} sheet of the
+     *                workbook; null to read the workbook's own ({@code _meta}, else the default names)
+     */
+    public SheetMetadata readSheetMetadata(Workbook workbook, @Nullable SheetMetadata imposed) {
         Sheet metaSheet = workbook.getSheet(META_SHEET);
-        SheetMetadata base = metaSheet == null
-                ? fallbackSheetMapping(workbook)
-                : readMetadataSheet(metaSheet);
+        SheetMetadata base;
+        if (imposed != null) {
+            base = imposed;
+        } else if (metaSheet == null) {
+            base = fallbackSheetMapping(workbook);
+        } else {
+            base = readMetadataSheet(metaSheet);
+        }
 
         Map<String, List<String>> enriched = new LinkedHashMap<>(base.tableToSheets());
         DEFAULT_SHEET_NAMES.keySet().forEach(tableId -> {
@@ -178,10 +191,16 @@ public class OOXMLImportService {
     }
 
     public ImportResult importFromExcel(InputStream is, ImportScope scope, ActionUnitDTO actionUnitDTO, ImportProgress progress) throws IOException {
+        return importFromExcel(is, scope, actionUnitDTO, progress, null);
+    }
+
+    /** @param imposedMeta the mapping of an import template, replacing the workbook's {@code _meta}; null to read it from the workbook */
+    public ImportResult importFromExcel(InputStream is, ImportScope scope, ActionUnitDTO actionUnitDTO, ImportProgress progress,
+                                        @Nullable SheetMetadata imposedMeta) throws IOException {
         progress.start(ImportProgress.Phase.OPENING, 0);
         try (Workbook workbook = WorkbookFactory.create(is)) {
 
-            SheetMetadata meta = readSheetMetadata(workbook);
+            SheetMetadata meta = readSheetMetadata(workbook, imposedMeta);
             List<ImportError> errors = new ArrayList<>();
 
             List<Sheet> institutionSheets  = scope == ImportScope.ALL ? getSheetsForTable(workbook, meta, INSTITUTION) : List.of();

@@ -180,7 +180,7 @@ public class ExportTemplateService {
     }
 
     /** Étiquette suivante : le dernier nombre est incrémenté (1.0.0 → 1.0.1, v2 → v3), sinon « .1 » est ajouté. */
-    static String nextVersion(String version) {
+    public static String nextVersion(String version) {
         if (version == null || version.isBlank()) {
             return "1.0.0";
         }
