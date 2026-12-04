@@ -73,12 +73,9 @@ public class ActionUnit extends TraceableEntity implements ArkEntity {
     @JoinColumn(name = "fk_main_location")
     private SpatialUnit mainLocation;
 
-    @ManyToMany
-    @JoinTable(
-            name = "action_unit_spatial_context",
-            joinColumns = {@JoinColumn(name = "fk_action_unit_id")},
-            inverseJoinColumns = {@JoinColumn(name = "fk_spatial_unit_id")}
-    )
+    // The spatial context is on relation_link (SpatialContextLinks): filled by the services before the project is mapped.
+    @jakarta.persistence.Transient
+    @JsonIgnore
     private Set<SpatialUnit> spatialContext = new HashSet<>();
 
     @Column(name = "geom", columnDefinition = "geometry")

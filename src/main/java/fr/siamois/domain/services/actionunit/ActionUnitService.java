@@ -83,6 +83,7 @@ public class ActionUnitService implements ArkEntityService {
     private final RecordingUnitRepository recordingUnitRepository;
     private final ConceptService conceptService;
     private final ActionUnitMapper actionUnitMapper;
+    private final fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
     private final PersonMapper personMapper;
     private final SpatialUnitRepository spatialUnitRepository;
     private final ConceptMapper conceptMapper;
@@ -144,10 +145,14 @@ public class ActionUnitService implements ArkEntityService {
         actionUnit.setType(conceptService.saveOrGetConcept(typeConceptDTO));
         actionUnit.setCreatedBy(personMapper.invertConvert(info.getUser()));
         applyMainLocation(actionUnitDTO, actionUnit);
-        applySpatialContext(actionUnitDTO, actionUnit);
+        Set<SpatialUnit> spatialContext = resolveSpatialContext(actionUnitDTO, actionUnit);
 
         try {
-            return actionUnitRepository.save(actionUnit);
+            ActionUnit saved = actionUnitRepository.save(actionUnit);
+            if (spatialContext != null) {
+                spatialContextLinks.replace(saved, spatialContext);
+            }
+            return saved;
         } catch (RuntimeException e) {
             throw new FailedActionUnitSaveException(e.getMessage());
         }
@@ -218,15 +223,16 @@ public class ActionUnitService implements ArkEntityService {
         return spatialUnitRepository.save(toSave);
     }
 
-    private void applySpatialContext(ActionUnitDTO actionUnitDTO, ActionUnit actionUnit) {
+    /** The places of the DTO's spatial context (the new ones created), or null when the DTO carries none to write. */
+    private Set<SpatialUnit> resolveSpatialContext(ActionUnitDTO actionUnitDTO, ActionUnit actionUnit) {
         if (actionUnitDTO.getSpatialContext() == null) {
-            return;
+            return null;
         }
         Set<SpatialUnit> persistentContext = new HashSet<>();
         for (SpatialUnitSummaryDTO summary : actionUnitDTO.getSpatialContext()) {
             resolveSpatialContextEntry(actionUnit, summary).ifPresent(persistentContext::add);
         }
-        actionUnit.setSpatialContext(persistentContext);
+        return persistentContext;
     }
 
     private Optional<SpatialUnit> resolveSpatialContextEntry(ActionUnit actionUnit, SpatialUnitSummaryDTO summary) {
@@ -393,9 +399,12 @@ public class ActionUnitService implements ArkEntityService {
         }
         assertWritePermission(info, (ActionUnitDTO) toSave);
         try {
-            return actionUnitMapper.convert(
-                    actionUnitRepository.save(Objects.requireNonNull(
-                            actionUnitMapper.invertConvert((ActionUnitDTO) toSave))));
+            ActionUnitDTO dto = (ActionUnitDTO) toSave;
+            ActionUnit saved = actionUnitRepository.save(Objects.requireNonNull(actionUnitMapper.invertConvert(dto)));
+            if (dto.getSpatialContext() != null) {
+                spatialContextLinks.replace(saved, resolveSpatialContext(dto, saved));
+            }
+            return toDto(saved);
         } catch (DataIntegrityViolationException e) {
             throw new FailedActionUnitSaveException(e.getMessage());
         }
@@ -438,9 +447,7 @@ public class ActionUnitService implements ArkEntityService {
      * @return A set of ActionUnits created by the institution
      */
     public Set<ActionUnitDTO> findAllByInstitution(InstitutionDTO institution) {
-        return actionUnitRepository.findByCreatedByInstitutionId(institution.getId())
-                .stream()
-                .map(actionUnitMapper::convert)
+        return toDtos(actionUnitRepository.findByCreatedByInstitutionId(institution.getId()))
                 .collect(Collectors.toSet());
     }
 
@@ -456,10 +463,10 @@ public class ActionUnitService implements ArkEntityService {
         return actionUnitRepository
                 .findNext(
                         institution.getId(), current.getCreationTime(), current.getId())
-                .map(actionUnitMapper::convert)
+                .map(this::toDto)
                 .orElseGet(() -> actionUnitRepository
                         .findFirst(institution.getId())
-                        .map(actionUnitMapper::convert)
+                        .map(this::toDto)
                         .orElse(current)
                 );
     }
@@ -476,10 +483,10 @@ public class ActionUnitService implements ArkEntityService {
         return actionUnitRepository
                 .findPrevious(
                         institution.getId(), current.getCreationTime(), current.getId())
-                .map(actionUnitMapper::convert)
+                .map(this::toDto)
                 .orElseGet(() -> actionUnitRepository
                         .findLast(institution.getId())
-                        .map(actionUnitMapper::convert)
+                        .map(this::toDto)
                         .orElse(current)
                 );
     }
@@ -497,7 +504,7 @@ public class ActionUnitService implements ArkEntityService {
         actionUnit.setValidationStatus(actionUnit.getValidationStatus().nextInCycle());
 
 
-        return actionUnitMapper.convert(actionUnitRepository.save(actionUnit));
+        return toDto(actionUnitRepository.save(actionUnit));
     }
 
 
@@ -546,8 +553,9 @@ public class ActionUnitService implements ArkEntityService {
         specs = specs.and(ActionUnitSpec.hasProjectMembership(member.getId()));
 
         Page<ActionUnit> actionUnits = actionUnitRepository.findAll(specs, pageLimit);
+        spatialContextLinks.fill(actionUnits.getContent());
         return actionUnits.stream()
-                .map(this::convertWithCount)
+                .map(this::mapWithCount)
                 .toList();
     }
 
@@ -556,7 +564,8 @@ public class ActionUnitService implements ArkEntityService {
         Specification<ActionUnit> specs = prepareSpecs(institutionDTO, filters);
         specs = applyCountSort(specs, pageable.getSort());
         Page<ActionUnit> res = actionUnitRepository.findAll(specs, stripCountSort(pageable));
-        return res.map(this::convertWithCount);
+        spatialContextLinks.fill(res.getContent());
+        return res.map(this::mapWithCount);
     }
 
     /**
@@ -594,7 +603,24 @@ public class ActionUnitService implements ArkEntityService {
         return Math.toIntExact(actionUnitRepository.count(specs));
     }
 
+    /** The project as a DTO, its spatial context (on relation_link) read first. */
+    private ActionUnitDTO toDto(ActionUnit au) {
+        spatialContextLinks.fill(List.of(au));
+        return actionUnitMapper.convert(au);
+    }
+
+    /** The projects as DTOs, their spatial context read first, in two queries for all. */
+    private java.util.stream.Stream<ActionUnitDTO> toDtos(Collection<ActionUnit> projects) {
+        spatialContextLinks.fill(projects);
+        return projects.stream().map(actionUnitMapper::convert);
+    }
+
     private ActionUnitDTO convertWithCount(ActionUnit au) {
+        spatialContextLinks.fill(List.of(au));
+        return mapWithCount(au);
+    }
+
+    private ActionUnitDTO mapWithCount(ActionUnit au) {
         ActionUnitDTO dto = actionUnitMapper.convert(au);
         Objects.requireNonNull(dto, "dto must not be null");
         Integer count = recordingUnitRepository.countByActionContext(au.getId());
@@ -695,9 +721,8 @@ public class ActionUnitService implements ArkEntityService {
         Specification<ActionUnit> specs = ActionUnitSpec.belongsToInstitution(institution.getId());
         specs = specs.and(TextSearchSpec.matching("name", query, FilterDTO.FilterType.START_WITH));
 
-        return ExactMatchFirst.findAll(actionUnitRepository, specs, PageRequest.ofSize(limit), "name", query)
-                .stream()
-                .map(actionUnitMapper::convert)
+        return toDtos(ExactMatchFirst.findAll(actionUnitRepository, specs, PageRequest.ofSize(limit), "name", query)
+                .getContent())
                 .toList();
     }
 
@@ -762,6 +787,7 @@ public class ActionUnitService implements ArkEntityService {
     private Page<AccessibleProjectForApi> toAccessibleProjects(Page<ActionUnit> page, Pageable pageable) {
         List<Long> ids = page.getContent().stream().map(ActionUnit::getId).toList();
         warmFormCollections(ids);
+        spatialContextLinks.fill(page.getContent());
         Map<Long, Long> ruByProject = ids.isEmpty()
                 ? Map.of()
                 : countingMap(recordingUnitRepository.countRecordingUnitsGroupedByActionUnitIds(ids));
@@ -980,13 +1006,13 @@ public class ActionUnitService implements ArkEntityService {
         return page.stream()
                 .filter(au -> !au.getId().equals(currentId))
                 .findFirst()
-                .map(actionUnitMapper::convert);
+                .map(this::toDto);
     }
 
     /**
-     * Initialise en trois requêtes bornées les collections que {@code ActionUnitMapper} mappe pour chaque
-     * ligne ({@code periods}, {@code subjects}, {@code spatialContext}) : sans cela, mapper une page de 25
-     * projets déclenche 75 requêtes supplémentaires. Les entités de la page étant déjà gérées par le même
+     * Initialise en deux requêtes bornées les collections que {@code ActionUnitMapper} mappe pour chaque
+     * ligne ({@code periods}, {@code subjects}) : sans cela, mapper une page de 25
+     * projets déclenche 50 requêtes supplémentaires. Les entités de la page étant déjà gérées par le même
      * contexte de persistance, le résultat de ces requêtes est ignoré — seul l'effet d'initialisation
      * compte.
      */
@@ -996,7 +1022,6 @@ public class ActionUnitService implements ArkEntityService {
         }
         actionUnitRepository.findWithPeriodsByIdIn(ids);
         actionUnitRepository.findWithSubjectsByIdIn(ids);
-        actionUnitRepository.findWithSpatialContextByIdIn(ids);
     }
 
     /**
@@ -1107,9 +1132,7 @@ public class ActionUnitService implements ArkEntityService {
 
         Set<ActionUnit> actionUnits = actionUnitRepository.findAllByCreatedById(user.getId());
 
-        return actionUnits.stream()
-                .map(actionUnitMapper::convert)
-                .collect(Collectors.toSet());
+        return toDtos(actionUnits).collect(Collectors.toSet());
     }
 
     /**
@@ -1158,7 +1181,7 @@ public class ActionUnitService implements ArkEntityService {
 
         for (InstitutionDTO institutionDTO : institutionService.findInstitutionsOfPerson(user)) {
             List<ActionUnit> institutionActionUnits = actionUnitRepository.findAllByCreatedByInstitutionId(institutionDTO.getId());
-            actionUnits.addAll(institutionActionUnits.stream().map(actionUnitMapper::convert).collect(Collectors.toSet()));
+            actionUnits.addAll(toDtos(institutionActionUnits).collect(Collectors.toSet()));
         }
 
         return actionUnits;
@@ -1172,9 +1195,6 @@ public class ActionUnitService implements ArkEntityService {
         spec = spec.and(ActionUnitSpec.withEditPermission(info.getInstitution(), info.getUser()));
         Page<ActionUnit> page = actionUnitRepository.findAll(spec, PageRequest.of(0, limit));
 
-        return page.getContent()
-                .stream()
-                .map(actionUnitMapper::convert)
-                .toList();
+        return toDtos(page.getContent()).toList();
     }
 }

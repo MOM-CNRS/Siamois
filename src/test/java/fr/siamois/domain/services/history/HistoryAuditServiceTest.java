@@ -81,7 +81,6 @@ class HistoryAuditServiceTest {
 
         // Create a mock ActionUnit
         ActionUnit actionUnit = mock(ActionUnit.class);
-        when(actionUnit.getSpatialContext()).thenReturn(new HashSet<>());
         when(actionUnit.getMainLocation()).thenReturn(mock(SpatialUnit.class));
         when(registry.getEntityClass(RecordingUnitDTO.class))
                 .thenReturn((Class) dtoToEntityMap.get(RecordingUnitDTO.class));

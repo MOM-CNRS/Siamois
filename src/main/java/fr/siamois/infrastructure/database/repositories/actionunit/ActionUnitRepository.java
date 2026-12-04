@@ -41,9 +41,6 @@ public interface ActionUnitRepository extends CrudRepository<ActionUnit, Long>, 
     @EntityGraph(attributePaths = "subjects")
     List<ActionUnit> findWithSubjectsByIdIn(Collection<Long> ids);
 
-    @EntityGraph(attributePaths = "spatialContext")
-    List<ActionUnit> findWithSpatialContextByIdIn(Collection<Long> ids);
-
     Optional<ActionUnit> findByFullIdentifier(String fullIdentifier);
 
     Optional<ActionUnit> findByArk(Ark ark);
@@ -51,14 +48,15 @@ public interface ActionUnitRepository extends CrudRepository<ActionUnit, Long>, 
     List<ActionUnit> findAllByArkIsNullAndCreatedByInstitution(@NotNull Institution createdByInstitution);
 
     @Query(
-            value = "SELECT COUNT(*) FROM action_unit_spatial_context WHERE fk_spatial_unit_id = :spatialUnitId",
+            value = "SELECT COUNT(*) FROM relation_link WHERE source_kind = 'ACTION_UNIT' AND target_kind = 'SPATIAL_UNIT' "
+                    + "AND target_id = :spatialUnitId AND fk_relation_definition_id = (SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = -104)",
             nativeQuery = true
     )
     Integer countBySpatialContext(@Param("spatialUnitId") Long spatialUnitId);
 
-    @Query("SELECT COUNT(DISTINCT au.id) FROM ActionUnit au " +
-            "JOIN au.spatialContext sc " +
-            "WHERE sc.id = :spatialUnitId OR au.mainLocation.id = :spatialUnitId")
+    @Query(nativeQuery = true, value = "SELECT COUNT(*) FROM action_unit au WHERE au.fk_main_location = :spatialUnitId "
+            + "OR EXISTS (SELECT 1 FROM relation_link l WHERE l.source_kind = 'ACTION_UNIT' AND l.target_kind = 'SPATIAL_UNIT' "
+            + "AND l.source_id = au.action_unit_id AND l.target_id = :spatialUnitId AND l.fk_relation_definition_id = (SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = -104))")
     int countByLocation(@Param("spatialUnitId") Long spatialUnitId);
 
     long countByCreatedByInstitutionId(Long institutionId);
@@ -118,12 +116,14 @@ public interface ActionUnitRepository extends CrudRepository<ActionUnit, Long>, 
 
     @Modifying
     @Transactional
-    @Query(nativeQuery = true, value = "DELETE FROM action_unit_spatial_context WHERE fk_action_unit_id = :actionUnitId")
+    @Query(nativeQuery = true, value = "DELETE FROM relation_link WHERE source_kind = 'ACTION_UNIT' AND source_id = :actionUnitId "
+            + "AND target_kind = 'SPATIAL_UNIT' AND fk_relation_definition_id = (SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = -104)")
     void deleteSpatialContextLinksForActionUnit(@Param("actionUnitId") Long actionUnitId);
 
     @Modifying
     @Transactional
-    @Query(nativeQuery = true, value = "DELETE FROM action_unit_spatial_context WHERE fk_spatial_unit_id = :spatialUnitId")
+    @Query(nativeQuery = true, value = "DELETE FROM relation_link WHERE target_kind = 'SPATIAL_UNIT' AND target_id = :spatialUnitId "
+            + "AND source_kind = 'ACTION_UNIT' AND fk_relation_definition_id = (SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = -104)")
     void deleteSpatialContextLinksForSpatialUnit(@Param("spatialUnitId") Long spatialUnitId);
 
     @Query("SELECT au FROM ActionUnit au JOIN FETCH au.createdBy WHERE au.createdBy.id = :personId")

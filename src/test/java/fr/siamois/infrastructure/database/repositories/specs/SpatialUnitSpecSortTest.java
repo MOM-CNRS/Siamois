@@ -1,6 +1,12 @@
 package fr.siamois.infrastructure.database.repositories.specs;
 
+import fr.siamois.domain.models.relation.RelationSide;
 import fr.siamois.domain.models.spatialunit.SpatialUnit;
+import fr.siamois.domain.services.SpatialContextLinks;
+import fr.siamois.domain.services.relation.RelationFieldIndex;
+import fr.siamois.domain.services.relation.RelationLinkService;
+import fr.siamois.infrastructure.database.repositories.SpatialUnitRepository;
+import fr.siamois.infrastructure.database.repositories.relation.RelationTreeQueries;
 import jakarta.persistence.criteria.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -10,7 +16,11 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.util.List;
+import java.util.Map;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -31,17 +41,19 @@ class SpatialUnitSpecSortTest {
     private Order order;
 
     @Test
-    void orderByActionsCount_ascending_setsAscOrderOnQuery() {
-        when(root.<List<?>>get("relatedActionUnitList")).thenReturn(collectionPath);
-        when(cb.size(collectionPath)).thenReturn(sizeExpr);
-        when(cb.asc(sizeExpr)).thenReturn(order);
-        when(cb.conjunction()).thenReturn(null);
+    void orderByActionsCount_ascending_ordersByTheProjectsWhoseContextHoldsThePlace() {
+        RelationFieldIndex index = mock(RelationFieldIndex.class);
+        when(index.sides()).thenReturn(Map.of(SpatialContextLinks.CONTEXT_FIELD_ID,
+                new RelationFieldIndex.Side(9L, RelationSide.SOURCE, false, false)));
+        SpatialContextLinks.use(new SpatialContextLinks(index, mock(RelationTreeQueries.class),
+                mock(RelationLinkService.class), mock(SpatialUnitRepository.class)));
+        CriteriaQuery<?> deepQuery = mock(CriteriaQuery.class, RETURNS_DEEP_STUBS);
+        CriteriaBuilder deepCb = mock(CriteriaBuilder.class, RETURNS_DEEP_STUBS);
 
-        Specification<SpatialUnit> spec = SpatialUnitSpec.orderByActionsCount(Sort.Direction.ASC);
-        spec.toPredicate(root, query, cb);
+        SpatialUnitSpec.orderByActionsCount(Sort.Direction.ASC).toPredicate(root, deepQuery, deepCb);
 
-        verify(query).orderBy(order);
-        verify(cb).asc(sizeExpr);
+        verify(deepQuery).orderBy(any(Order.class));
+        verify(deepCb).asc(any());
     }
 
     @Test

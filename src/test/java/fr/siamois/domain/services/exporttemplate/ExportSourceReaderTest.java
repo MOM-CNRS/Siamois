@@ -47,6 +47,7 @@ class ExportSourceReaderTest {
     @Mock private RelationLinkRepository relationLinkRepository;
     @Mock private fr.siamois.infrastructure.database.repositories.SpatialUnitRepository spatialUnitRepository;
     @Mock private fr.siamois.domain.services.spatialunit.SpatialUnitHierarchy spatialUnitHierarchy;
+    @Mock private fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
 
     private ExportSourceReader reader;
     private ActionUnit project;
@@ -55,7 +56,7 @@ class ExportSourceReaderTest {
     void setUp() {
         reader = new ExportSourceReader(actionUnitRepository, recordingUnitRepository, specimenRepository,
                 phaseRepository, documentRepository, containerRepository, studyRepository, relationLinkRepository,
-                spatialUnitRepository, spatialUnitHierarchy);
+                spatialUnitRepository, spatialUnitHierarchy, spatialContextLinks);
         project = new ActionUnit();
         project.setId(PROJECT_ID);
     }

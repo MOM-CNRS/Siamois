@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!--
+    Lot 9: the studies' recording units and finds ("contient" -806 / -807 on the study, "études" -333 / -439 on the
+    recording unit and the find) and the spatial context of a project ("contexte spatial" -104, "projets" -220 on the
+    place). Simple relations on relation_link; the studies' are hierarchical (the study is the parent), the context is
+    not. A place belongs to no project: the context links carry the institution only. Every changeSet can run again
+    without effect.
+    -->
+
+    <changeSet id="2026-12-12-1-lot9-system-fields" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            -- The discriminator "SELECT_MULTIPLE_SPATIAL_UNIT_TREE" (33 characters) did not fit: no field of that type could be stored.
+            ALTER TABLE public.custom_field ALTER COLUMN answer_type TYPE varchar(64);
+            INSERT INTO public.custom_field (custom_field_id, answer_type, label, is_system_field, value_binding)
+            SELECT v.id, v.answer_type, v.label, true, v.binding
+            FROM (VALUES (-806, 'SELECT_MULTIPLE_RECORDING_UNIT', 'study.field.recordingUnits', 'recordingUnits'),
+                         (-807, 'SELECT_MULTIPLE_SPECIMEN', 'study.field.specimens', 'specimens'),
+                         (-104, 'SELECT_MULTIPLE_SPATIAL_UNIT_TREE', 'common.label.selectedSpatialUnits', 'spatialContext'),
+                         (-333, 'RELATION', 'recordingunit.field.studies', 'studies'),
+                         (-439, 'RELATION', 'specimen.field.studies', 'studies'),
+                         (-220, 'RELATION', 'spatialunit.field.projects', 'projects'))
+                 AS v(id, answer_type, label, binding)
+            WHERE NOT EXISTS (SELECT 1 FROM public.custom_field f WHERE f.custom_field_id = v.id);
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-12-1-study-recording-units-definition" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.relation_definition (fk_source_field_id, fk_target_field_id, kind, is_symmetric, is_hierarchical)
+            SELECT -806, -333, 'SIMPLE', false, true
+            WHERE NOT EXISTS (SELECT 1 FROM public.relation_definition WHERE fk_source_field_id = -806);
+
+            DO $do$
+            DECLARE
+                v_def  bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -806);
+                v_rule bigint;
+            BEGIN
+                SELECT relation_rule_id INTO v_rule FROM public.relation_rule
+                WHERE fk_relation_definition_id = v_def AND fk_institution_id IS NULL AND fk_action_unit_id IS NULL;
+                IF v_rule IS NULL THEN
+                    INSERT INTO public.relation_rule (fk_relation_definition_id, no_cycle, cross_project)
+                    VALUES (v_def, false, false) RETURNING relation_rule_id INTO v_rule;
+                    INSERT INTO public.relation_rule_kind (fk_relation_rule_id, side, kind)
+                    VALUES (v_rule, 'SOURCE', 'STUDY'), (v_rule, 'TARGET', 'RECORDING_UNIT');
+                END IF;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-12-1-study-specimens-definition" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.relation_definition (fk_source_field_id, fk_target_field_id, kind, is_symmetric, is_hierarchical)
+            SELECT -807, -439, 'SIMPLE', false, true
+            WHERE NOT EXISTS (SELECT 1 FROM public.relation_definition WHERE fk_source_field_id = -807);
+
+            DO $do$
+            DECLARE
+                v_def  bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -807);
+                v_rule bigint;
+            BEGIN
+                SELECT relation_rule_id INTO v_rule FROM public.relation_rule
+                WHERE fk_relation_definition_id = v_def AND fk_institution_id IS NULL AND fk_action_unit_id IS NULL;
+                IF v_rule IS NULL THEN
+                    INSERT INTO public.relation_rule (fk_relation_definition_id, no_cycle, cross_project)
+                    VALUES (v_def, false, false) RETURNING relation_rule_id INTO v_rule;
+                    INSERT INTO public.relation_rule_kind (fk_relation_rule_id, side, kind)
+                    VALUES (v_rule, 'SOURCE', 'STUDY'), (v_rule, 'TARGET', 'SPECIMEN');
+                END IF;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-12-1-spatial-context-definition" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.relation_definition (fk_source_field_id, fk_target_field_id, kind, is_symmetric, is_hierarchical)
+            SELECT -104, -220, 'SIMPLE', false, false
+            WHERE NOT EXISTS (SELECT 1 FROM public.relation_definition WHERE fk_source_field_id = -104);
+
+            DO $do$
+            DECLARE
+                v_def  bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -104);
+                v_rule bigint;
+            BEGIN
+                SELECT relation_rule_id INTO v_rule FROM public.relation_rule
+                WHERE fk_relation_definition_id = v_def AND fk_institution_id IS NULL AND fk_action_unit_id IS NULL;
+                IF v_rule IS NULL THEN
+                    INSERT INTO public.relation_rule (fk_relation_definition_id, no_cycle, cross_project)
+                    VALUES (v_def, false, false) RETURNING relation_rule_id INTO v_rule;
+                    INSERT INTO public.relation_rule_kind (fk_relation_rule_id, side, kind)
+                    VALUES (v_rule, 'SOURCE', 'ACTION_UNIT'), (v_rule, 'TARGET', 'SPATIAL_UNIT');
+                END IF;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-12-1-study-recording-units-takeover" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DO $do$
+            DECLARE
+                v_def bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -806);
+                v_inserted integer; v_total integer; v_skipped integer;
+            BEGIN
+                IF to_regclass('public.study_recording_unit') IS NULL THEN
+                    RAISE NOTICE 'Studies of the recording units: no old table to take over';
+                    RETURN;
+                END IF;
+                SELECT count(*) INTO v_total FROM public.study_recording_unit;
+                INSERT INTO public.relation_link (fk_relation_definition_id, fk_institution_id, fk_action_unit_id,
+                                                  source_kind, source_id, target_kind, target_id, uncertain, simple)
+                SELECT v_def, o.fk_institution_id, o.fk_action_unit_id,
+                       'STUDY', t.fk_study_id, 'RECORDING_UNIT', t.fk_recording_unit_id, false, true
+                FROM public.study_recording_unit t
+                JOIN public.study s ON s.study_id = t.fk_study_id
+                JOIN public.recording_unit o ON o.recording_unit_id = t.fk_recording_unit_id
+                WHERE o.fk_action_unit_id IS NOT NULL
+                  AND o.fk_action_unit_id = s.fk_action_unit_id
+                  AND o.fk_institution_id = s.fk_institution_id
+                ON CONFLICT DO NOTHING;
+                GET DIAGNOSTICS v_inserted = ROW_COUNT;
+                v_skipped := v_total - (SELECT count(*) FROM public.relation_link WHERE fk_relation_definition_id = v_def);
+                RAISE NOTICE 'Studies of the recording units: % rows in the old table, % taken over now, % not taken over (two projects, two institutions or no project)',
+                    v_total, v_inserted, v_skipped;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-12-1-study-specimens-takeover" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DO $do$
+            DECLARE
+                v_def bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -807);
+                v_inserted integer; v_total integer; v_skipped integer;
+            BEGIN
+                IF to_regclass('public.study_specimen') IS NULL THEN
+                    RAISE NOTICE 'Studies of the finds: no old table to take over';
+                    RETURN;
+                END IF;
+                SELECT count(*) INTO v_total FROM public.study_specimen;
+                INSERT INTO public.relation_link (fk_relation_definition_id, fk_institution_id, fk_action_unit_id,
+                                                  source_kind, source_id, target_kind, target_id, uncertain, simple)
+                SELECT v_def, o.fk_institution_id, o.fk_action_unit_id,
+                       'STUDY', t.fk_study_id, 'SPECIMEN', t.fk_specimen_id, false, true
+                FROM public.study_specimen t
+                JOIN public.study s ON s.study_id = t.fk_study_id
+                JOIN public.specimen o ON o.specimen_id = t.fk_specimen_id
+                WHERE o.fk_action_unit_id IS NOT NULL
+                  AND o.fk_action_unit_id = s.fk_action_unit_id
+                  AND o.fk_institution_id = s.fk_institution_id
+                ON CONFLICT DO NOTHING;
+                GET DIAGNOSTICS v_inserted = ROW_COUNT;
+                v_skipped := v_total - (SELECT count(*) FROM public.relation_link WHERE fk_relation_definition_id = v_def);
+                RAISE NOTICE 'Studies of the finds: % rows in the old table, % taken over now, % not taken over (two projects, two institutions or no project)',
+                    v_total, v_inserted, v_skipped;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-12-1-spatial-context-takeover" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DO $do$
+            DECLARE
+                v_def bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -104);
+                v_inserted integer; v_total integer; v_skipped integer;
+            BEGIN
+                IF to_regclass('public.action_unit_spatial_context') IS NULL THEN
+                    RAISE NOTICE 'Spatial context of the projects: no old table to take over';
+                    RETURN;
+                END IF;
+                SELECT count(*) INTO v_total FROM public.action_unit_spatial_context;
+                INSERT INTO public.relation_link (fk_relation_definition_id, fk_institution_id, fk_action_unit_id,
+                                                  source_kind, source_id, target_kind, target_id, uncertain, simple)
+                SELECT v_def, a.fk_institution_id, NULL,
+                       'ACTION_UNIT', t.fk_action_unit_id, 'SPATIAL_UNIT', t.fk_spatial_unit_id, false, true
+                FROM public.action_unit_spatial_context t
+                JOIN public.action_unit a ON a.action_unit_id = t.fk_action_unit_id
+                JOIN public.spatial_unit p ON p.spatial_unit_id = t.fk_spatial_unit_id
+                WHERE a.fk_institution_id = p.fk_institution_id
+                ON CONFLICT DO NOTHING;
+                GET DIAGNOSTICS v_inserted = ROW_COUNT;
+                v_skipped := v_total - (SELECT count(*) FROM public.relation_link WHERE fk_relation_definition_id = v_def);
+                RAISE NOTICE 'Spatial context of the projects: % rows in the old table, % taken over now, % not taken over (two projects, two institutions or no project)',
+                    v_total, v_inserted, v_skipped;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

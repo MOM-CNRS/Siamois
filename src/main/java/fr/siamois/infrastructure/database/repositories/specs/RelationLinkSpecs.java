@@ -48,6 +48,14 @@ public final class RelationLinkSpecs {
     @NonNull
     public static <E> Specification<E> linkedTo(java.util.function.Supplier<java.util.Collection<Long>> definitionIds,
                                                 RelationEndKind parentKind, RelationEndKind childKind, boolean rowIsChild, long otherId) {
+        return linkedToAmong(definitionIds, parentKind, childKind, rowIsChild, java.util.List.of(otherId));
+    }
+
+    /** Rows linked, on a relation between two kinds of record, to at least one of the records {@code otherIds}. */
+    @NonNull
+    public static <E> Specification<E> linkedToAmong(java.util.function.Supplier<java.util.Collection<Long>> definitionIds,
+                                                     RelationEndKind parentKind, RelationEndKind childKind, boolean rowIsChild,
+                                                     java.util.Collection<Long> otherIds) {
         return (root, query, cb) -> {
             Subquery<Long> sub = query.subquery(Long.class);
             Root<RelationLink> l = sub.from(RelationLink.class);
@@ -55,7 +63,7 @@ public final class RelationLinkSpecs {
             String otherIdAttribute = rowIsChild ? SOURCE_ID : TARGET_ID;
             sub.select(l.get("id")).where(cb.and(l.get(DEFINITION).get("id").in(definitionIds.get()),
                     cb.equal(l.get(SOURCE_KIND), parentKind), cb.equal(l.get(TARGET_KIND), childKind),
-                    cb.equal(l.get(rowId), root.get("id")), cb.equal(l.get(otherIdAttribute), otherId)));
+                    cb.equal(l.get(rowId), root.get("id")), l.get(otherIdAttribute).in(otherIds)));
             return cb.exists(sub);
         };
     }

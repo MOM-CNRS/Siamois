@@ -563,14 +563,29 @@ n'en dépend que par `api.ts`. La liste des relations (`GET /recording-units/{id
 > production, on bascule directement comme pour la stratigraphie, l'ancienne table restant en lecture seule une
 > livraison.
 
+**Lot 9 (études et contexte spatial).** `study_recording_unit` et `study_specimen` deviennent deux définitions simples
+hiérarchiques, l'étude étant le parent : « contient » -806 (UE, dont le champ -333 est « études ») et -807 (mobilier,
+dont le champ -439 est « études »), règle de plateforme `no_cycle = false`, `cross_project = false`. `Study.recordingUnits`
+et `Study.specimens` sont `@Transient` : `StudyService` écrit par `StudyLinks` (`setChildren`) après l'enregistrement et
+hydrate le `StudyDTO` à chaque lecture. Le contexte spatial d'un projet (`action_unit_spatial_context`) devient la
+définition -104 → -220 (projet → lieu), simple et non hiérarchique ; un lieu n'appartenant à aucun projet, le lien ne porte
+que l'organisation. Il s'écrit **sans contrôle de permission** (`SpatialContextLinks`, `RelationTreeQueries.replaceChildrenUnchecked`) :
+le contrôle de `RelationWriteAuthorizer` exigerait la permission « gérer les lieux » d'un éditeur de projet, qui
+n'a jamais eu à la détenir. `ActionUnit.spatialContext` et `SpatialUnit.relatedActionUnitList` sont `@Transient` ; les
+services remplissent le premier avant de mapper (`SpatialContextLinks.fill`, deux requêtes pour toute une page). La reprise
+ne garde que les paires dont le projet et le lieu sont de la même organisation (l'étude, son UE ou son mobilier : même
+projet, même organisation). La colonne `custom_field.answer_type` passe à 64 caractères : le discriminateur
+`SELECT_MULTIPLE_SPATIAL_UNIT_TREE` (33) ne tenait pas dans les 31 d'origine. Sur la base locale : 39 liens de contexte repris, 0
+écarté.
+
 Les tables ci-dessous **restent en place**, avec leur fonctionnement actuel. Si leur migration est décidée, elle se fera
 **plus tard, au cas par cas**, le jour où une relation configurée doit les remplacer :
 
 | Aujourd'hui | Plus tard |
 |---|---|
-| `recording_unit_hierarchy`, `specimen_hierarchy`, `action_hierarchy`, `spatial_hierarchy`, `container.parent`, `recording_unit_phase`, `specimen_phase` et `specimen_container` (migrées : UE, mobilier, lieux, projets, contenants, phases, mobilier dans les contenants) | relations hiérarchiques ; la vue en arbre et `HierarchyCycleGuard` suivent. Mesurer les requêtes récursives avant |
+| `recording_unit_hierarchy`, `specimen_hierarchy`, `action_hierarchy`, `spatial_hierarchy`, `container.parent`, `recording_unit_phase`, `specimen_phase`, `specimen_container`, `study_recording_unit` et `study_specimen` (migrées : UE, mobilier, lieux, projets, contenants, phases, mobilier dans les contenants, UE et mobilier des études) | relations hiérarchiques ; la vue en arbre et `HierarchyCycleGuard` suivent. Mesurer les requêtes récursives avant |
 | `custom_field_answer_action_unit_answers`, `custom_field_answer_spatial_unit_answers` | relations (choix unique ou multiple) ; une ligne par valeur, les valeurs d'une même fiche réparties sur plusieurs formulaires étant fusionnées |
-| `action_unit_spatial_context`, `study_recording_unit`, `study_specimen` | relations système |
+| `action_unit_spatial_context` (migrée : lot 9, relation simple non hiérarchique, écrite sans contrôle de permission sur le lieu) | relation système |
 | tables `*_document` | à trancher avec les documents |
 | liens vers des personnes et des concepts | inchangés |
 | `specimen.fk_recording_unit_id`, `siamois_document.fk_action_unit_id` | restent des colonnes : ce sont des rattachements, pas des liens |

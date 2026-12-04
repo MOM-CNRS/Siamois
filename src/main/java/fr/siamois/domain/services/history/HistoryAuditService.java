@@ -59,7 +59,6 @@ public class HistoryAuditService {
             E entitySnapshot = (E) row[0];
 
             if (entitySnapshot instanceof RecordingUnit ru) {
-                Hibernate.initialize(ru.getActionUnit().getSpatialContext());
                 Hibernate.initialize(ru.getActionUnit().getMainLocation());
             }
 

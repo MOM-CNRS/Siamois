@@ -72,7 +72,7 @@ class StudyAnswersProjectorTest {
     }
 
     @Test
-    void project_shapesTextConceptDateAndLinkValues() {
+    void project_shapesTextConceptAndDateValuesAndLeavesTheRelationFieldsToMultiValueAnswers() {
         StudyDTO study = study();
 
         Map<Long, Map<String, Object>> projected = projector.project(List.of(study),
@@ -86,13 +86,8 @@ class StudyAnswersProjectorTest {
             assertThat(ref.resourceId()).isEqualTo("9");
             assertThat(ref.label()).isEqualTo("Radiographie");
         });
-        // the links are references, whose list MultiValueAnswers cuts afterwards
-        assertThat(answers.get(RECORDING_UNITS_ID)).isInstanceOf(List.class);
-        List<?> links = (List<?>) answers.get(RECORDING_UNITS_ID);
-        assertThat(links).hasSize(1);
-        ResourceRef link = (ResourceRef) links.get(0);
-        assertThat(link.resourceId()).isEqualTo("5");
-        assertThat(link.resourceType()).isEqualTo("recording-units");
+        // the links are on relation_link: MultiValueAnswers reads their preview and count, the DTO's sets are not shaped here
+        assertThat(answers.get(RECORDING_UNITS_ID)).isNull();
     }
 
     @Test

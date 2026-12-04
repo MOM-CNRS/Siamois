@@ -4,6 +4,7 @@ import fr.siamois.domain.models.actionunit.ActionUnit;
 import fr.siamois.domain.models.container.Container;
 import fr.siamois.domain.models.phase.Phase;
 import fr.siamois.domain.models.recordingunit.RecordingUnit;
+import fr.siamois.domain.models.study.Study;
 import org.springframework.lang.Nullable;
 
 import java.util.Arrays;
@@ -90,6 +91,18 @@ public enum RelationField implements RelationSource {
             FromSource.SELECT + NoQualifier.COLUMNS
                     + " FROM relation_link h WHERE h.fk_relation_definition_id = " + definitionOf(-609L)
                     + " AND h.source_kind = 'CONTAINER' AND h.target_kind = 'SPECIMEN'",
+            Target.FIND, true),
+
+    STUDY_RECORDING_UNITS(Study.class, "recordingUnits",
+            FromSource.SELECT + NoQualifier.COLUMNS
+                    + " FROM relation_link h WHERE h.fk_relation_definition_id = " + definitionOf(-806L)
+                    + " AND h.source_kind = 'STUDY' AND h.target_kind = 'RECORDING_UNIT'",
+            Target.RECORDING_UNIT, true),
+
+    STUDY_FINDS(Study.class, "specimens",
+            FromSource.SELECT + NoQualifier.COLUMNS
+                    + " FROM relation_link h WHERE h.fk_relation_definition_id = " + definitionOf(-807L)
+                    + " AND h.source_kind = 'STUDY' AND h.target_kind = 'SPECIMEN'",
             Target.FIND, true);
 
     private final Class<?> ownerType;

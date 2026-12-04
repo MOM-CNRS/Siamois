@@ -5,7 +5,6 @@ import fr.siamois.domain.models.exceptions.actionunit.ActionUnitNotFoundExceptio
 import fr.siamois.domain.models.exceptions.permission.ForbiddenOperationException;
 import fr.siamois.domain.models.form.customfield.CustomField;
 import fr.siamois.domain.models.permissions.PermissionConstants;
-import fr.siamois.domain.models.recordingunit.RecordingUnit;
 import fr.siamois.domain.models.settings.tableconfig.ConfigurableTable;
 import fr.siamois.domain.models.study.Study;
 import fr.siamois.domain.services.form.CustomFieldAnswerService;
@@ -21,6 +20,8 @@ import fr.siamois.infrastructure.database.repositories.specs.ActionUnitSpec;
 import fr.siamois.infrastructure.database.repositories.specs.StudySpec;
 import fr.siamois.infrastructure.database.repositories.specs.TextSearchSpec;
 import fr.siamois.infrastructure.database.repositories.specs.ExactMatchFirst;
+import fr.siamois.mapper.RecordingUnitSummaryMapper;
+import fr.siamois.mapper.SpecimenSummaryMapper;
 import fr.siamois.mapper.StudyMapper;
 import fr.siamois.ui.viewmodel.fieldanswer.CustomFieldAnswerViewModel;
 import fr.siamois.utils.context.ExecutionContextHolder;
@@ -33,7 +34,10 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -57,6 +61,9 @@ public class StudyService {
     private final StudyMapper studyMapper;
     private final EntityIdentifierGenerator identifierGenerator;
     private final ProfilePermissionService profilePermissionService;
+    private final fr.siamois.domain.services.StudyLinks studyLinks;
+    private final RecordingUnitSummaryMapper recordingUnitSummaryMapper;
+    private final SpecimenSummaryMapper specimenSummaryMapper;
 
     private Specification<Study> userFilterSpecs(FilterDTO filters) {
         // The list's per-field sort/filters (FieldQuery), then the named ones.
@@ -83,9 +90,11 @@ public class StudyService {
 
     @Transactional(readOnly = true)
     public Page<StudyDTO> searchStudies(InstitutionDTO institutionDTO, FilterDTO filters, Pageable pageable) {
-        return ExactMatchFirst.findAll(studyRepository, prepareSpecs(institutionDTO, filters), pageable,
+        Page<StudyDTO> page = ExactMatchFirst.findAll(studyRepository, prepareSpecs(institutionDTO, filters), pageable,
                         StudySpec.IDENTIFIER_FILTER, filters.searchTextOf(StudySpec.IDENTIFIER_FILTER))
                 .map(studyMapper::convert);
+        hydrateLinks(page.getContent());
+        return page;
     }
 
     @Transactional(readOnly = true)
@@ -132,20 +141,64 @@ public class StudyService {
             throw new ForbiddenOperationException("You are not allowed to edit this study");
         }
 
-        resolveLinks(entity, dto);
-        identifierGenerator.generateIdentifierIfRequired(entity, studyIdentifierSpec());
+                identifierGenerator.generateIdentifierIfRequired(entity, studyIdentifierSpec());
         entity = studyRepository.save(entity);
-        return studyMapper.convert(entity);
+        writeLinks(entity, dto);
+        StudyDTO saved = studyMapper.convert(entity);
+        hydrateLinks(List.of(saved));
+        return saved;
     }
 
-    /** The links travel as ids on the DTO: rebuild them as entities, ignoring ids that match nothing. */
-    private void resolveLinks(Study entity, StudyDTO dto) {
-        Set<Long> unitIds = idsOf(dto.getRecordingUnits(), RecordingUnitSummaryDTO::getId);
-        Set<Long> specimenIds = idsOf(dto.getSpecimens(), SpecimenSummaryDTO::getId);
-        Set<RecordingUnit> units = new HashSet<>();
-        recordingUnitRepository.findAllById(unitIds).forEach(units::add);
-        entity.setRecordingUnits(units);
-        entity.setSpecimens(new HashSet<>(specimenRepository.findAllById(specimenIds)));
+    /**
+     * The links travel as ids on the DTO: write them on relation_link, ignoring ids that match nothing. A study's
+     * links are replaced by the DTO's, as the former join tables were.
+     */
+    private void writeLinks(Study entity, StudyDTO dto) {
+        Set<Long> unitIds = new HashSet<>();
+        recordingUnitRepository.findAllById(idsOf(dto.getRecordingUnits(), RecordingUnitSummaryDTO::getId))
+                .forEach(u -> unitIds.add(u.getId()));
+        Set<Long> specimenIds = new HashSet<>();
+        specimenRepository.findAllById(idsOf(dto.getSpecimens(), SpecimenSummaryDTO::getId))
+                .forEach(sp -> specimenIds.add(sp.getId()));
+        studyLinks.recordingUnits().setChildren(entity.getId(), unitIds);
+        studyLinks.specimens().setChildren(entity.getId(), specimenIds);
+    }
+
+    /** The recording units and the finds of the studies, read on relation_link (they are no property of the entity). */
+    private void hydrateLinks(Collection<StudyDTO> dtos) {
+        List<Long> ids = dtos.stream().filter(Objects::nonNull).map(StudyDTO::getId).filter(Objects::nonNull).toList();
+        if (ids.isEmpty()) return;
+        Map<Long, Set<Long>> unitsByStudy = studyLinks.recordingUnits().childrenOf(ids);
+        Map<Long, Set<Long>> specimensByStudy = studyLinks.specimens().childrenOf(ids);
+        Map<Long, RecordingUnitSummaryDTO> units = new HashMap<>();
+        recordingUnitRepository.findAllById(allOf(unitsByStudy))
+                .forEach(u -> units.put(u.getId(), recordingUnitSummaryMapper.convert(u)));
+        Map<Long, SpecimenSummaryDTO> specimens = new HashMap<>();
+        specimenRepository.findAllById(allOf(specimensByStudy))
+                .forEach(sp -> specimens.put(sp.getId(), specimenSummaryMapper.convert(sp)));
+        for (StudyDTO dto : dtos) {
+            if (dto == null || dto.getId() == null) continue;
+            dto.setRecordingUnits(resolved(unitsByStudy.get(dto.getId()), units));
+            dto.setSpecimens(resolved(specimensByStudy.get(dto.getId()), specimens));
+        }
+    }
+
+    private static Set<Long> allOf(Map<Long, Set<Long>> byStudy) {
+        Set<Long> all = new HashSet<>();
+        byStudy.values().forEach(all::addAll);
+        return all;
+    }
+
+    private static <T> Set<T> resolved(Set<Long> ids, Map<Long, T> byId) {
+        Set<T> out = new HashSet<>();
+        if (ids != null) ids.forEach(id -> { if (byId.get(id) != null) out.add(byId.get(id)); });
+        return out;
+    }
+
+    private StudyDTO convertWithLinks(Study study) {
+        StudyDTO dto = studyMapper.convert(study);
+        hydrateLinks(List.of(dto));
+        return dto;
     }
 
     private static <T> Set<Long> idsOf(Set<T> summaries, java.util.function.Function<T, Long> id) {
@@ -181,7 +234,7 @@ public class StudyService {
 
     @Transactional(readOnly = true)
     public StudyDTO findById(Long id) {
-        return studyRepository.findById(id).map(studyMapper::convert).orElse(null);
+        return studyRepository.findById(id).map(this::convertWithLinks).orElse(null);
     }
 
     /**
@@ -192,10 +245,10 @@ public class StudyService {
         return studyRepository
                 .findFirstByActionUnitIdAndCreationTimeAfterOrderByCreationTimeAsc(
                         actionUnit.getId(), current.getCreationTime())
-                .map(studyMapper::convert)
+                .map(this::convertWithLinks)
                 .orElseGet(() -> studyRepository
                         .findFirstByActionUnitIdOrderByCreationTimeAsc(actionUnit.getId())
-                        .map(studyMapper::convert)
+                        .map(this::convertWithLinks)
                         .orElseThrow(() -> new ActionUnitNotFoundException("No study found for project " + actionUnit.getId())));
     }
 
@@ -207,10 +260,10 @@ public class StudyService {
         return studyRepository
                 .findFirstByActionUnitIdAndCreationTimeBeforeOrderByCreationTimeDesc(
                         actionUnit.getId(), current.getCreationTime())
-                .map(studyMapper::convert)
+                .map(this::convertWithLinks)
                 .orElseGet(() -> studyRepository
                         .findFirstByActionUnitIdOrderByCreationTimeDesc(actionUnit.getId())
-                        .map(studyMapper::convert)
+                        .map(this::convertWithLinks)
                         .orElseThrow(() -> new ActionUnitNotFoundException("No study found for project " + actionUnit.getId())));
     }
 

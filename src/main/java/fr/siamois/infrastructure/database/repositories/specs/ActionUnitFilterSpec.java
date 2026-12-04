@@ -37,7 +37,9 @@ public final class ActionUnitFilterSpec {
             spec = spec.and(conceptOneIn(e.getKey(), e.getValue()));
         }
         for (Map.Entry<String, java.util.List<Long>> e : filter.conceptManyInFilters().entrySet()) {
-            spec = spec.and(conceptManyIn(e.getKey(), e.getValue()));
+            // The spatial context is on relation_link, not a collection of the entity.
+            spec = spec.and(ActionUnitSpec.SPATIAL_CONTEXT.equals(e.getKey()) && !e.getValue().isEmpty()
+                    ? ActionUnitSpec.inSpatialContext(e.getValue()) : conceptManyIn(e.getKey(), e.getValue()));
         }
         for (Map.Entry<String, java.util.List<Long>> e : filter.spatialOneInFilters().entrySet()) {
             spec = spec.and(spatialOneIn(e.getKey(), e.getValue()));

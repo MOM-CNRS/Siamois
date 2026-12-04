@@ -77,6 +77,7 @@ public class SpatialUnitService implements ArkEntityService {
     private final SpatialUnitSummaryMapper spatialUnitSummaryMapper;
     private final InstitutionMapper institutionMapper;
     private final ActionUnitRepository actionUnitRepository;
+    private final fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
     private final RecordingUnitRepository recordingUnitRepository;
     private final DocumentRepository documentRepository;
     private final ConceptMapper conceptMapper;
@@ -426,6 +427,7 @@ public class SpatialUnitService implements ArkEntityService {
             return List.of();
         }
 
+        spatialContextLinks.fill(List.of(au.get()));
         List<SpatialUnit> roots = new ArrayList<>(au.get().getSpatialContext());
         SpatialUnit mainLocation = au.get().getMainLocation();
         if (mainLocation != null && roots.stream().noneMatch(su -> mainLocation.getId().equals(su.getId()))) {

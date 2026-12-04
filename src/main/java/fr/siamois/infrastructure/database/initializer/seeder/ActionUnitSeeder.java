@@ -29,6 +29,7 @@ public class ActionUnitSeeder {
     private final InstitutionRepository institutionRepository;
     private final SpatialUnitRepository spatialUnitRepository;
     private final ActionUnitRepository  actionUnitRepository;
+    private final fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
 
 
     public record ActionUnitSpecs(String fullIdentifier, String name, String identifier,
@@ -41,10 +42,10 @@ public class ActionUnitSeeder {
 
     public record ActionUnitKey(String fullIdentifier, String institutionIdentifier) {}
 
-    private void getOrCreateActionUnit(ActionUnit actionUnit) {
+    private void getOrCreateActionUnit(ActionUnit actionUnit, Set<SpatialUnit> spatialContext) {
         Optional<ActionUnit> opt = actionUnitRepository.findByFullIdentifier(actionUnit.getFullIdentifier());
         if (opt.isEmpty()) {
-            actionUnitRepository.save(actionUnit);
+            spatialContextLinks.replace(actionUnitRepository.save(actionUnit), spatialContext);
         }
     }
 
@@ -86,10 +87,9 @@ public class ActionUnitSeeder {
             toGetOrCreate.setFullIdentifier(s.fullIdentifier);
             toGetOrCreate.setType(type);
             toGetOrCreate.setMainLocation(mainLocation);
-            toGetOrCreate.setSpatialContext(spatialContext);
             toGetOrCreate.setBeginDate(s.beginDate);
             toGetOrCreate.setEndDate(s.endDate);
-            getOrCreateActionUnit(toGetOrCreate);
+            getOrCreateActionUnit(toGetOrCreate, spatialContext);
 
             } catch (Exception e) {
                 throw new IllegalStateException(

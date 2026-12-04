@@ -91,6 +91,14 @@ public class RelationBetween {
         treeQueries.replaceParentsUnchecked(definitionId(), parentKind, childKind, childId, parentIds, institutionId, projectId);
     }
 
+    /**
+     * Makes the children of the parent exactly {@code childIds} without the permission and rule checks: what a
+     * kind of record that holds no project of its own (a place) is given by the records that use it.
+     */
+    public void setChildrenUnchecked(long parentId, Set<Long> childIds, long institutionId, Long projectId) {
+        treeQueries.replaceChildrenUnchecked(definitionId(), parentKind, childKind, parentId, childIds, institutionId, projectId);
+    }
+
     private void replace(long ownerId, RelationEndKind ownerKind, RelationSide ownerSide, RelationEndKind otherKind,
                          Set<Long> wanted, boolean ownerIsTarget) {
         long definitionId = definitionId();
