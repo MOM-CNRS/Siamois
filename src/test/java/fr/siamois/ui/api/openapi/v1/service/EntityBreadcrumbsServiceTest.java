@@ -113,13 +113,15 @@ class EntityBreadcrumbsServiceTest {
             String sql = invocation.getArgument(0);
             boolean finds = sql.contains("'SPECIMEN'");
             boolean places = sql.contains("'SPATIAL_UNIT'");
+            boolean containers = sql.contains("'CONTAINER'");
             jakarta.persistence.Query query = mock(jakarta.persistence.Query.class);
             long[] id = new long[1];
             lenient().when(query.setParameter(eq("id"), any())).thenAnswer(inv -> {
                 id[0] = (Long) inv.getArgument(1);
                 return query;
             });
-            lenient().when(query.getResultList()).thenAnswer(inv -> (places ? placeParents : finds ? findParents : ruParents).getOrDefault(id[0], List.of()));
+            lenient().when(query.getResultList()).thenAnswer(inv -> containers ? (containerParent.containsKey(id[0]) ? List.of(containerParent.get(id[0])) : List.of())
+                    : (places ? placeParents : finds ? findParents : ruParents).getOrDefault(id[0], List.of()));
             return query;
         });
         ReflectionTestUtils.setField(service, "entityManager", em);
@@ -153,9 +155,6 @@ class EntityBreadcrumbsServiceTest {
         }
         if (jpql.contains("join s.parents")) {
             return findParents.getOrDefault(id, List.of());
-        }
-        if (jpql.startsWith("select c.parent.id")) {
-            return containerParent.containsKey(id) ? List.of(containerParent.get(id)) : List.of();
         }
         String prefix = jpql.contains("from RecordingUnit e") ? "UE" : jpql.contains("from Specimen e") ? "M"
                 : jpql.contains("from Container e") ? "C" : jpql.contains("from Phase e") ? "PH"

@@ -568,7 +568,7 @@ Les tables ci-dessous **restent en place**, avec leur fonctionnement actuel. Si 
 
 | Aujourd'hui | Plus tard |
 |---|---|
-| `recording_unit_hierarchy`, `specimen_hierarchy`, `action_hierarchy`, `spatial_hierarchy` (migrées : UE, mobilier, lieux, projets), `container.parent` (reste) | relations hiérarchiques ; la vue en arbre et `HierarchyCycleGuard` suivent. Mesurer les requêtes récursives avant |
+| `recording_unit_hierarchy`, `specimen_hierarchy`, `action_hierarchy`, `spatial_hierarchy` et `container.parent` (migrées : UE, mobilier, lieux, projets, contenants) | relations hiérarchiques ; la vue en arbre et `HierarchyCycleGuard` suivent. Mesurer les requêtes récursives avant |
 | `custom_field_answer_action_unit_answers`, `custom_field_answer_spatial_unit_answers` | relations (choix unique ou multiple) ; une ligne par valeur, les valeurs d'une même fiche réparties sur plusieurs formulaires étant fusionnées |
 | `recording_unit_phase`, `specimen_phase`, `specimen_container`, `action_unit_spatial_context`, `study_recording_unit`, `study_specimen` | relations système |
 | tables `*_document` | à trancher avec les documents |

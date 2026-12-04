@@ -352,8 +352,15 @@ public class EntityBreadcrumbsService {
     }
 
     private List<Long> containerParent(Long id) {
-        Long parent = one("select c.parent.id from Container c where c.id = :id", id);
-        return parent == null ? List.of() : List.of(parent);
+        // The hierarchy of the containers lives on relation_link: parents = sources of the links to this container.
+        @SuppressWarnings("unchecked")
+        List<Number> ids = entityManager.createNativeQuery(
+                        "SELECT DISTINCT l.source_id FROM relation_link l WHERE l.fk_relation_definition_id IN "
+                                + "(SELECT d.relation_definition_id FROM relation_definition d WHERE d.is_hierarchical AND d.kind = 'SIMPLE') "
+                                + "AND l.target_kind = 'CONTAINER' AND l.source_kind = 'CONTAINER' "
+                                + "AND l.target_id = :id ORDER BY l.source_id")
+                .setParameter("id", id).getResultList();
+        return ids.stream().map(Number::longValue).toList();
     }
 
     private Long one(String jpql, long id) {

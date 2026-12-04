@@ -67,7 +67,7 @@ class ContainerServiceTest {
     private fr.siamois.domain.services.EntityLinkGuard entityLinkGuard;
 
     @Mock
-    private fr.siamois.domain.services.HierarchyCycleGuard hierarchyCycleGuard;
+    private fr.siamois.domain.services.ContainerHierarchy hierarchy;
 
     @Mock
     private fr.siamois.domain.services.form.CustomFieldAnswerService customFieldAnswerService;
@@ -139,7 +139,7 @@ class ContainerServiceTest {
 
         // Assert
         assertNotNull(result);
-        verify(containerRepository, never()).findAncestorClosure(any());
+        verify(hierarchy, never()).ancestorClosure(any());
         verify(containerRepository).findAll(any(Specification.class), eq(pageable));
     }
 
@@ -161,7 +161,7 @@ class ContainerServiceTest {
         // Assert
         assertNotNull(result);
         assertTrue(result.isEmpty());
-        verify(containerRepository, never()).findAncestorClosure(any());
+        verify(hierarchy, never()).ancestorClosure(any());
     }
 
     @Test
@@ -172,7 +172,7 @@ class ContainerServiceTest {
         filters.add(ActionUnitSpec.GLOBAL_FILTER, "Warehouse", FilterDTO.FilterType.CONTAINS);
 
         when(containerRepository.findAll(any(Specification.class))).thenReturn(List.of(container));
-        when(containerRepository.findAncestorClosure(new Long[]{100L})).thenReturn(List.of(100L, 50L));
+        when(hierarchy.ancestorClosure(List.of(100L))).thenReturn(List.of(100L, 50L));
 
         Page<Container> containerPage = new PageImpl<>(List.of(container));
         when(containerRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(containerPage);
@@ -188,7 +188,7 @@ class ContainerServiceTest {
         assertTrue(filters.getMatchIds().contains(100L));
 
         verify(containerRepository).findAll(any(Specification.class));
-        verify(containerRepository).findAncestorClosure(new Long[]{100L});
+        verify(hierarchy).ancestorClosure(List.of(100L));
     }
 
     @Test
@@ -338,13 +338,18 @@ class ContainerServiceTest {
             spec.identifierSetter().accept(newContainer, generated.value());
             return java.util.Optional.of(generated);
         });
-        when(containerRepository.save(newContainer)).thenReturn(newContainer);
-        when(containerMapper.convert(newContainer)).thenReturn(savedDTO);
+        Container persisted = new Container();
+        persisted.setId(101L);
+        when(containerRepository.save(newContainer)).thenReturn(persisted);
+        when(containerMapper.convert(persisted)).thenReturn(savedDTO);
 
         ContainerDTO result = containerService.save(newContainerDTO);
 
         assertSame(savedDTO, result);
         assertSame(parent, newContainer.getParent());
+        // the parent is written on relation_link once the container has its id
+        verify(hierarchy).setParent(101L, 3L);
+        assertEquals(3L, result.getParentId());
         assertEquals(6, newContainer.getGeneratedNumber());
         assertEquals("CONT-006", newContainer.getIdentifier());
 
@@ -368,6 +373,10 @@ class ContainerServiceTest {
         when(containerRepository.existsByActionUnitIdAndIdentifier(7L, "CONT-006")).thenReturn(true);
         assertTrue(spec.identifierAlreadyUsed().test(newContainer, "CONT-006"));
 
+        assertRootContainerSpec(spec, actionUnit);
+    }
+
+    private static void assertRootContainerSpec(IdentifierGenerationSpec<Container> spec, ActionUnit actionUnit) {
         Container rootContainer = new Container();
         rootContainer.setActionUnit(actionUnit);
         assertNull(spec.typeId().apply(rootContainer));
@@ -538,23 +547,12 @@ class ContainerServiceTest {
     }
 
     @Test
-    void deleteById_alongside_unhooksTheChildrenOfTheSelectionOnly() {
+    void deleteById_alongside_asksTheGuardAboutTheSelectionAndDeletes() {
         fr.siamois.domain.models.actionunit.ActionUnit au = new fr.siamois.domain.models.actionunit.ActionUnit();
         au.setId(9L);
         Container target = new Container();
         target.setId(4L);
         target.setActionUnit(au);
-        Container selectedChild = new Container();
-        selectedChild.setId(5L);
-        selectedChild.setParent(target);
-        Container otherChild = new Container();
-        otherChild.setId(6L);
-        otherChild.setParent(target);
-        // Container's hashCode covers its parent and children: an identity set keeps the fixture finite.
-        java.util.Set<Container> children = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        children.add(selectedChild);
-        children.add(otherChild);
-        target.setChildren(children);
         when(containerRepository.findById(4L)).thenReturn(java.util.Optional.of(target));
         when(profilePermissionService.hasDeleteEntitiesPermission(any(), eq(9L))).thenReturn(true);
         java.util.Set<Long> selection = java.util.Set.of(4L, 5L);
@@ -562,8 +560,6 @@ class ContainerServiceTest {
         containerService.deleteById(4L, selection);
 
         verify(entityLinkGuard).requireNoLinks(fr.siamois.domain.services.EntityLinkGuard.Kind.CONTAINER, 4L, "le contenant", selection);
-        assertNull(selectedChild.getParent());
-        assertSame(target, otherChild.getParent());
         verify(containerRepository).delete(target);
     }
 
