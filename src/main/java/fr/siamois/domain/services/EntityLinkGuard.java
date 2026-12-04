@@ -70,18 +70,17 @@ public class EntityLinkGuard {
     private static final Map<Kind, List<Link>> LINKS = Map.of(
             Kind.RECORDING_UNIT, List.of(
                     // The hierarchy of the units is in relation_link too: this one link covers it.
-                    new Link("des fiches reliées (hiérarchie, stratigraphie ou autre relation)", PREFIX + "relation_link "
+                    new Link("des fiches reliées (hiérarchie, stratigraphie, phases ou autre relation)", PREFIX + "relation_link "
                             + "WHERE ((source_kind = 'RECORDING_UNIT' AND source_id = :id) "
                             + "OR (target_kind = 'RECORDING_UNIT' AND target_id = :id))",
                             "source_kind = 'RECORDING_UNIT' AND target_kind = 'RECORDING_UNIT' "
                                     + BOTH_ENDS_ALONGSIDE),
                     new Link(L_SPECIMENS, PREFIX + "specimen WHERE fk_recording_unit_id = :id"),
                     new Link(L_DOCUMENTS, PREFIX + "recording_unit_document WHERE fk_recording_unit_id = :id"),
-                    new Link(L_PHASES, PREFIX + "recording_unit_phase WHERE fk_recording_unit_id = :id"),
                     new Link(L_STUDIES, PREFIX + "study_recording_unit WHERE fk_recording_unit_id = :id")),
             Kind.SPECIMEN, List.of(
                     // The hierarchy of the finds is in relation_link too: this one link covers it.
-                    new Link("des fiches reliées (hiérarchie ou autre relation)", PREFIX + "relation_link "
+                    new Link("des fiches reliées (hiérarchie, phases ou autre relation)", PREFIX + "relation_link "
                             + "WHERE ((source_kind = 'SPECIMEN' AND source_id = :id) "
                             + "OR (target_kind = 'SPECIMEN' AND target_id = :id))",
                             "source_kind = 'SPECIMEN' AND target_kind = 'SPECIMEN' "
@@ -89,7 +88,6 @@ public class EntityLinkGuard {
                     new Link("des mouvements", PREFIX + "specimen_movement WHERE fk_specimen_id = :id"),
                     new Link(L_DOCUMENTS, PREFIX + "specimen_document WHERE fk_specimen_id = :id"),
                     new Link(L_CONTAINERS, PREFIX + "specimen_container WHERE fk_specimen_id = :id"),
-                    new Link(L_PHASES, PREFIX + "specimen_phase WHERE fk_specimen_id = :id"),
                     new Link(L_STUDIES, PREFIX + "study_specimen WHERE fk_specimen_id = :id")),
             Kind.SPATIAL_UNIT, List.of(
                     // The hierarchy of the places is in relation_link too: this one link covers it. The commune of a
@@ -115,8 +113,11 @@ public class EntityLinkGuard {
                     new Link(L_CONTAINERS, PREFIX + "container_document WHERE fk_document_id = :id"),
                     new Link(L_STUDIES, PREFIX + "study_document WHERE fk_document_id = :id")),
             Kind.PHASE, List.of(
-                    new Link(L_RECORDING_UNITS, PREFIX + "recording_unit_phase WHERE fk_phase_id = :id"),
-                    new Link(L_SPECIMENS, PREFIX + "specimen_phase WHERE fk_phase_id = :id"),
+                    // The recording units and the finds of a phase are in relation_link.
+                    new Link(L_RECORDING_UNITS, PREFIX + "relation_link "
+                            + "WHERE source_kind = 'PHASE' AND source_id = :id AND target_kind = 'RECORDING_UNIT'"),
+                    new Link(L_SPECIMENS, PREFIX + "relation_link "
+                            + "WHERE source_kind = 'PHASE' AND source_id = :id AND target_kind = 'SPECIMEN'"),
                     new Link(L_DOCUMENTS, PREFIX + "phase_document WHERE fk_phase_id = :id")),
             Kind.STUDY, List.of(
                     new Link(L_RECORDING_UNITS, PREFIX + "study_recording_unit WHERE fk_study_id = :id"),

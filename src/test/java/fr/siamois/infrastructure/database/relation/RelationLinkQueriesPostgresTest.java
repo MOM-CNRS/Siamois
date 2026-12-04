@@ -172,6 +172,39 @@ class RelationLinkQueriesPostgresTest {
     }
 
     @Test
+    void pairsReadTheLinksOfOneDefinitionBetweenTwoKinds() {
+        // the phase 10 contains the units 1 and 2, the phase 11 the unit 2; a link of another pair of kinds is left out
+        jdbc.update("INSERT INTO relation_link (fk_relation_definition_id, source_kind, source_id, target_kind, target_id, "
+                + "uncertain, simple, fk_institution_id) VALUES (?, 'PHASE', 10, 'RECORDING_UNIT', 1, false, true, ?), "
+                + "(?, 'PHASE', 10, 'RECORDING_UNIT', 2, false, true, ?), (?, 'PHASE', 11, 'RECORDING_UNIT', 2, false, true, ?), "
+                + "(?, 'PHASE', 10, 'SPECIMEN', 3, false, true, ?)", order, institution, order, institution, order, institution,
+                order, institution);
+
+        assertThat(tree.pairs(order, RelationEndKind.PHASE, UE, List.of(2L), true))
+                .extracting(r -> ((Number) r[1]).longValue()).containsExactlyInAnyOrder(10L, 11L);
+        assertThat(tree.pairs(order, RelationEndKind.PHASE, UE, List.of(10L), false))
+                .extracting(r -> ((Number) r[1]).longValue()).containsExactlyInAnyOrder(1L, 2L);
+        assertThat(tree.pairs(order, RelationEndKind.PHASE, UE, List.of(), true)).isEmpty();
+        assertThat(tree.pairLinkIds(order, RelationEndKind.PHASE, UE, 2L, true)).hasSize(2);
+        assertThat(tree.pairLinkIds(order, RelationEndKind.PHASE, UE, 10L, false)).hasSize(2);
+    }
+
+    @Test
+    void theImportReplacesTheParentsOfAChildAndKeepsTheOthers() {
+        tree.replaceParentsUnchecked(order, RelationEndKind.PHASE, UE, 1L, List.of(10L, 11L), institution, project);
+        tree.replaceParentsUnchecked(order, RelationEndKind.PHASE, UE, 2L, List.of(10L), institution, project);
+        // the unit 1 now only has the phase 12, whatever the same call said before
+        tree.replaceParentsUnchecked(order, RelationEndKind.PHASE, UE, 1L, List.of(12L), institution, project);
+
+        assertThat(tree.pairs(order, RelationEndKind.PHASE, UE, List.of(1L), true))
+                .extracting(r -> ((Number) r[1]).longValue()).containsExactly(12L);
+        assertThat(tree.pairs(order, RelationEndKind.PHASE, UE, List.of(2L), true))
+                .extracting(r -> ((Number) r[1]).longValue()).containsExactly(10L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM relation_link WHERE fk_action_unit_id = ?", Integer.class, project))
+                .isEqualTo(2);
+    }
+
+    @Test
     void certainOnlyDoesNotFollowUncertainLinks() {
         link(order, 1, 2, true);
         link(order, 2, 3, false);

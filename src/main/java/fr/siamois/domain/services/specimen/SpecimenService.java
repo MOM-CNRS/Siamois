@@ -59,6 +59,7 @@ public class SpecimenService implements ArkEntityService {
 
     private final EntityLinkGuard entityLinkGuard;
     private final SpecimenHierarchy hierarchy;
+    private final fr.siamois.domain.services.PhaseLinks phaseLinks;
 
     private final SpecimenRepository specimenRepository;
     private final CustomFieldAnswerService customFieldAnswerService;
@@ -108,6 +109,16 @@ public class SpecimenService implements ArkEntityService {
         requireAllExist(incomingIds, "Child");
         if (managedSpecimen.getId() == null) return; // not persisted: no link yet
         hierarchy.setChildren(managedSpecimen.getId(), incomingIds);
+    }
+
+    /** The phases of the find, on relation_link: made exactly the incoming ones once the find has its id. */
+    private void setupPhases(Specimen specimen, Specimen savedSpecimen) {
+        if (savedSpecimen.getId() == null) return;
+        Set<Long> phaseIds = specimen.getPhases() == null ? Set.of() : specimen.getPhases().stream()
+                .filter(p -> p != null && p.getId() != null)
+                .map(fr.siamois.domain.models.phase.Phase::getId)
+                .collect(java.util.stream.Collectors.toSet());
+        phaseLinks.specimens().setParents(savedSpecimen.getId(), phaseIds);
     }
 
     private void setupParents(Specimen specimen, Specimen managedSpecimen) {
@@ -229,12 +240,12 @@ public class SpecimenService implements ArkEntityService {
         synchronizeCollection(managedSpecimen.getMaterialClass(), resolveConcepts(specimen.getMaterialClass()));
         synchronizeCollection(managedSpecimen.getMaterial(), resolveConcepts(specimen.getMaterial()));
         synchronizeCollection(managedSpecimen.getContainers(), specimen.getContainers());
-        synchronizeCollection(managedSpecimen.getPhases(), specimen.getPhases());
 
         // Sauvegarder l'entité Specimen
         Specimen savedSpecimen = specimenRepository.save(managedSpecimen);
 
         // The hierarchy lives on relation_link: written once the find has its id
+        setupPhases(specimen, savedSpecimen);
         setupParents(specimen, savedSpecimen);
         setupChilds(specimen, savedSpecimen);
 
@@ -864,7 +875,7 @@ public class SpecimenService implements ArkEntityService {
         Specimen copy = requireSpecimenEntity(copyId);
         hierarchy.setParents(copyId, hierarchy.parentIdsOf(sourceId));
         copy.getContainers().addAll(source.getContainers());
-        copy.getPhases().addAll(source.getPhases());
+        phaseLinks.specimens().setParents(copyId, phaseLinks.specimens().parentIdsOf(sourceId));
         specimenRepository.save(copy);
     }
 

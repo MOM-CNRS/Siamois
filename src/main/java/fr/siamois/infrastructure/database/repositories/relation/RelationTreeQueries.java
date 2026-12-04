@@ -125,4 +125,59 @@ public class RelationTreeQueries {
                 .setParameter("def", definitionIds).setParameter("kind", kind.name()).setParameter("id", id)
                 .setParameter("ids", ids).getSingleResult()).longValue();
     }
+
+    /**
+     * {@code [ownerId, otherEndId]} of the links of a definition between two kinds of record, for several owners at once:
+     * the owner is the target (the child) or the source (the parent).
+     */
+    @SuppressWarnings("unchecked")
+    public List<Object[]> pairs(long definitionId, RelationEndKind sourceKind, RelationEndKind targetKind,
+                                Collection<Long> ownerIds, boolean ownerIsTarget) {
+        if (ownerIds.isEmpty()) return List.of();
+        String sql = ownerIsTarget
+                ? "SELECT DISTINCT l.target_id, l.source_id FROM relation_link l WHERE l.fk_relation_definition_id = :def "
+                  + "AND l.source_kind = :sourceKind AND l.target_kind = :targetKind AND l.target_id IN (:ids)"
+                : "SELECT DISTINCT l.source_id, l.target_id FROM relation_link l WHERE l.fk_relation_definition_id = :def "
+                  + "AND l.source_kind = :sourceKind AND l.target_kind = :targetKind AND l.source_id IN (:ids)";
+        return entityManager.createNativeQuery(sql).setParameter("def", definitionId)
+                .setParameter("sourceKind", sourceKind.name()).setParameter("targetKind", targetKind.name())
+                .setParameter("ids", ownerIds).getResultList();
+    }
+
+    /** {@code [linkId, otherEndId]} of the links of one owner on a definition between two kinds of record. */
+    @SuppressWarnings("unchecked")
+    public List<Object[]> pairLinkIds(long definitionId, RelationEndKind sourceKind, RelationEndKind targetKind,
+                                      long ownerId, boolean ownerIsTarget) {
+        String sql = ownerIsTarget
+                ? "SELECT l.relation_link_id, l.source_id FROM relation_link l WHERE l.fk_relation_definition_id = :def "
+                  + "AND l.source_kind = :sourceKind AND l.target_kind = :targetKind AND l.target_id = :id"
+                : "SELECT l.relation_link_id, l.target_id FROM relation_link l WHERE l.fk_relation_definition_id = :def "
+                  + "AND l.source_kind = :sourceKind AND l.target_kind = :targetKind AND l.source_id = :id";
+        return entityManager.createNativeQuery(sql).setParameter("def", definitionId)
+                .setParameter("sourceKind", sourceKind.name()).setParameter("targetKind", targetKind.name())
+                .setParameter("id", ownerId).getResultList();
+    }
+
+    /**
+     * Makes the parents of one child exactly {@code parentIds} on a definition between two kinds of record, without the
+     * checks of {@code RelationLinkService.apply}: for the import, which the caller does not go through. The links
+     * carry the institution and the project of the child.
+     */
+    public void replaceParentsUnchecked(long definitionId, RelationEndKind sourceKind, RelationEndKind targetKind,
+                                        long childId, Collection<Long> parentIds, long institutionId, Long projectId) {
+        entityManager.createNativeQuery("DELETE FROM relation_link WHERE fk_relation_definition_id = :def "
+                        + "AND source_kind = :sourceKind AND target_kind = :targetKind AND target_id = :child")
+                .setParameter("def", definitionId).setParameter("sourceKind", sourceKind.name())
+                .setParameter("targetKind", targetKind.name()).setParameter("child", childId).executeUpdate();
+        for (Long parentId : parentIds) {
+            entityManager.createNativeQuery("INSERT INTO relation_link (fk_relation_definition_id, fk_institution_id, "
+                            + "fk_action_unit_id, source_kind, source_id, target_kind, target_id, uncertain, simple) "
+                            + "VALUES (:def, :institution, :project, :sourceKind, :parent, :targetKind, :child, false, true) "
+                            + "ON CONFLICT DO NOTHING")
+                    .setParameter("def", definitionId).setParameter("institution", institutionId)
+                    .setParameter("project", projectId).setParameter("sourceKind", sourceKind.name())
+                    .setParameter("parent", parentId).setParameter("targetKind", targetKind.name())
+                    .setParameter("child", childId).executeUpdate();
+        }
+    }
 }

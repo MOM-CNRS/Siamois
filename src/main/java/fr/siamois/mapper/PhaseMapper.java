@@ -18,6 +18,5 @@ public interface PhaseMapper extends Converter<Phase, PhaseDTO> {
 
     @InheritInverseConfiguration
     @DelegatingConverter
-    @Mapping(target = "recordingUnits", ignore = true)
     Phase invertConvert(PhaseDTO phaseDTO);
 }

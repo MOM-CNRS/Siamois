@@ -70,6 +70,10 @@ class FieldQueryServiceQueryTest {
     void setUp() {
         service = new FieldQueryService(customFields, entityManager);
         when(entityManager.getMetamodel()).thenReturn(metamodel);
+        // by default no relation definition uses a field: a system field that is no property cannot be queried
+        TypedQuery<RelationDefinition> noDefinition = mock(TypedQuery.class, RETURNS_SELF);
+        lenient().when(noDefinition.getResultStream()).thenAnswer(inv -> java.util.stream.Stream.empty());
+        lenient().when(entityManager.createQuery(anyString(), eq(RelationDefinition.class))).thenReturn(noDefinition);
         when(metamodel.managedType(any(Class.class))).thenAnswer(inv -> {
             ManagedType<?> type = managed.get(inv.getArgument(0));
             if (type == null) throw new IllegalArgumentException("not managed");

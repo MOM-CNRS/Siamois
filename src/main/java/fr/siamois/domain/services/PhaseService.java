@@ -37,9 +37,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -61,6 +59,7 @@ public class PhaseService {
     private final EntityIdentifierGenerator identifierGenerator;
     private final ProfilePermissionService profilePermissionService;
     private final RecordingUnitRepository recordingUnitRepository;
+    private final PhaseLinks phaseLinks;
     private final RecordingUnitSummaryMapper recordingUnitSummaryMapper;
 
     private Specification<Phase> userFilterSpecs(FilterDTO filters) {
@@ -178,43 +177,21 @@ public class PhaseService {
     }
 
     /**
-     * Makes the phase's recording units exactly {@code wanted}. The relation is owned by
-     * {@link RecordingUnit#getPhases()}, so it is written on each recording unit added or removed.
-     * A recording unit of another project is refused.
+     * Makes the phase's recording units exactly {@code wanted}, on relation_link. A recording unit of another project
+     * is refused.
      */
     private void synchronizeRecordingUnits(Phase phase, Set<RecordingUnitSummaryDTO> wanted) {
-        Long phaseId = phase.getId();
         Long projectId = phase.getActionUnit().getId();
         Set<Long> wantedIds = wanted.stream()
                 .map(RecordingUnitSummaryDTO::getId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
-
-        List<RecordingUnit> changed = new ArrayList<>();
-        Set<Long> alreadyLinkedIds = new HashSet<>();
-        for (RecordingUnit linked : recordingUnitRepository.findAll(RecordingUnitSpec.inPhase(phaseId))) {
-            if (wantedIds.contains(linked.getId())) {
-                alreadyLinkedIds.add(linked.getId());
-            } else if (linked.getPhases().removeIf(p -> Objects.equals(p.getId(), phaseId))) {
-                changed.add(linked);
+        for (RecordingUnit added : recordingUnitRepository.findAllById(wantedIds)) {
+            if (added.getActionUnit() == null || !Objects.equals(added.getActionUnit().getId(), projectId)) {
+                throw new IllegalArgumentException("Recording unit " + added.getId() + " is not in the phase's project");
             }
         }
-
-        Set<Long> toLinkIds = new HashSet<>(wantedIds);
-        toLinkIds.removeAll(alreadyLinkedIds);
-        if (!toLinkIds.isEmpty()) {
-            for (RecordingUnit added : recordingUnitRepository.findAllById(toLinkIds)) {
-                if (added.getActionUnit() == null || !Objects.equals(added.getActionUnit().getId(), projectId)) {
-                    throw new IllegalArgumentException("Recording unit " + added.getId() + " is not in the phase's project");
-                }
-                added.getPhases().add(phase);
-                changed.add(added);
-            }
-        }
-
-        if (!changed.isEmpty()) {
-            recordingUnitRepository.saveAll(changed);
-        }
+        phaseLinks.recordingUnits().setChildren(phase.getId(), wantedIds);
     }
 
     /**

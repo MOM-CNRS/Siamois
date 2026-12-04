@@ -41,6 +41,25 @@ public final class RelationLinkSpecs {
         return sub;
     }
 
+    /**
+     * Rows linked, on a relation between two kinds of record, to the record {@code otherId} at the other end: the rows
+     * are the children (rowIsChild) of the parent {@code otherId}, or the parents of the child {@code otherId}.
+     */
+    @NonNull
+    public static <E> Specification<E> linkedTo(java.util.function.Supplier<java.util.Collection<Long>> definitionIds,
+                                                RelationEndKind parentKind, RelationEndKind childKind, boolean rowIsChild, long otherId) {
+        return (root, query, cb) -> {
+            Subquery<Long> sub = query.subquery(Long.class);
+            Root<RelationLink> l = sub.from(RelationLink.class);
+            String rowId = rowIsChild ? TARGET_ID : SOURCE_ID;
+            String otherIdAttribute = rowIsChild ? SOURCE_ID : TARGET_ID;
+            sub.select(l.get("id")).where(cb.and(l.get(DEFINITION).get("id").in(definitionIds.get()),
+                    cb.equal(l.get(SOURCE_KIND), parentKind), cb.equal(l.get(TARGET_KIND), childKind),
+                    cb.equal(l.get(rowId), root.get("id")), cb.equal(l.get(otherIdAttribute), otherId)));
+            return cb.exists(sub);
+        };
+    }
+
     /** Rows that have {@code parentId} as a parent. */
     @NonNull
     public static <E> Specification<E> hasParent(java.util.function.Supplier<java.util.Collection<Long>> definitionIds, RelationEndKind kind, long parentId) {
