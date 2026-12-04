@@ -429,7 +429,6 @@ public class SpatialUnit extends TraceableEntity implements ArkEntity {
             .concept(PARCEL_NUMBER_CONCEPT)
             .build();
 
-    /** The place's geometry, shown and edited as WKT (a MultiPolygon). */
     /**
      * The commune of a parcel or of an address: its parent on the commune hierarchy (a relation of its own, source =
      * the commune). Only this side is a field of a form; the commune's side (-219, "communeChildren") is placed nowhere.
@@ -463,6 +462,7 @@ public class SpatialUnit extends TraceableEntity implements ArkEntity {
             .valueBinding("children")
             .build();
 
+    /** The place's geometry, shown and edited as WKT (a MultiPolygon). */
     @Transient
     @JsonIgnore
     public static final CustomFieldGeometry GEOM_FIELD = CustomFieldGeometry.of(-210L, GEOM_CONCEPT);

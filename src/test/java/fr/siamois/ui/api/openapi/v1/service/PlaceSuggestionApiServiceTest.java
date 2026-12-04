@@ -336,7 +336,7 @@ class PlaceSuggestionApiServiceTest {
     }
 
     @Test
-    void fromSuggestion_existingAddress_isLinkedToItsCommuneToo() throws Exception {
+    void fromSuggestion_existingAddress_isLinkedToItsCommuneToo() {
         stubAllowedCreation();
         when(geoplat.draftOf(any())).thenReturn(addressDraft());
         when(spatialUnitService.findExistingForSuggestion(any(), any(), any(), any()))
