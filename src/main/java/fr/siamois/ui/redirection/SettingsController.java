@@ -14,6 +14,7 @@ import fr.siamois.ui.bean.SessionSettingsBean;
 import fr.siamois.ui.bean.settings.InstitutionListSettingsBean;
 import fr.siamois.ui.bean.settings.administration.ApplicationMembersListBean;
 import fr.siamois.ui.bean.settings.exporttemplate.ExportTemplatesSettingsBean;
+import fr.siamois.ui.bean.settings.importtemplate.ImportTemplatesSettingsBean;
 import fr.siamois.ui.bean.settings.project.ProjectDetailsBean;
 import fr.siamois.ui.bean.settings.project.ProjectListBean;
 import fr.siamois.ui.bean.settings.project.ProjectTableFieldSettingsBean;
@@ -37,6 +38,7 @@ public class SettingsController {
     private final PersonService personService;
     private final PersonMapper personMapper;
     private final ExportTemplatesSettingsBean exportTemplatesSettingsBean;
+    private final ImportTemplatesSettingsBean importTemplatesSettingsBean;
     private final ProjectDetailsBean projectDetailsBean;
     private final ProjectTableFieldSettingsBean projectTableFieldSettingsBean;
     private final ActionUnitService actionUnitService;
@@ -51,6 +53,7 @@ public class SettingsController {
                                PersonService personService,
                                PersonMapper personMapper,
                                ExportTemplatesSettingsBean exportTemplatesSettingsBean,
+                               ImportTemplatesSettingsBean importTemplatesSettingsBean,
                                ProjectDetailsBean projectDetailsBean,
                                ProjectTableFieldSettingsBean projectTableFieldSettingsBean,
                                ActionUnitService actionUnitService) {
@@ -58,6 +61,7 @@ public class SettingsController {
         this.projectTableFieldSettingsBean = projectTableFieldSettingsBean;
         this.actionUnitService = actionUnitService;
         this.exportTemplatesSettingsBean = exportTemplatesSettingsBean;
+        this.importTemplatesSettingsBean = importTemplatesSettingsBean;
         this.navBean = navBean;
         this.institutionListSettingsBean = institutionListSettingsBean;
         this.applicationMembersListBean = applicationMembersListBean;
@@ -111,6 +115,16 @@ public class SettingsController {
         navBean.setApplicationMode(NavBean.ApplicationMode.SETTINGS);
         exportTemplatesSettingsBean.init();
         return "forward:/pages/settings/exportTemplates.xhtml";
+    }
+
+    @GetMapping("/settings/import-templates")
+    public String goToImportTemplatesSettings() {
+        if (!profilePermissionService.canViewInstitutionData(sessionSettingsBean.getUserInfo().getUser(), sessionSettingsBean.getSelectedInstitution())) {
+            throw new ForbiddenException();
+        }
+        navBean.setApplicationMode(NavBean.ApplicationMode.SETTINGS);
+        importTemplatesSettingsBean.init();
+        return "forward:/pages/settings/importTemplates.xhtml";
     }
 
     @GetMapping("/settings/organisation")
