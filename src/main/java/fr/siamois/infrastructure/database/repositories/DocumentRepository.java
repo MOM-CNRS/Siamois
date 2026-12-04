@@ -28,27 +28,42 @@ public interface DocumentRepository extends CrudRepository<Document, Long>, Revi
 
     @Query(
             nativeQuery = true,
-            value = "SELECT d.* FROM siamois_document d " +
+            value = "SELECT d.document_id FROM siamois_document d " +
                     "JOIN spatial_unit_document sud ON d.document_id = sud.fk_document_id " +
                     "WHERE sud.fk_spatial_unit_id = :spatialUnitId"
     )
-    List<Document> findDocumentsBySpatialUnit(Long spatialUnitId);
+    List<Long> findDocumentIdsBySpatialUnit(Long spatialUnitId);
+
+    /** The documents, read as entities (a native query cannot hydrate the storage place, which is read on relation_link). */
+    default List<Document> findDocumentsBySpatialUnit(Long spatialUnitId) {
+        return java.util.stream.StreamSupport.stream(findAllById(findDocumentIdsBySpatialUnit(spatialUnitId)).spliterator(), false).toList();
+    }
 
     @Query(
             nativeQuery = true,
-            value = "SELECT d.* FROM siamois_document d " +
+            value = "SELECT d.document_id FROM siamois_document d " +
                     "JOIN recording_unit_document sud ON d.document_id = sud.fk_document_id " +
                     "WHERE sud.fk_recording_unit_id = :recordingUnitId"
     )
-    List<Document> findDocumentsByRecordingUnit(Long recordingUnitId);
+    List<Long> findDocumentIdsByRecordingUnit(Long recordingUnitId);
+
+    /** The documents, read as entities (a native query cannot hydrate the storage place, which is read on relation_link). */
+    default List<Document> findDocumentsByRecordingUnit(Long recordingUnitId) {
+        return java.util.stream.StreamSupport.stream(findAllById(findDocumentIdsByRecordingUnit(recordingUnitId)).spliterator(), false).toList();
+    }
 
     @Query(
             nativeQuery = true,
-            value = "SELECT d.* FROM siamois_document d " +
+            value = "SELECT d.document_id FROM siamois_document d " +
                     "JOIN specimen_document sud ON d.document_id = sud.fk_document_id " +
                     "WHERE sud.fk_specimen_id = :specimenId"
     )
-    List<Document> findDocumentsBySpecimen(Long specimenId);
+    List<Long> findDocumentIdsBySpecimen(Long specimenId);
+
+    /** The documents, read as entities (a native query cannot hydrate the storage place, which is read on relation_link). */
+    default List<Document> findDocumentsBySpecimen(Long specimenId) {
+        return java.util.stream.StreamSupport.stream(findAllById(findDocumentIdsBySpecimen(specimenId)).spliterator(), false).toList();
+    }
 
     @Transactional
     @Modifying

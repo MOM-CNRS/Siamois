@@ -213,8 +213,12 @@ public class Document extends TraceableEntity implements ArkEntity {
     protected Integer itemCount;
 
     /** Where the document is kept when it is not physically handed over to the State (prints and impressions): a place of the institution. */
+    // Read from relation_link (PlaceLinks writes it): a formula, so that every query on the place keeps working.
     @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "fk_storage_place")
+    @org.hibernate.annotations.JoinFormula(referencedColumnName = "spatial_unit_id", value =
+            "(SELECT l.target_id FROM relation_link l JOIN relation_definition d ON d.relation_definition_id = l.fk_relation_definition_id "
+            + "WHERE d.fk_source_field_id = -729 AND l.source_kind = 'DOCUMENT' AND l.source_id = document_id AND l.target_kind = 'SPATIAL_UNIT' LIMIT 1)")
+    @org.hibernate.envers.NotAudited
     protected SpatialUnit storagePlace;
 
     /** Casts: owner, number of copies, dimensions and conservation conditions. */

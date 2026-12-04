@@ -65,7 +65,7 @@ public interface SpecimenRepository extends JpaRepository<Specimen, Long>, Revis
                     "    FROM label l " +
                     ") " +
                     "SELECT " +
-                    "    s.*, " +
+                    "    s.*, " + Specimen.STORAGE_PLACE_COLUMN + ", " +
                     "    rl.label_value AS c_label " +
                     "FROM specimen s " +
                     "LEFT JOIN concept c ON s.fk_specimen_type = c.concept_id " +
@@ -136,7 +136,7 @@ public interface SpecimenRepository extends JpaRepository<Specimen, Long>, Revis
                     "    FROM label l " +
                     ") " +
                     "SELECT " +
-                    "    s.*, " +
+                    "    s.*, " + Specimen.STORAGE_PLACE_COLUMN + ", " +
                     "    rl.label_value AS c_label " +
                     "FROM specimen s " +
                     "LEFT JOIN concept c ON s.fk_specimen_type = c.concept_id " +
@@ -206,7 +206,7 @@ public interface SpecimenRepository extends JpaRepository<Specimen, Long>, Revis
                     "    FROM label l " +
                     ") " +
                     "SELECT " +
-                    "    s.*, " +
+                    "    s.*, " + Specimen.STORAGE_PLACE_COLUMN + ", " +
                     "    rl.label_value AS c_label " +
                     "FROM specimen s " +
                     "LEFT JOIN concept c ON s.fk_specimen_type = c.concept_id " +
@@ -253,7 +253,7 @@ public interface SpecimenRepository extends JpaRepository<Specimen, Long>, Revis
 
 
     @Query(
-            value = "SELECT s.* " +
+            value = "SELECT s.specimen_id " +
                     "FROM specimen s " +
                     "JOIN relation_link ol ON ol.target_kind = 'SPECIMEN' AND ol.target_id = s.specimen_id AND ol.source_kind = 'RECORDING_UNIT' " +
                     "AND ol.fk_relation_definition_id = (SELECT d.relation_definition_id FROM relation_definition d WHERE d.fk_source_field_id = -326) " +
@@ -265,12 +265,24 @@ public interface SpecimenRepository extends JpaRepository<Specimen, Long>, Revis
                     "AND au.full_identifier = :actionUnitFullIdentifier",
             nativeQuery = true
     )
-    Optional<Specimen> findByFullIdentifierAndInstitutionIdAndRecordingUnitFullIdentifierAndActionUnitFullIdentifier(
+    Optional<Long> findIdByFullIdentifierAndInstitutionIdAndRecordingUnitFullIdentifierAndActionUnitFullIdentifier(
             @Param("fullIdentifier") String fullIdentifier,
             @Param("institutionId") Long institutionId,
             @Param("recordingUnitFullIdentifier") String recordingUnitFullIdentifier,
             @Param("actionUnitFullIdentifier") String actionUnitFullIdentifier
     );
+
+    /** The find, read as an entity (a native query cannot hydrate the storage place, which is read on relation_link). */
+    default Optional<Specimen> findByFullIdentifierAndInstitutionIdAndRecordingUnitFullIdentifierAndActionUnitFullIdentifier(
+
+            String fullIdentifier,
+            Long institutionId,
+            String recordingUnitFullIdentifier,
+            String actionUnitFullIdentifier
+    ) {
+        return findIdByFullIdentifierAndInstitutionIdAndRecordingUnitFullIdentifierAndActionUnitFullIdentifier(
+                fullIdentifier, institutionId, recordingUnitFullIdentifier, actionUnitFullIdentifier).flatMap(this::findById);
+    }
 
     /**
      * Bulk variant of {@link #findByFullIdentifierAndInstitutionIdAndRecordingUnitFullIdentifierAndActionUnitFullIdentifier} —
@@ -291,17 +303,21 @@ public interface SpecimenRepository extends JpaRepository<Specimen, Long>, Revis
 
 
     @Query(
-            value = "SELECT s.* FROM specimen s " +
+            value = "SELECT s.specimen_id FROM specimen s " +
                     "JOIN institution i ON s.fk_institution_id = i.institution_id " +
                     "WHERE s.full_identifier = :fullIdentifier " +
                     "AND i.institution_id IN :institutionIds " +
                     "LIMIT 1",
             nativeQuery = true
     )
-    Optional<Specimen> findFirstByFullIdentifierAndInstitutionIdIn(
+    Optional<Long> findFirstIdByFullIdentifierAndInstitutionIdIn(
             @Param("fullIdentifier") String fullIdentifier,
             @Param("institutionIds") Set<Long> institutionIds
     );
+
+    default Optional<Specimen> findFirstByFullIdentifierAndInstitutionIdIn(String fullIdentifier, Set<Long> institutionIds) {
+        return findFirstIdByFullIdentifierAndInstitutionIdIn(fullIdentifier, institutionIds).flatMap(this::findById);
+    }
 
     @Query(
             value = "SELECT COUNT(*) FROM specimen s "+
@@ -316,21 +332,37 @@ public interface SpecimenRepository extends JpaRepository<Specimen, Long>, Revis
             + "AND l.fk_relation_definition_id = (SELECT d.relation_definition_id FROM relation_definition d "
             + "WHERE d.fk_source_field_id = -326) ";
 
-    @Query(nativeQuery = true, value = "SELECT s.* " + IN_UNIT
+    @Query(nativeQuery = true, value = "SELECT s.specimen_id " + IN_UNIT
             + "WHERE s.creation_time > :createdAt ORDER BY s.creation_time ASC LIMIT 1")
-    Optional<Specimen> findFirstInRecordingUnitCreatedAfter(@Param("recordingUnitId") Long recordingUnitId,
+    Optional<Long> findFirstIdInRecordingUnitCreatedAfter(@Param("recordingUnitId") Long recordingUnitId,
                                                             @Param("createdAt") OffsetDateTime createdAt);
 
-    @Query(nativeQuery = true, value = "SELECT s.* " + IN_UNIT
+    default Optional<Specimen> findFirstInRecordingUnitCreatedAfter(Long recordingUnitId, OffsetDateTime createdAt) {
+        return findFirstIdInRecordingUnitCreatedAfter(recordingUnitId, createdAt).flatMap(this::findById);
+    }
+
+    @Query(nativeQuery = true, value = "SELECT s.specimen_id " + IN_UNIT
             + "WHERE s.creation_time < :createdAt ORDER BY s.creation_time DESC LIMIT 1")
-    Optional<Specimen> findFirstInRecordingUnitCreatedBefore(@Param("recordingUnitId") Long recordingUnitId,
+    Optional<Long> findFirstIdInRecordingUnitCreatedBefore(@Param("recordingUnitId") Long recordingUnitId,
                                                              @Param("createdAt") OffsetDateTime createdAt);
 
-    @Query(nativeQuery = true, value = "SELECT s.* " + IN_UNIT + "ORDER BY s.creation_time ASC LIMIT 1")
-    Optional<Specimen> findOldestInRecordingUnit(@Param("recordingUnitId") Long recordingUnitId);
+    default Optional<Specimen> findFirstInRecordingUnitCreatedBefore(Long recordingUnitId, OffsetDateTime createdAt) {
+        return findFirstIdInRecordingUnitCreatedBefore(recordingUnitId, createdAt).flatMap(this::findById);
+    }
 
-    @Query(nativeQuery = true, value = "SELECT s.* " + IN_UNIT + "ORDER BY s.creation_time DESC LIMIT 1")
-    Optional<Specimen> findNewestInRecordingUnit(@Param("recordingUnitId") Long recordingUnitId);
+    @Query(nativeQuery = true, value = "SELECT s.specimen_id " + IN_UNIT + "ORDER BY s.creation_time ASC LIMIT 1")
+    Optional<Long> findOldestIdInRecordingUnit(@Param("recordingUnitId") Long recordingUnitId);
+
+    default Optional<Specimen> findOldestInRecordingUnit(Long recordingUnitId) {
+        return findOldestIdInRecordingUnit(recordingUnitId).flatMap(this::findById);
+    }
+
+    @Query(nativeQuery = true, value = "SELECT s.specimen_id " + IN_UNIT + "ORDER BY s.creation_time DESC LIMIT 1")
+    Optional<Long> findNewestIdInRecordingUnit(@Param("recordingUnitId") Long recordingUnitId);
+
+    default Optional<Specimen> findNewestInRecordingUnit(Long recordingUnitId) {
+        return findNewestIdInRecordingUnit(recordingUnitId).flatMap(this::findById);
+    }
 
     @Query("SELECT s FROM Specimen s WHERE s.actionUnit.id = :actionUnitId")
     List<Specimen> findFirst10ByActionUnitId(@Param("actionUnitId") Long actionUnitId);

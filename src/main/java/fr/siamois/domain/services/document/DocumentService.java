@@ -80,6 +80,7 @@ public class DocumentService implements ArkEntityService {
     private final DocumentStorage documentStorage;
     private final Collection<FileCompressor> fileCompressors;
     private final fr.siamois.domain.services.EntityLinkGuard entityLinkGuard;
+    private final fr.siamois.domain.services.PlaceLinks placeLinks;
 
 
 
@@ -312,12 +313,23 @@ public class DocumentService implements ArkEntityService {
 
     /** Persists the document, giving it its final identifier when it only had a provisional one. */
     private Document persist(Document document) {
+        fr.siamois.domain.models.spatialunit.SpatialUnit storagePlace = document.getStoragePlace();
         Document saved = documentRepository.save(document);
         if (saved.getIdentifier() != null && saved.getIdentifier().startsWith(PENDING_IDENTIFIER_PREFIX)) {
             saved.setIdentifier("DOC-" + saved.getId());
             saved = documentRepository.save(saved);
         }
+        writeStoragePlace(saved, storagePlace);
         return saved;
+    }
+
+    /** The place where a saved document is kept, on relation_link (none when null). */
+    private void writeStoragePlace(Document saved, fr.siamois.domain.models.spatialunit.SpatialUnit place) {
+        if (saved.getId() == null || saved.getCreatedByInstitution() == null
+                || saved.getCreatedByInstitution().getId() == null) return;
+        placeLinks.setDocumentStorage(saved.getId(), place == null ? null : place.getId(),
+                saved.getCreatedByInstitution().getId(), saved.getActionUnit() == null ? null : saved.getActionUnit().getId());
+        saved.setStoragePlace(place);
     }
 
     /**

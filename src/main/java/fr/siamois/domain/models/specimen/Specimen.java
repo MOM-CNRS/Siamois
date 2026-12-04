@@ -280,9 +280,20 @@ public class Specimen extends TraceableEntity implements ArkEntity {
     @JoinColumn(name = "fk_sampling_nature")
     protected Concept samplingNature;
 
-    /** Where the find is kept when it is not physically handed over to the State: a place of the institution. */
+    /**
+     * Where the find is kept when it is not physically handed over to the State: a place of the institution. Read on
+     * relation_link through a function. A native query that returns finds adds
+     * {@code STORAGE_PLACE_COLUMN} to its columns: Hibernate looks the formula up by its text, where it puts its own
+     * table placeholder in front of the column.
+     */
+    public static final String STORAGE_PLACE_FORMULA = "public.specimen_storage_place(specimen_id)";
+    public static final String STORAGE_PLACE_COLUMN = "public.specimen_storage_place(s.specimen_id) AS "
+            + "\"public.specimen_storage_place($PlaceHolder$.specimen_id)\"";
+
+    // Read from relation_link (PlaceLinks writes it): a formula, so that every query on the place keeps working.
     @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "fk_storage_place")
+    @org.hibernate.annotations.JoinFormula(referencedColumnName = "spatial_unit_id", value = STORAGE_PLACE_FORMULA)
+    @org.hibernate.envers.NotAudited
     protected SpatialUnit storagePlace;
 
     @Override

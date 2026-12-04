@@ -63,6 +63,7 @@ public class SpecimenService implements ArkEntityService {
     private final SpecimenHierarchy hierarchy;
     private final fr.siamois.domain.services.PhaseLinks phaseLinks;
     private final fr.siamois.domain.services.SpecimenOriginLinks originLinks;
+    private final fr.siamois.domain.services.PlaceLinks placeLinks;
     private final fr.siamois.domain.services.ContainerSpecimenLinks containerLinks;
     private final fr.siamois.infrastructure.database.repositories.PhaseRepository phaseRepository;
     private final fr.siamois.mapper.PhaseMapper phaseMapper;
@@ -252,6 +253,15 @@ public class SpecimenService implements ArkEntityService {
         return saved;
     }
 
+    /** The place where a saved find is kept, on relation_link (none when null). */
+    private void writeStoragePlace(Specimen saved, fr.siamois.domain.models.spatialunit.SpatialUnit place) {
+        if (saved.getId() == null || saved.getCreatedByInstitution() == null
+                || saved.getCreatedByInstitution().getId() == null) return;
+        placeLinks.setSpecimenStorage(saved.getId(), place == null ? null : place.getId(),
+                saved.getCreatedByInstitution().getId(), saved.getActionUnit() == null ? null : saved.getActionUnit().getId());
+        saved.setStoragePlace(place);
+    }
+
     /**
      * Saves a specimen to the repository.
      *
@@ -275,6 +285,7 @@ public class SpecimenService implements ArkEntityService {
 
         // The hierarchy lives on relation_link: written once the find has its id
         setupOrigin(specimen, savedSpecimen);
+        writeStoragePlace(savedSpecimen, specimen.getStoragePlace());
         setupPhases(specimen, savedSpecimen);
         setupContainers(specimen, savedSpecimen);
         setupParents(specimen, savedSpecimen);
@@ -426,6 +437,7 @@ public class SpecimenService implements ArkEntityService {
         Specimen specimen = specimenMapper.invertConvert((SpecimenDTO) abstractEntityDTO);
         Specimen saved = specimenRepository.save(specimen);
         setupOrigin(specimen, saved);
+        writeStoragePlace(saved, specimen.getStoragePlace());
         return toDto(saved);
     }
 

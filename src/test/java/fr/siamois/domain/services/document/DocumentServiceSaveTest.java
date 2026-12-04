@@ -68,12 +68,13 @@ class DocumentServiceSaveTest {
     private ActionUnit project;
 
     private final fr.siamois.domain.services.EntityLinkGuard entityLinkGuard = mock(fr.siamois.domain.services.EntityLinkGuard.class);
+    private final fr.siamois.domain.services.PlaceLinks placeLinks = mock(fr.siamois.domain.services.PlaceLinks.class);
 
     @BeforeEach
     void setUp() {
         service = new DocumentService(documentRepository, personMapper, institutionMapper, documentMapper,
                 identifierGenerator, profilePermissionService, customFieldAnswerService, tableFieldConfigService,
-                documentStorage, List.of(), entityLinkGuard);
+                documentStorage, List.of(), entityLinkGuard, placeLinks);
         ExecutionContextHolder.set(new UserInfo(new InstitutionDTO(), new PersonDTO(), "fr"));
 
         project = new ActionUnit();
@@ -122,6 +123,22 @@ class DocumentServiceSaveTest {
         verify(identifierGenerator).generateIdentifierIfRequired(any(Document.class), any());
         verify(documentRepository).save(entity);
         assertThat(entity.getIdentifier()).isEqualTo("DOC0001");
+    }
+
+    @Test
+    void save_writesTheStoragePlaceOfTheDocumentOnTheLinks() {
+        allowEditing(true);
+        entity.setId(8L);
+        entity.setCreatedByInstitution(new Institution());
+        entity.getCreatedByInstitution().setId(3L);
+        fr.siamois.domain.models.spatialunit.SpatialUnit place = new fr.siamois.domain.models.spatialunit.SpatialUnit();
+        place.setId(66L);
+        entity.setStoragePlace(place);
+        when(documentRepository.findById(8L)).thenReturn(Optional.empty());
+
+        service.save(dto);
+
+        verify(placeLinks).setDocumentStorage(8L, 66L, 3L, PROJECT_ID);
     }
 
     @Test

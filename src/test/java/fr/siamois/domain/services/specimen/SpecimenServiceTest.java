@@ -96,6 +96,9 @@ class SpecimenServiceTest {
     @Mock(answer = org.mockito.Answers.RETURNS_DEEP_STUBS)
     private fr.siamois.domain.services.SpecimenOriginLinks originLinks;
 
+    @Mock
+    private fr.siamois.domain.services.PlaceLinks placeLinks;
+
     @InjectMocks
     private SpecimenService specimenService;
 
@@ -189,6 +192,45 @@ class SpecimenServiceTest {
         assertEquals(1, result.size());
         verify(specimenRepository, times(1))
                 .findAllByArkIsNullAndCreatedByInstitution(institution);
+    }
+
+    @Test
+    void save_ShouldWriteTheStoragePlaceOnTheLinks() {
+        SpecimenDTO specimenDTO = new SpecimenDTO();
+        RecordingUnitSummaryDTO recordingUnitDTO = new RecordingUnitSummaryDTO();
+        recordingUnitDTO.setId(1L);
+        recordingUnitDTO.setFullIdentifier("test");
+        specimenDTO.setRecordingUnit(recordingUnitDTO);
+
+        Specimen specimen = new Specimen();
+        RecordingUnit recordingUnit = new RecordingUnit();
+        recordingUnit.setId(1L);
+        recordingUnit.setIdentifier(10);
+        recordingUnit.setFullIdentifier("test");
+        fr.siamois.domain.models.actionunit.ActionUnit actionUnit = new fr.siamois.domain.models.actionunit.ActionUnit();
+        actionUnit.setId(7L);
+        actionUnit.setFullIdentifier("UA-7");
+        recordingUnit.setActionUnit(actionUnit);
+        specimen.setRecordingUnit(recordingUnit);
+        specimen.setActionUnit(actionUnit);
+        fr.siamois.domain.models.institution.Institution institution = new fr.siamois.domain.models.institution.Institution();
+        institution.setId(4L);
+        specimen.setCreatedByInstitution(institution);
+        fr.siamois.domain.models.spatialunit.SpatialUnit place = new fr.siamois.domain.models.spatialunit.SpatialUnit();
+        place.setId(66L);
+        specimen.setStoragePlace(place);
+        when(recordingUnitRepository.findById(1L)).thenReturn(Optional.of(recordingUnit));
+        mockGeneratedIdentifier(specimen, 6, "test_6");
+        when(specimenMapper.invertConvert(specimenDTO)).thenReturn(specimen);
+        when(specimenRepository.save(specimen)).thenAnswer(i -> {
+            specimen.setId(21L);
+            return specimen;
+        });
+        when(specimenMapper.convert(specimen)).thenReturn(new SpecimenDTO());
+
+        specimenService.save(specimenDTO);
+
+        verify(placeLinks).setSpecimenStorage(21L, 66L, 4L, 7L);
     }
 
     @Test
