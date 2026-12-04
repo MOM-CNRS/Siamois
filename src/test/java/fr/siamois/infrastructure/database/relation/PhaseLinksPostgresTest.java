@@ -72,9 +72,30 @@ class PhaseLinksPostgresTest {
     }
 
     @Test
+    void theStudiesAreSimpleHierarchicalRelationsFromTheStudyToTheRecordingUnitsAndTheFinds() {
+        assertDefinition(-806L, -333L, "TARGET:RECORDING_UNIT", "SOURCE:STUDY");
+        assertDefinition(-807L, -439L, "TARGET:SPECIMEN", "SOURCE:STUDY");
+    }
+
+    @Test
+    void theSpatialContextOfAProjectIsASimpleNonHierarchicalRelationToThePlaces() {
+        long definition = id("SELECT relation_definition_id FROM relation_definition WHERE fk_source_field_id = -104");
+
+        assertThat(jdbc.queryForObject("SELECT fk_target_field_id FROM relation_definition WHERE relation_definition_id = ?",
+                Long.class, definition)).isEqualTo(-220L);
+        assertThat(jdbc.queryForObject("SELECT is_hierarchical FROM relation_definition WHERE relation_definition_id = ?",
+                Boolean.class, definition)).isFalse();
+        assertThat(jdbc.queryForList("SELECT k.side || ':' || k.kind FROM relation_rule_kind k JOIN relation_rule r "
+                        + "ON r.relation_rule_id = k.fk_relation_rule_id WHERE r.fk_relation_definition_id = ? "
+                        + "AND r.fk_institution_id IS NULL AND r.fk_action_unit_id IS NULL", String.class, definition))
+                .containsExactlyInAnyOrder("SOURCE:ACTION_UNIT", "TARGET:SPATIAL_UNIT");
+    }
+
+    @Test
     void theOldJoinTablesAreGone() {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM information_schema.tables WHERE table_name IN "
-                + "('recording_unit_phase', 'specimen_phase', 'specimen_container')", Integer.class)).isZero();
+                + "('recording_unit_phase', 'specimen_phase', 'specimen_container', 'study_recording_unit', "
+                + "'study_specimen', 'action_unit_spatial_context', 'action_unit_spatial_context_aud')", Integer.class)).isZero();
     }
 
     @Test

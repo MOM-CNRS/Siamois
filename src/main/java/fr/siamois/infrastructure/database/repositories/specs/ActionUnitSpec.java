@@ -4,8 +4,8 @@ import fr.siamois.dto.FilterDTO;
 import fr.siamois.domain.models.actionunit.ActionUnit;
 import fr.siamois.domain.models.permissions.*;
 import fr.siamois.domain.models.relation.RelationEndKind;
+import fr.siamois.domain.services.SpatialContextLinks;
 import fr.siamois.domain.services.actionunit.ActionUnitHierarchy;
-import fr.siamois.domain.models.spatialunit.SpatialUnit;
 import fr.siamois.dto.entity.InstitutionDTO;
 import fr.siamois.dto.entity.PersonDTO;
 import jakarta.persistence.criteria.*;
@@ -223,6 +223,13 @@ public class ActionUnitSpec {
         };
     }
 
+    /** The projects whose spatial context holds one of the places, read on relation_link. */
+    @NonNull
+    public static Specification<ActionUnit> inSpatialContext(java.util.Collection<Long> placeIds) {
+        return RelationLinkSpecs.linkedToAmong(SpatialContextLinks::definitionIds,
+                RelationEndKind.ACTION_UNIT, RelationEndKind.SPATIAL_UNIT, false, placeIds);
+    }
+
     @NonNull
     public static Specification<ActionUnit> actionUnitInSpatialUnit(long spatialUnitId) {
         return isInSpatialUnit(List.of(spatialUnitId));
@@ -235,16 +242,9 @@ public class ActionUnitSpec {
                 return cb.disjunction();
             }
 
-            Subquery<Long> subquery = query.subquery(Long.class);
-            Root<ActionUnit> subRoot = subquery.from(ActionUnit.class);
-            Join<ActionUnit, SpatialUnit> preciseLocation = subRoot.join(SPATIAL_CONTEXT);
-            subquery.select(cb.literal(1L)).where(
-                    cb.equal(subRoot.get(ID_FILTER), root.get(ID_FILTER)),
-                    preciseLocation.get(ID_FILTER).in(ids));
-
             return cb.or(
                     root.get(SPATIAL_UNIT_FILTER).get(ID_FILTER).in(ids),
-                    cb.exists(subquery));
+                    inSpatialContext(ids).toPredicate(root, query, cb));
         };
     }
 

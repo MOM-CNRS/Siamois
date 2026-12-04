@@ -39,6 +39,7 @@ class ActionUnitSeederTest {
     @Mock InstitutionRepository institutionRepository;
     @Mock SpatialUnitRepository spatialUnitRepository;
     @Mock ActionUnitRepository actionUnitRepository;
+    @Mock fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
 
     @Captor ArgumentCaptor<ActionUnit> actionUnitCaptor;
 
@@ -51,7 +52,8 @@ class ActionUnitSeederTest {
                 conceptRepository,
                 institutionRepository,
                 spatialUnitRepository,
-                actionUnitRepository
+                actionUnitRepository,
+                spatialContextLinks
         );
     }
 
@@ -111,7 +113,7 @@ class ActionUnitSeederTest {
         assertThat(saved.getCreatedByInstitution()).isEqualTo(institution);
         assertThat(saved.getBeginDate()).isEqualTo(begin);
         assertThat(saved.getEndDate()).isEqualTo(end);
-        assertThat(saved.getSpatialContext()).isNotNull().isNotEmpty();
+        verify(spatialContextLinks).replace(any(), argThat(places -> places.size() == 1));
         
     }
 

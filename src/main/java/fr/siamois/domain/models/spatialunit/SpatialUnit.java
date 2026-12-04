@@ -164,7 +164,8 @@ public class SpatialUnit extends TraceableEntity implements ArkEntity {
     @Column(name = "place_number")
     private Integer placeNumber;
 
-    @ManyToMany(mappedBy = "spatialContext")
+    // The projects whose spatial context holds the place are on relation_link: never loaded with the place.
+    @jakarta.persistence.Transient
     @JsonIgnore
     private Set<ActionUnit> relatedActionUnitList = new HashSet<>();
 

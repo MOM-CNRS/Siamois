@@ -27,6 +27,7 @@ public class ProjectDataSeeder {
     private final SpatialUnitRelSeeder spatialUnitRelSeeder;
     private final PhaseSeeder phaseSeeder;
     private final ActionUnitRepository actionUnitRepository;
+    private final fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
 
 
     @Transactional
@@ -67,8 +68,10 @@ public class ProjectDataSeeder {
         if (entity == null) {
             return;
         }
-        entity.getSpatialContext().addAll(places.values());
-        actionUnitRepository.save(entity);
+        spatialContextLinks.fill(java.util.List.of(entity));
+        java.util.Set<SpatialUnit> context = new java.util.HashSet<>(entity.getSpatialContext());
+        context.addAll(places.values());
+        spatialContextLinks.replace(entity, context);
     }
 
     /** Runs one seeding step, re-throwing any failure tagged with the table ID it came from. */

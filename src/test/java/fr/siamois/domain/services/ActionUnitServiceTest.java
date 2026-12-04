@@ -75,6 +75,7 @@ class ActionUnitServiceTest {
 
 
     @Mock private ActionUnitRepository actionUnitRepository;
+    @Mock private fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
     @Mock private ActionUnitHierarchy hierarchy;
     @Mock private RecordingUnitRepository recordingUnitRepository;
     @Mock private ConceptService conceptService;
@@ -823,7 +824,7 @@ class ActionUnitServiceTest {
 
         verify(spatialUnitRepository).save(any(SpatialUnit.class));
         verify(spatialUnitRepository).findById(11L);
-        assertEquals(2, entity.getSpatialContext().size());
+        verify(spatialContextLinks).replace(eq(entity), argThat(places -> places.size() == 2));
     }
 
     @Test
@@ -848,7 +849,7 @@ class ActionUnitServiceTest {
 
         actionUnitService.saveNotTransactional(info, dto, new ConceptDTO());
 
-        assertTrue(entity.getSpatialContext().isEmpty());
+        verify(spatialContextLinks).replace(eq(entity), argThat(Set::isEmpty));
     }
 
     @Test
@@ -2205,7 +2206,7 @@ class ActionUnitServiceTest {
 
         actionUnitService.saveNotTransactional(info, dto, new ConceptDTO());
 
-        assertThat(entity.getSpatialContext()).containsExactly(untouched);
+        verify(spatialContextLinks, never()).replace(any(), any());
         verifyNoInteractions(spatialUnitRepository);
     }
 

@@ -17,8 +17,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -34,6 +35,7 @@ class ProjectDataSeederTest {
     @Mock private SpatialUnitRelSeeder spatialUnitRelSeeder;
     @Mock private PhaseSeeder phaseSeeder;
     @Mock private ActionUnitRepository actionUnitRepository;
+    @Mock private fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
     @InjectMocks private ProjectDataSeeder seeder;
 
     private static ImportSpecs emptySpecs() {
@@ -62,8 +64,7 @@ class ProjectDataSeederTest {
 
         seeder.seedAll(emptySpecs(), project(), new ImportProgress(), new SeedCounts());
 
-        assertEquals(2, entity.getSpatialContext().size());
-        verify(actionUnitRepository).save(entity);
+        verify(spatialContextLinks).replace(eq(entity), argThat(places -> places.size() == 2));
     }
 
     @Test

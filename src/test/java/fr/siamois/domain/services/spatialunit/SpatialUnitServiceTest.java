@@ -53,6 +53,9 @@ class SpatialUnitServiceTest {
 
 
     @Mock
+    private fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
+
+    @Mock
     private SpatialUnitRepository spatialUnitRepository;
 
     @Mock

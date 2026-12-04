@@ -31,7 +31,8 @@ import java.util.Set;
  * the default treatment, whose fields are the columns of the "traitement" sheet of the national
  * reference of the SDA.
  * <p>
- * The links to recording units and finds are owned by this side (one join table per target type).
+ * The links to recording units and finds are simple hierarchical relations of {@code relation_link}, the study being
+ * the parent ({@code StudyLinks}).
  */
 @Data
 @Entity
@@ -127,26 +128,18 @@ public class Study extends TraceableEntity {
 
     // ---------------------------------------------------------------- Links to other entities
 
-    // Not part of the entity's identity or its JSON; owned by this side, one join table per target type.
+    // The links to recording units and finds are on relation_link (StudyLinks): the study is the parent. These sets are
+    // filled by the services when they are needed, and written to nothing by themselves.
+    @Transient
     @JsonIgnore
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
-    @NotAudited
-    @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(name = "study_recording_unit",
-            joinColumns = @JoinColumn(name = "fk_study_id"),
-            inverseJoinColumns = @JoinColumn(name = "fk_recording_unit_id"))
     private Set<RecordingUnit> recordingUnits = new HashSet<>();
 
-    // Not part of the entity's identity or its JSON; owned by this side, one join table per target type.
+    @Transient
     @JsonIgnore
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
-    @NotAudited
-    @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(name = "study_specimen",
-            joinColumns = @JoinColumn(name = "fk_study_id"),
-            inverseJoinColumns = @JoinColumn(name = "fk_specimen_id"))
     private Set<Specimen> specimens = new HashSet<>();
 
 }

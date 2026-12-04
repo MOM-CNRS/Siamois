@@ -50,6 +50,7 @@ public class ExportSourceReader {
     private final RelationLinkRepository relationLinkRepository;
     private final SpatialUnitRepository spatialUnitRepository;
     private final SpatialUnitHierarchy spatialUnitHierarchy;
+    private final fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
 
     /**
      * @throws NoSuchElementException   si le projet n'existe pas
@@ -142,6 +143,7 @@ public class ExportSourceReader {
         Map<Long, SpatialUnit> found = new LinkedHashMap<>();
         Deque<SpatialUnit> toVisit = new ArrayDeque<>();
         if (project.getMainLocation() != null) toVisit.add(project.getMainLocation());
+        spatialContextLinks.fill(List.of(project));
         if (project.getSpatialContext() != null) toVisit.addAll(project.getSpatialContext());
         while (!toVisit.isEmpty()) {
             SpatialUnit unit = toVisit.poll();

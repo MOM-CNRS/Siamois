@@ -1,8 +1,12 @@
 package fr.siamois.infrastructure.database.repositories.specs;
 
 import fr.siamois.domain.models.relation.RelationEndKind;
+import fr.siamois.domain.models.relation.RelationLink;
+import fr.siamois.domain.services.SpatialContextLinks;
 import fr.siamois.domain.models.spatialunit.SpatialUnit;
 import fr.siamois.domain.services.spatialunit.SpatialUnitHierarchy;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.lang.NonNull;
@@ -77,8 +81,8 @@ public class SpatialUnitSpec {
     }
 
     /**
-     * Orders by the number of action units related to the spatial unit, via {@code cb.size(...)}
-     * on the mapped {@code relatedActionUnitList} collection — no subquery needed. Not a real
+     * Orders by the number of projects whose spatial context holds the place, a correlated count over
+     * relation_link. Not a real
      * filtering predicate: returns a neutral conjunction, the ordering is applied as a side effect
      * on {@code query}. Callers must strip this synthetic sort key from the {@code Pageable}/
      * {@code Sort} passed to the repository, since {@code actionsCount} is not a real JPA-mapped path.
@@ -86,8 +90,14 @@ public class SpatialUnitSpec {
     @NonNull
     public static Specification<SpatialUnit> orderByActionsCount(Sort.Direction direction) {
         return (root, query, cb) -> {
-            var countExpr = cb.size(root.get("relatedActionUnitList"));
-            query.orderBy(direction == Sort.Direction.ASC ? cb.asc(countExpr) : cb.desc(countExpr));
+            Subquery<Long> count = query.subquery(Long.class);
+            Root<RelationLink> l = count.from(RelationLink.class);
+            count.select(cb.count(l)).where(cb.and(
+                    l.get("definition").get("id").in(SpatialContextLinks.definitionIds()),
+                    cb.equal(l.get("sourceKind"), RelationEndKind.ACTION_UNIT),
+                    cb.equal(l.get("targetKind"), RelationEndKind.SPATIAL_UNIT),
+                    cb.equal(l.get("targetId"), root.get("id"))));
+            query.orderBy(direction == Sort.Direction.ASC ? cb.asc(count) : cb.desc(count));
             return cb.conjunction();
         };
     }

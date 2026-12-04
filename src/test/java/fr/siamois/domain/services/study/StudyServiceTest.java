@@ -58,6 +58,10 @@ class StudyServiceTest {
 
     @Mock
     private fr.siamois.domain.services.EntityLinkGuard entityLinkGuard;
+    @Mock(answer = org.mockito.Answers.RETURNS_DEEP_STUBS)
+    private fr.siamois.domain.services.StudyLinks studyLinks;
+    @Mock private fr.siamois.mapper.RecordingUnitSummaryMapper recordingUnitSummaryMapper;
+    @Mock private fr.siamois.mapper.SpecimenSummaryMapper specimenSummaryMapper;
 
     @InjectMocks
     private StudyService studyService;
@@ -124,7 +128,7 @@ class StudyServiceTest {
     }
 
     @Test
-    void save_resolvesTheLinkedRecordingUnitsAndFinds() {
+    void save_writesTheLinkedRecordingUnitsAndFindsOnRelationLink() {
         RecordingUnitSummaryDTO unitSummary = new RecordingUnitSummaryDTO();
         unitSummary.setId(11L);
         SpecimenSummaryDTO specimenSummary = new SpecimenSummaryDTO();
@@ -143,15 +147,12 @@ class StudyServiceTest {
 
         studyService.save(studyDTO);
 
-        ArgumentCaptor<Study> saved = ArgumentCaptor.forClass(Study.class);
-        verify(studyRepository).save(saved.capture());
-        assertEquals(Set.of(unit), saved.getValue().getRecordingUnits());
-        assertEquals(Set.of(specimen), saved.getValue().getSpecimens());
+        verify(studyLinks.recordingUnits()).setChildren(100L, Set.of(11L));
+        verify(studyLinks.specimens()).setChildren(100L, Set.of(22L));
     }
 
     @Test
     void save_withoutLinksEmptiesTheStudyLinks() {
-        study.getRecordingUnits().add(new RecordingUnit());
         studyDTO.setRecordingUnits(null);
         studyDTO.setSpecimens(null);
         when(studyMapper.invertConvert(studyDTO)).thenReturn(study);
@@ -160,8 +161,26 @@ class StudyServiceTest {
 
         studyService.save(studyDTO);
 
-        assertTrue(study.getRecordingUnits().isEmpty());
-        assertTrue(study.getSpecimens().isEmpty());
+        verify(studyLinks.recordingUnits()).setChildren(100L, Set.of());
+        verify(studyLinks.specimens()).setChildren(100L, Set.of());
+    }
+
+    @Test
+    void findById_readsTheLinksOnRelationLink() {
+        RecordingUnit unit = new RecordingUnit();
+        unit.setId(11L);
+        RecordingUnitSummaryDTO unitSummary = new RecordingUnitSummaryDTO();
+        unitSummary.setId(11L);
+        when(studyRepository.findById(100L)).thenReturn(Optional.of(study));
+        when(studyMapper.convert(study)).thenReturn(studyDTO);
+        when(studyLinks.recordingUnits().childrenOf(List.of(100L))).thenReturn(java.util.Map.of(100L, Set.of(11L)));
+        when(recordingUnitRepository.findAllById(Set.of(11L))).thenReturn(List.of(unit));
+        when(recordingUnitSummaryMapper.convert(unit)).thenReturn(unitSummary);
+
+        StudyDTO found = studyService.findById(100L);
+
+        assertEquals(Set.of(unitSummary), found.getRecordingUnits());
+        assertTrue(found.getSpecimens().isEmpty());
     }
 
     @Test

@@ -110,9 +110,13 @@ BEGIN
                                    FROM action_unit au
                                    WHERE (au.fk_main_location = su.spatial_unit_id
                                        OR EXISTS (SELECT 1
-                                                  FROM action_unit_spatial_context c
-                                                  WHERE c.fk_action_unit_id = au.action_unit_id
-                                                    AND c.fk_spatial_unit_id = su.spatial_unit_id))
+                                                  FROM relation_link c
+                                                  WHERE c.source_kind = 'ACTION_UNIT' AND c.target_kind = 'SPATIAL_UNIT'
+                                                    AND c.source_id = au.action_unit_id
+                                                    AND c.target_id = su.spatial_unit_id
+                                                    AND c.fk_relation_definition_id =
+                                                        (SELECT d.relation_definition_id FROM relation_definition d
+                                                         WHERE d.fk_source_field_id = -104)))
                                      AND (p_project_ids IS NULL OR au.action_unit_id = ANY (p_project_ids))
                                      AND (p_visible_project_ids IS NULL
                                        OR au.action_unit_id = ANY (p_visible_project_ids))))) r
