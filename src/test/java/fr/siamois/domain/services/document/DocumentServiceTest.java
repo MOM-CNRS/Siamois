@@ -78,8 +78,10 @@ class DocumentServiceTest {
 
     private final List<MimeType> mimeTypes = List.of(MimeType.valueOf("application/pdf"), MimeType.valueOf("image/png"));
 
-    private final fr.siamois.domain.services.EntityLinkGuard entityLinkGuard = mock(fr.siamois.domain.services.EntityLinkGuard.class);
-    private final fr.siamois.domain.services.PlaceLinks placeLinks = mock(fr.siamois.domain.services.PlaceLinks.class);
+    @Mock
+    private fr.siamois.domain.services.EntityLinkGuard entityLinkGuard;
+    @Mock
+    private fr.siamois.domain.services.PlaceLinks placeLinks;
 
     @BeforeEach
     void setUp() {

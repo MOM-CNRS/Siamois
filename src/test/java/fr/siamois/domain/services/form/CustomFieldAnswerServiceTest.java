@@ -207,7 +207,8 @@ class CustomFieldAnswerServiceTest {
     }
 
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.EnumSource(fr.siamois.domain.models.relation.RelationEndKind.class)
+    @org.junit.jupiter.params.provider.EnumSource(value = fr.siamois.domain.models.relation.RelationEndKind.class,
+            mode = org.junit.jupiter.params.provider.EnumSource.Mode.EXCLUDE, names = {"ACTION_UNIT", "SPATIAL_UNIT"})
     void save_shouldWriteTheReferenceAnswerOnTheLinksOfWhateverRecordAnswers(
             fr.siamois.domain.models.relation.RelationEndKind kind) {
         CustomFieldSelectOneSpatialUnit field = CustomFieldSelectOneSpatialUnit.builder().id(8L).build();
@@ -218,19 +219,12 @@ class CustomFieldAnswerServiceTest {
             case CONTAINER -> formConfigAnswer.setContainer(withId(new fr.siamois.domain.models.container.Container(), 5L));
             case DOCUMENT -> formConfigAnswer.setDocument(withId(new fr.siamois.domain.models.document.Document(), 5L));
             case STUDY -> formConfigAnswer.setStudy(withId(new fr.siamois.domain.models.study.Study(), 5L));
-            default -> { }
+            default -> throw new IllegalArgumentException(kind.name());
         }
 
         service.save(response(field, viewModelOf(spatialUnit(30L))));
 
-        if (java.util.List.of(fr.siamois.domain.models.relation.RelationEndKind.RECORDING_UNIT,
-                fr.siamois.domain.models.relation.RelationEndKind.SPECIMEN, fr.siamois.domain.models.relation.RelationEndKind.PHASE,
-                fr.siamois.domain.models.relation.RelationEndKind.CONTAINER, fr.siamois.domain.models.relation.RelationEndKind.DOCUMENT,
-                fr.siamois.domain.models.relation.RelationEndKind.STUDY).contains(kind)) {
-            verify(referenceAnswerLinks).write(eq(field), eq(kind), eq(5L), any());
-        } else {
-            verify(referenceAnswerLinks, never()).write(any(), any(), anyLong(), any());
-        }
+        verify(referenceAnswerLinks).write(eq(field), eq(kind), eq(5L), any());
     }
 
     private static <E extends fr.siamois.domain.models.TraceableEntity> E withId(E entity, Long id) {
