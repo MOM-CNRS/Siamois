@@ -59,7 +59,6 @@ public class ProjectDeletionService {
     }
 
     private static final List<Cross> CROSS_LINKS = List.of(
-            new Cross("des contenants (mobiliers)", "specimen_container", C_SPECIMEN, SP, C_CONTAINER, CO),
             new Cross("des études (unités d'enregistrement)", "study_recording_unit",
                     C_STUDY, ST, C_RU, RU),
             new Cross("des études (mobiliers)", "study_specimen", C_STUDY, ST, C_SPECIMEN, SP),
@@ -93,7 +92,6 @@ public class ProjectDeletionService {
             new LinkDeletion("study_on_the_fly_fields", C_STUDY, ST),
             new LinkDeletion("study_recording_unit", C_RU, RU),
             new LinkDeletion("specimen_document", C_SPECIMEN, SP),
-            new LinkDeletion("specimen_container", C_SPECIMEN, SP),
             new LinkDeletion("study_specimen", C_SPECIMEN, SP),
             new LinkDeletion("phase_document", C_PHASE, PH),
             new LinkDeletion("container_document", C_CONTAINER, CO),

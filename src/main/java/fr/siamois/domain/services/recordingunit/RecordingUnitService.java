@@ -351,7 +351,7 @@ public class RecordingUnitService implements ArkEntityService {
         try {
             RecordingUnit recordingUnit = recordingUnitRepository.findById(id)
                     .orElseThrow(() -> new RecordingUnitNotFoundException(RECORDING_UNIT_NOT_FOUND_WITH_ID + id));
-            RecordingUnitDTO dto = recordingUnitMapper.convert(recordingUnit);
+            RecordingUnitDTO dto = withPhases(recordingUnitMapper.convert(recordingUnit));
             dto.setSpecimenCount(recordingUnitRepository.countSpecimensByRecordingUnitId(id));
             return dto;
         } catch (RuntimeException e) {
@@ -386,7 +386,7 @@ public class RecordingUnitService implements ArkEntityService {
                                                                    Set<Long> accessibleInstitutionIds,
                                                                    List<String> counts) {
         RecordingUnit entity = resolveRecordingUnitEntityByKey(idOrKey, accessibleInstitutionIds);
-        RecordingUnitDTO dto = recordingUnitMapper.convert(entity);
+        RecordingUnitDTO dto = withPhases(recordingUnitMapper.convert(entity));
         if (counts != null && counts.contains("specimen") && dto.getId() != null) {
             dto.setSpecimenCount(recordingUnitRepository.countSpecimensByRecordingUnitId(dto.getId()));
         }
@@ -426,7 +426,7 @@ public class RecordingUnitService implements ArkEntityService {
         RecordingUnit entity = recordingUnitRepository.findById(recordingUnitId)
                 .orElseThrow(() -> new RecordingUnitNotFoundException(
                         RECORDING_UNIT_NOT_FOUND_WITH_ID + recordingUnitId));
-        RecordingUnitDTO dto = recordingUnitMapper.convert(entity);
+        RecordingUnitDTO dto = withPhases(recordingUnitMapper.convert(entity));
         Long instId = dto.getCreatedByInstitution() == null ? null : dto.getCreatedByInstitution().getId();
         if (instId == null || !accessibleInstitutionIds.contains(instId)) {
             throw new RecordingUnitNotFoundException("Recording unit not found or not accessible: " + recordingUnitId);
@@ -1346,6 +1346,12 @@ public class RecordingUnitService implements ArkEntityService {
             dto.setChildren(childrenByOwner.getOrDefault(dto.getId(), Set.of()));
             dto.setPhases(phasesByOwner.getOrDefault(dto.getId(), Set.of()));
         }
+    }
+
+    /** A unit read alone: its phases are on relation_link, not on the entity. */
+    private RecordingUnitDTO withPhases(RecordingUnitDTO dto) {
+        if (dto != null && dto.getId() != null) hydratePhases(List.of(dto), List.of(dto.getId()));
+        return dto;
     }
 
     private void hydratePhases(List<RecordingUnitDTO> rows, List<Long> ids) {

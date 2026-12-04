@@ -80,14 +80,13 @@ public class EntityLinkGuard {
                     new Link(L_STUDIES, PREFIX + "study_recording_unit WHERE fk_recording_unit_id = :id")),
             Kind.SPECIMEN, List.of(
                     // The hierarchy of the finds is in relation_link too: this one link covers it.
-                    new Link("des fiches reliées (hiérarchie, phases ou autre relation)", PREFIX + "relation_link "
+                    new Link("des fiches reliées (hiérarchie, phases, contenants ou autre relation)", PREFIX + "relation_link "
                             + "WHERE ((source_kind = 'SPECIMEN' AND source_id = :id) "
                             + "OR (target_kind = 'SPECIMEN' AND target_id = :id))",
                             "source_kind = 'SPECIMEN' AND target_kind = 'SPECIMEN' "
                                     + BOTH_ENDS_ALONGSIDE),
                     new Link("des mouvements", PREFIX + "specimen_movement WHERE fk_specimen_id = :id"),
                     new Link(L_DOCUMENTS, PREFIX + "specimen_document WHERE fk_specimen_id = :id"),
-                    new Link(L_CONTAINERS, PREFIX + "specimen_container WHERE fk_specimen_id = :id"),
                     new Link(L_STUDIES, PREFIX + "study_specimen WHERE fk_specimen_id = :id")),
             Kind.SPATIAL_UNIT, List.of(
                     // The hierarchy of the places is in relation_link too: this one link covers it. The commune of a
@@ -130,7 +129,9 @@ public class EntityLinkGuard {
                             + "OR (target_kind = 'CONTAINER' AND target_id = :id))",
                             "source_kind = 'CONTAINER' AND target_kind = 'CONTAINER' "
                                     + "AND source_id IN (:alongside) AND target_id IN (:alongside)"),
-                    new Link(L_SPECIMENS, PREFIX + "specimen_container WHERE fk_container_id = :id"),
+                    // The finds in the container are in relation_link.
+                    new Link(L_SPECIMENS, PREFIX + "relation_link "
+                            + "WHERE source_kind = 'CONTAINER' AND source_id = :id AND target_kind = 'SPECIMEN'"),
                     new Link(L_DOCUMENTS, PREFIX + "container_document WHERE fk_container_id = :id"))
     );
 

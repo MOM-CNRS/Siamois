@@ -8,7 +8,6 @@ import fr.siamois.domain.models.actionunit.ActionUnit;
 import fr.siamois.domain.models.form.measurement.MeasurementAnswer;
 import fr.siamois.domain.models.identifier.ProjectIdentifierConstraints;
 import fr.siamois.domain.models.spatialunit.SpatialUnit;
-import fr.siamois.domain.models.specimen.Specimen;
 import fr.siamois.domain.models.vocabulary.Concept;
 import fr.siamois.domain.models.form.customfield.recordingunit.CustomFieldOnTheFly;
 import jakarta.persistence.*;
@@ -45,15 +44,6 @@ public class Container extends TraceableEntity {
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
     private Set<Container> children = new HashSet<>();
-
-    // The inverse of Specimen.containers, mapped only so a container list can sort and filter on its
-    // finds (FieldQueryService reads the metamodel); never loaded otherwise.
-    @ManyToMany(mappedBy = "containers", fetch = FetchType.LAZY)
-    @NotAudited
-    @JsonIgnore
-    @EqualsAndHashCode.Exclude
-    @ToString.Exclude
-    private Set<Specimen> specimens = new HashSet<>();
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "fk_type")
