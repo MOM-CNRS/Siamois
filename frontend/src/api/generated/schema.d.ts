@@ -5479,7 +5479,7 @@ export interface components {
         };
         /** @description Un modèle de départ */
         Template: {
-            /** @description Identifiant à renvoyer à la création : 'default', 'empty', 'kition' ou 'project:<id>' */
+            /** @description Identifiant à renvoyer à la création : 'default', 'empty', 'kition', 'collection' ou 'project:<id>' */
             id?: string;
             /** @description Nom affiché (vide pour 'default' et 'empty' : à libeller côté client) */
             label?: string;
@@ -5487,7 +5487,7 @@ export interface components {
              * @description Nature du modèle
              * @enum {string}
              */
-            kind?: "default" | "empty" | "project" | "kition";
+            kind?: "default" | "empty" | "project" | "kition" | "collection";
         };
         /** @description Aperçu de l'identifiant du prochain projet de l'organisation */
         ProjectNextIdentifierResponse: {

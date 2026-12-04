@@ -773,6 +773,69 @@
           "label": "Lame mince",
           "concept": "1676",
           "identifierFormat": "LMI{NUM_ETUDE:0000}"
+        },
+        {
+          "label": "Mouvement",
+          "concept": "4291374",
+          "identifierFormat": "MVT{NUM_ETUDE:0000}",
+          "fields": [
+            {
+              "name": "Date de début du mouvement",
+              "description": "Date à laquelle un déplacement de biens commence.",
+              "fieldType": "DATETIME",
+              "concept": "4291371"
+            },
+            {
+              "name": "Date de fin du mouvement",
+              "description": "Date à laquelle un déplacement de biens se termine.",
+              "fieldType": "DATETIME",
+              "concept": "4291372"
+            },
+            {
+              "name": "Transporteur spécialisé",
+              "description": "Le transport est confié à un transporteur spécialisé.",
+              "fieldType": "BOOLEAN",
+              "concept": "4291373"
+            }
+          ],
+          "relations": [
+            {
+              "name": "Lieu d'origine",
+              "description": "Lieu d'où partent les biens.",
+              "targets": [
+                "SPATIAL_UNIT"
+              ],
+              "mirror": "Mouvements au départ",
+              "concept": "4291375"
+            },
+            {
+              "name": "Lieu de destination",
+              "description": "Lieu où arrivent les biens.",
+              "targets": [
+                "SPATIAL_UNIT"
+              ],
+              "mirror": "Mouvements à l'arrivée",
+              "concept": "4291376"
+            },
+            {
+              "name": "Contenant d'origine",
+              "description": "Contenant d'où sortent les biens.",
+              "targets": [
+                "CONTAINER"
+              ],
+              "mirror": "Mouvements au départ",
+              "concept": "4291377"
+            },
+            {
+              "name": "Contenant de destination",
+              "description": "Contenant dans lequel arrivent les biens.",
+              "targets": [
+                "CONTAINER"
+              ],
+              "mirror": "Mouvements à l'arrivée",
+              "concept": "4291378"
+            }
+          ]
         }
       ]
     }

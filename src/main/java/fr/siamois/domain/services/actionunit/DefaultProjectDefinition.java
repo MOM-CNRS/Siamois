@@ -2,7 +2,9 @@ package fr.siamois.domain.services.actionunit;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import fr.siamois.domain.models.relation.RelationEndKind;
 import fr.siamois.domain.models.settings.tableconfig.ConfigurableTable;
+import fr.siamois.domain.models.settings.tableconfig.FieldType;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -25,16 +27,51 @@ public class DefaultProjectDefinition {
     private static final String VOCABULARY_MARKER = "/?idt=";
 
     /**
+     * A field added to a type, besides the thesaurus' vocabulary fields: an additional field (no column in the database).
+     *
+     * @param concept the identifier of the field's concept in the thesaurus, only to make the definition traceable
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ExtraField(String name, String description, FieldType fieldType, String concept) {
+        public ExtraField {
+            fieldType = fieldType == null ? FieldType.TEXT : fieldType;
+        }
+    }
+
+    /**
+     * A simple relation from the type's records to another kind of record, entered as an additional field.
+     *
+     * @param targets the kinds of record it can link
+     * @param mirror  the label of the field of the other side, created but placed on no form (null for none)
+     * @param concept the identifier of the field's concept in the thesaurus, only to make the definition traceable
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record RelationField(String name, String description, List<RelationEndKind> targets, String mirror, String concept) {
+        public RelationField {
+            targets = targets == null ? List.of() : targets;
+        }
+    }
+
+    /**
      * @param label            the type's name in the thesaurus, only to make the definition readable
      * @param concept          the identifier of the type's concept in the thesaurus
      * @param identifierFormat the format of the identifiers of this type's records, null for the table's default
      * @param defaults         the concept (its identifier in the thesaurus) a new record of this type starts with, by field
      *                         code; only for a field whose list the thesaurus restricts to that one value for this type
+     * @param fields           the additional fields (text, date, yes/no…) of this type
+     * @param relations        the additional relation fields of this type
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Type(String label, String concept, String identifierFormat, Map<String, String> defaults) {
+    public record Type(String label, String concept, String identifierFormat, Map<String, String> defaults,
+                       List<ExtraField> fields, List<RelationField> relations) {
         public Type {
             defaults = defaults == null ? Map.of() : defaults;
+            fields = fields == null ? List.of() : fields;
+            relations = relations == null ? List.of() : relations;
+        }
+
+        public Type(String label, String concept, String identifierFormat, Map<String, String> defaults) {
+            this(label, concept, identifierFormat, defaults, List.of(), List.of());
         }
     }
 

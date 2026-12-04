@@ -54,12 +54,13 @@ class ThesaurusProjectConfigSeederTest {
 
     private final Vocabulary vocabulary = new Vocabulary();
     private final FormConfig usFormConfig = new FormConfig();
+    @Mock private fr.siamois.domain.services.relation.RelationFieldSettingsService relationFieldSettingsService;
     private ThesaurusProjectConfigSeeder seeder;
 
     @BeforeEach
     void setUp() {
         seeder = new ThesaurusProjectConfigSeeder(definition, vocabularyRepository, conceptRepository,
-                fieldCodeResolver, codeSourceService, tableFieldConfigService, formConfigService, formLayoutService, transactionManager);
+                fieldCodeResolver, codeSourceService, tableFieldConfigService, formConfigService, formLayoutService, relationFieldSettingsService, transactionManager);
         vocabulary.setExternalVocabularyId(definition.externalVocabularyId());
         when(vocabularyRepository.findVocabularyByBaseUriAndVocabExternalId(definition.baseUri(), definition.externalVocabularyId()))
                 .thenReturn(Optional.of(vocabulary));

@@ -21711,7 +21711,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Identifiant à renvoyer à la création : 'default', 'empty', 'kition' ou 'project:<id>'"
+            "description": "Identifiant à renvoyer à la création : 'default', 'empty', 'kition', 'collection' ou 'project:<id>'"
           },
           "label": {
             "type": "string",
@@ -21724,7 +21724,8 @@
               "default",
               "empty",
               "project",
-              "kition"
+              "kition",
+              "collection"
             ]
           }
         },
