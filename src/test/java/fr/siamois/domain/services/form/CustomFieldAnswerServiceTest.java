@@ -206,6 +206,32 @@ class CustomFieldAnswerServiceTest {
         verify(customFieldAnswerRepository, never()).save(any());
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = fr.siamois.domain.models.relation.RelationEndKind.class,
+            mode = org.junit.jupiter.params.provider.EnumSource.Mode.EXCLUDE, names = {"ACTION_UNIT", "SPATIAL_UNIT"})
+    void save_shouldWriteTheReferenceAnswerOnTheLinksOfWhateverRecordAnswers(
+            fr.siamois.domain.models.relation.RelationEndKind kind) {
+        CustomFieldSelectOneSpatialUnit field = CustomFieldSelectOneSpatialUnit.builder().id(8L).build();
+        switch (kind) {
+            case RECORDING_UNIT -> formConfigAnswer.setRecordingUnit(withId(new fr.siamois.domain.models.recordingunit.RecordingUnit(), 5L));
+            case SPECIMEN -> formConfigAnswer.setSpecimen(withId(new fr.siamois.domain.models.specimen.Specimen(), 5L));
+            case PHASE -> formConfigAnswer.setPhase(withId(new fr.siamois.domain.models.phase.Phase(), 5L));
+            case CONTAINER -> formConfigAnswer.setContainer(withId(new fr.siamois.domain.models.container.Container(), 5L));
+            case DOCUMENT -> formConfigAnswer.setDocument(withId(new fr.siamois.domain.models.document.Document(), 5L));
+            case STUDY -> formConfigAnswer.setStudy(withId(new fr.siamois.domain.models.study.Study(), 5L));
+            default -> throw new IllegalArgumentException(kind.name());
+        }
+
+        service.save(response(field, viewModelOf(spatialUnit(30L))));
+
+        verify(referenceAnswerLinks).write(eq(field), eq(kind), eq(5L), any());
+    }
+
+    private static <E extends fr.siamois.domain.models.TraceableEntity> E withId(E entity, Long id) {
+        org.springframework.test.util.ReflectionTestUtils.setField(entity, "id", id);
+        return entity;
+    }
+
     @ParameterizedTest(name = "{2}")
     @MethodSource("fieldTypesAndTheirAnswers")
     void save_shouldTieANewAnswerToItsFieldAndResponse(CustomField field, Object value,

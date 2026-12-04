@@ -62,6 +62,12 @@ class SpecimenNativeQueriesPostgresTest {
                 + "VALUES (" + person + ", " + institution + ", " + project + ", 'INCOMPLETE', 'M-ZZZ-1') RETURNING specimen_id");
         link(-326, "RECORDING_UNIT", unit, "SPECIMEN", find, institution);
         link(-304, "RECORDING_UNIT", unit, "SPATIAL_UNIT", place, institution);
+        link(-435, "SPECIMEN", find, "SPATIAL_UNIT", place, institution);
+
+        // A native query that returns finds also reads where each is kept, which is a link
+        assertThat(specimens.findAllByActionUnitIdAndByFullIdentifierContainingAndByTypesAndByGlobalContaining(
+                project, null, null, null, "fr", PageRequest.of(0, 10)).getContent().get(0).getStoragePlace().getId())
+                .isEqualTo(place);
 
         assertThat(specimens.findAllByActionUnitIdAndByFullIdentifierContainingAndByTypesAndByGlobalContaining(
                 project, null, null, null, "fr", PageRequest.of(0, 10)).getTotalElements()).isEqualTo(1);

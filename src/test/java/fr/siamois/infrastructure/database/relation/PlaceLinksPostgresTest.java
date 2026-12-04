@@ -27,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "spring.jpa.hibernate.ddl-auto=validate"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@org.springframework.context.annotation.Import(fr.siamois.domain.services.EntityLinkGuard.class)
 class PlaceLinksPostgresTest {
 
     @DynamicPropertySource
@@ -45,6 +46,8 @@ class PlaceLinksPostgresTest {
     private JdbcTemplate jdbc;
     @Autowired
     private EntityManager em;
+    @Autowired
+    private fr.siamois.domain.services.EntityLinkGuard guard;
 
 
     @Test
@@ -52,6 +55,8 @@ class PlaceLinksPostgresTest {
         assertDefinition(-108L, -221L, "ACTION_UNIT");
         assertDefinition(-304L, -222L, "RECORDING_UNIT");
         assertDefinition(-603L, -223L, "CONTAINER");
+        assertDefinition(-435L, -224L, "SPECIMEN");
+        assertDefinition(-729L, -225L, "DOCUMENT");
     }
 
     private void assertDefinition(long sourceField, long targetField, String sourceKind) {
@@ -71,7 +76,9 @@ class PlaceLinksPostgresTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM information_schema.columns WHERE "
                 + "(table_name IN ('action_unit', 'action_unit_aud') AND column_name = 'fk_main_location') "
                 + "OR (table_name IN ('recording_unit', 'recording_unit_aud', 'container', 'container_aud') "
-                + "AND column_name = 'fk_spatial_unit_id')", Integer.class)).isZero();
+                + "AND column_name = 'fk_spatial_unit_id') "
+                + "OR (table_name IN ('specimen', 'specimen_aud', 'siamois_document', 'siamois_document_aud') "
+                + "AND column_name IN ('fk_storage_place', 'fk_storage_place_mod'))", Integer.class)).isZero();
     }
 
     @Test
@@ -92,12 +99,28 @@ class PlaceLinksPostgresTest {
         link(-108, "ACTION_UNIT", project, place, institution);
         link(-304, "RECORDING_UNIT", unit, place, institution);
         link(-603, "CONTAINER", container, place, institution);
+        long find = id("INSERT INTO specimen (fk_created_by, fk_institution_id, fk_action_unit_id, validation_status, full_identifier) "
+                + "VALUES (" + person + ", " + institution + ", " + project + ", 'INCOMPLETE', 'M-' || gen_random_uuid()) RETURNING specimen_id");
+        long document = id("INSERT INTO siamois_document (validation_status, identifier, fk_created_by, fk_institution_id, fk_action_unit_id) "
+                + "VALUES ('INCOMPLETE', 'DOC-' || gen_random_uuid(), " + person + ", " + institution + ", " + project
+                + ") RETURNING document_id");
+        link(-435, "SPECIMEN", find, place, institution);
+        link(-729, "DOCUMENT", document, place, institution);
         em.flush();
         em.clear();
+
+        // The place goes with the record: it does not forbid deleting it, but the place itself is used.
+        assertThat(guard.blockingLinks(fr.siamois.domain.services.EntityLinkGuard.Kind.RECORDING_UNIT, unit)).isEmpty();
+        assertThat(guard.blockingLinks(fr.siamois.domain.services.EntityLinkGuard.Kind.CONTAINER, container)).isEmpty();
+        assertThat(guard.blockingLinks(fr.siamois.domain.services.EntityLinkGuard.Kind.SPECIMEN, find)).isEmpty();
+        assertThat(guard.blockingLinks(fr.siamois.domain.services.EntityLinkGuard.Kind.DOCUMENT, document)).isEmpty();
+        assertThat(guard.blockingLinks(fr.siamois.domain.services.EntityLinkGuard.Kind.SPATIAL_UNIT, place)).isNotEmpty();
 
         assertThat(em.find(ActionUnit.class, project).getMainLocation().getId()).isEqualTo(place);
         assertThat(em.find(RecordingUnit.class, unit).getSpatialUnit().getId()).isEqualTo(place);
         assertThat(em.find(Container.class, container).getSpatialUnit().getId()).isEqualTo(place);
+        assertThat(em.find(fr.siamois.domain.models.specimen.Specimen.class, find).getStoragePlace().getId()).isEqualTo(place);
+        assertThat(em.find(fr.siamois.domain.models.document.Document.class, document).getStoragePlace().getId()).isEqualTo(place);
         assertThat(em.createQuery("select count(r) from RecordingUnit r where r.spatialUnit.id = :id", Long.class)
                 .setParameter("id", place).getSingleResult()).isEqualTo(1L);
         assertThat(em.createQuery("select count(a) from ActionUnit a where a.mainLocation.id = :id", Long.class)

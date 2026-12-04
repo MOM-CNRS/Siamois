@@ -598,6 +598,14 @@ l'enregistrement, sans contrôle de permission sur le lieu. `SpatialUnit.recordi
 requêtes natives qui lisaient les colonnes (compteurs de lieu, stratigraphie du projet, mobilier d'un lieu) lisent
 `relation_link`. La garde de suppression d'un lieu compte tous ses liens entrants (sauf la commune).
 
+**Lot 10, étape 4 (lieu de conservation).** Le lieu où un mobilier (-435) ou un document (-729) est conservé, `fk_storage_place`,
+devient une relation simple, non hiérarchique, du mobilier ou du document vers le lieu (champs inverses -224 et -225 sur
+le lieu), comme les lieux de l'étape 2 (changelogs `2026-12-16-1` et `-2`, colonnes et colonnes d'audit supprimées). La
+propriété `storagePlace` des deux entités est lue par une formule sur `relation_link` ; `SpecimenService` et
+`DocumentService` l'écrivent par `PlaceLinks` après l'enregistrement. Le champ garde son type : rien ne change pour les clients.
+Au passage, `EntityLinkGuard` ne compte plus comme bloquant, pour une UE, un mobilier ou un contenant, le lien vers son
+propre lieu : il part avec la fiche ; c'est le lieu qui est bloqué tant qu'il est utilisé.
+
 **Lot 10, étape 3 (réponses des champs référence).** Les réponses des champs personnalisés de type projet ou lieu
 (`SELECT_ONE_ACTION_UNIT`, `SELECT_ONE_SPATIAL_UNIT`, `SELECT_MULTIPLE_SPATIAL_UNIT` et `_TREE`) sont des liens de
 `relation_link` ; `custom_field_answer_action_unit_answers` et `custom_field_answer_spatial_unit_answers` disparaissent.

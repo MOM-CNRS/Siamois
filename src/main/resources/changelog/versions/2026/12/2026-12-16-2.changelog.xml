@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!-- The storage places are on relation_link (2026-12-16-1): the columns go, with their audit columns. -->
+    <changeSet id="2026-12-16-2-drop-storage-place-columns" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            ALTER TABLE public.specimen DROP COLUMN IF EXISTS fk_storage_place;
+            ALTER TABLE public.specimen_aud DROP COLUMN IF EXISTS fk_storage_place;
+            ALTER TABLE public.specimen_aud DROP COLUMN IF EXISTS fk_storage_place_mod;
+            ALTER TABLE public.siamois_document DROP COLUMN IF EXISTS fk_storage_place;
+            ALTER TABLE public.siamois_document_aud DROP COLUMN IF EXISTS fk_storage_place;
+            ALTER TABLE public.siamois_document_aud DROP COLUMN IF EXISTS fk_storage_place_mod;
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

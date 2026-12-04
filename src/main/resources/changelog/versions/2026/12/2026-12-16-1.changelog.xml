@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!--
+    Lot 10, stage 4 (the storage places): the place where a find (-435) or a document (-729) is kept becomes a simple,
+    non hierarchical relation on relation_link whose source is the find or the document and whose target is the place,
+    like the places of the other records (2026-12-14-3). The places get a "reverse" field (-224, -225). A link is taken
+    over only when the record and the place are of the same institution. Every changeSet can run again without effect.
+    -->
+
+    <!--
+    The place where a find is kept, as a function: the entity reads it through a formula, and a native query that
+    returns finds has to name the formula's text as the alias of a column, which a short call allows (63 characters).
+    -->
+    <changeSet id="2026-12-16-1-specimen-storage-function" author="Gregory Bliault" runOnChange="true">
+        <sql splitStatements="false"><![CDATA[
+            CREATE OR REPLACE FUNCTION public.specimen_storage_place(p_specimen bigint) RETURNS bigint
+                LANGUAGE sql STABLE AS $f$
+                SELECT l.target_id FROM public.relation_link l
+                JOIN public.relation_definition d ON d.relation_definition_id = l.fk_relation_definition_id
+                WHERE d.fk_source_field_id = -435 AND l.source_kind = 'SPECIMEN' AND l.source_id = p_specimen
+                  AND l.target_kind = 'SPATIAL_UNIT'
+                LIMIT 1
+            $f$;
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-16-1-specimen-storage-definition" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.custom_field (custom_field_id, answer_type, label, is_system_field, value_binding)
+            SELECT -435, 'SELECT_ONE_SPATIAL_UNIT', 'specimen.field.storageLocation', true, 'storagePlace'
+            WHERE NOT EXISTS (SELECT 1 FROM public.custom_field f WHERE f.custom_field_id = -435);
+
+            INSERT INTO public.custom_field (custom_field_id, answer_type, label, is_system_field, value_binding)
+            SELECT -224, 'RELATION', 'spatialunit.field.specimensStoredInPlace', true, 'specimensStoredInPlace'
+            WHERE NOT EXISTS (SELECT 1 FROM public.custom_field f WHERE f.custom_field_id = -224);
+
+            INSERT INTO public.relation_definition (fk_source_field_id, fk_target_field_id, kind, is_symmetric, is_hierarchical)
+            SELECT -435, -224, 'SIMPLE', false, false
+            WHERE NOT EXISTS (SELECT 1 FROM public.relation_definition WHERE fk_source_field_id = -435);
+
+            DO $do$
+            DECLARE
+                v_def  bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -435);
+                v_rule bigint;
+            BEGIN
+                SELECT relation_rule_id INTO v_rule FROM public.relation_rule
+                WHERE fk_relation_definition_id = v_def AND fk_institution_id IS NULL AND fk_action_unit_id IS NULL;
+                IF v_rule IS NULL THEN
+                    INSERT INTO public.relation_rule (fk_relation_definition_id, no_cycle, cross_project)
+                    VALUES (v_def, false, false) RETURNING relation_rule_id INTO v_rule;
+                    INSERT INTO public.relation_rule_kind (fk_relation_rule_id, side, kind)
+                    VALUES (v_rule, 'SOURCE', 'SPECIMEN'), (v_rule, 'TARGET', 'SPATIAL_UNIT');
+                END IF;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-16-1-specimen-storage-takeover" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DO $do$
+            DECLARE
+                v_def bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -435);
+                v_inserted integer; v_total integer; v_skipped integer;
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                               WHERE table_schema = 'public' AND table_name = 'specimen' AND column_name = 'fk_storage_place') THEN
+                    RAISE NOTICE 'specimen-storage: no old column to take over';
+                    RETURN;
+                END IF;
+                EXECUTE 'SELECT count(*) FROM public.specimen WHERE fk_storage_place IS NOT NULL' INTO v_total;
+                INSERT INTO public.relation_link (fk_relation_definition_id, fk_institution_id, fk_action_unit_id,
+                                                  source_kind, source_id, target_kind, target_id, uncertain, simple)
+                SELECT v_def, o.fk_institution_id, o.fk_action_unit_id,
+                       'SPECIMEN', o.specimen_id, 'SPATIAL_UNIT', o.fk_storage_place, false, true
+                FROM public.specimen o
+                JOIN public.spatial_unit p ON p.spatial_unit_id = o.fk_storage_place
+                WHERE o.fk_institution_id = p.fk_institution_id
+                ON CONFLICT DO NOTHING;
+                GET DIAGNOSTICS v_inserted = ROW_COUNT;
+                v_skipped := v_total - (SELECT count(*) FROM public.relation_link WHERE fk_relation_definition_id = v_def);
+                RAISE NOTICE 'specimen-storage: % rows in the old column, % taken over now, % not taken over (two institutions)',
+                    v_total, v_inserted, v_skipped;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-16-1-document-storage-definition" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            INSERT INTO public.custom_field (custom_field_id, answer_type, label, is_system_field, value_binding)
+            SELECT -729, 'SELECT_ONE_SPATIAL_UNIT', 'document.field.storageLocation', true, 'storagePlace'
+            WHERE NOT EXISTS (SELECT 1 FROM public.custom_field f WHERE f.custom_field_id = -729);
+
+            INSERT INTO public.custom_field (custom_field_id, answer_type, label, is_system_field, value_binding)
+            SELECT -225, 'RELATION', 'spatialunit.field.documentsStoredInPlace', true, 'documentsStoredInPlace'
+            WHERE NOT EXISTS (SELECT 1 FROM public.custom_field f WHERE f.custom_field_id = -225);
+
+            INSERT INTO public.relation_definition (fk_source_field_id, fk_target_field_id, kind, is_symmetric, is_hierarchical)
+            SELECT -729, -225, 'SIMPLE', false, false
+            WHERE NOT EXISTS (SELECT 1 FROM public.relation_definition WHERE fk_source_field_id = -729);
+
+            DO $do$
+            DECLARE
+                v_def  bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -729);
+                v_rule bigint;
+            BEGIN
+                SELECT relation_rule_id INTO v_rule FROM public.relation_rule
+                WHERE fk_relation_definition_id = v_def AND fk_institution_id IS NULL AND fk_action_unit_id IS NULL;
+                IF v_rule IS NULL THEN
+                    INSERT INTO public.relation_rule (fk_relation_definition_id, no_cycle, cross_project)
+                    VALUES (v_def, false, false) RETURNING relation_rule_id INTO v_rule;
+                    INSERT INTO public.relation_rule_kind (fk_relation_rule_id, side, kind)
+                    VALUES (v_rule, 'SOURCE', 'DOCUMENT'), (v_rule, 'TARGET', 'SPATIAL_UNIT');
+                END IF;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="2026-12-16-1-document-storage-takeover" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DO $do$
+            DECLARE
+                v_def bigint := (SELECT relation_definition_id FROM public.relation_definition WHERE fk_source_field_id = -729);
+                v_inserted integer; v_total integer; v_skipped integer;
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                               WHERE table_schema = 'public' AND table_name = 'siamois_document' AND column_name = 'fk_storage_place') THEN
+                    RAISE NOTICE 'document-storage: no old column to take over';
+                    RETURN;
+                END IF;
+                EXECUTE 'SELECT count(*) FROM public.siamois_document WHERE fk_storage_place IS NOT NULL' INTO v_total;
+                INSERT INTO public.relation_link (fk_relation_definition_id, fk_institution_id, fk_action_unit_id,
+                                                  source_kind, source_id, target_kind, target_id, uncertain, simple)
+                SELECT v_def, o.fk_institution_id, o.fk_action_unit_id,
+                       'DOCUMENT', o.document_id, 'SPATIAL_UNIT', o.fk_storage_place, false, true
+                FROM public.siamois_document o
+                JOIN public.spatial_unit p ON p.spatial_unit_id = o.fk_storage_place
+                WHERE o.fk_institution_id = p.fk_institution_id
+                ON CONFLICT DO NOTHING;
+                GET DIAGNOSTICS v_inserted = ROW_COUNT;
+                v_skipped := v_total - (SELECT count(*) FROM public.relation_link WHERE fk_relation_definition_id = v_def);
+                RAISE NOTICE 'document-storage: % rows in the old column, % taken over now, % not taken over (two institutions)',
+                    v_total, v_inserted, v_skipped;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

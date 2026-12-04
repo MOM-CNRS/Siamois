@@ -26,7 +26,9 @@ class PlaceLinksTest {
         when(index.sides()).thenReturn(Map.of(
                 PlaceLinks.MAIN_LOCATION_FIELD_ID, new RelationFieldIndex.Side(1L, RelationSide.SOURCE, false, false),
                 PlaceLinks.RECORDING_UNIT_PLACE_FIELD_ID, new RelationFieldIndex.Side(2L, RelationSide.SOURCE, false, false),
-                PlaceLinks.CONTAINER_PLACE_FIELD_ID, new RelationFieldIndex.Side(3L, RelationSide.SOURCE, false, false)));
+                PlaceLinks.CONTAINER_PLACE_FIELD_ID, new RelationFieldIndex.Side(3L, RelationSide.SOURCE, false, false),
+                PlaceLinks.SPECIMEN_STORAGE_FIELD_ID, new RelationFieldIndex.Side(4L, RelationSide.SOURCE, false, false),
+                PlaceLinks.DOCUMENT_STORAGE_FIELD_ID, new RelationFieldIndex.Side(5L, RelationSide.SOURCE, false, false)));
     }
 
     @Test
@@ -51,5 +53,16 @@ class PlaceLinksTest {
 
         verify(queries).replaceChildrenUnchecked(3L, RelationEndKind.CONTAINER, RelationEndKind.SPATIAL_UNIT,
                 12L, Set.of(), 5L, null);
+    }
+
+    @Test
+    void theStoragePlaceOfAFindAndOfADocumentCarryTheirProject() {
+        links.setSpecimenStorage(13L, 77L, 5L, 9L);
+        links.setDocumentStorage(14L, null, 5L, 9L);
+
+        verify(queries).replaceChildrenUnchecked(4L, RelationEndKind.SPECIMEN, RelationEndKind.SPATIAL_UNIT,
+                13L, Set.of(77L), 5L, 9L);
+        verify(queries).replaceChildrenUnchecked(5L, RelationEndKind.DOCUMENT, RelationEndKind.SPATIAL_UNIT,
+                14L, Set.of(), 5L, 9L);
     }
 }

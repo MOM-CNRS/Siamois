@@ -40,7 +40,7 @@ public class SpecimenRepositoryImpl implements SpecimenRepositoryCustom {
             + "  AND (CAST(:typeIds AS BIGINT[]) IS NULL OR s.fk_specimen_type IN (:typeIds)) "
             + "  AND (CAST(:global AS TEXT) IS NULL OR LOWER(s.full_identifier) LIKE LOWER(CONCAT('%', CAST(:global AS TEXT), '%'))  "
             + "                                     OR LOWER(rl.label_value) LIKE LOWER(CONCAT('%', CAST(:global AS TEXT), '%'))) ";
-    public static final String SELECT_S_RL_LABEL_VALUE_AS_C_LABEL = "SELECT s.*, rl.label_value AS c_label ";
+    public static final String SELECT_S_RL_LABEL_VALUE_AS_C_LABEL = "SELECT s.*, " + Specimen.STORAGE_PLACE_COLUMN + ", rl.label_value AS c_label ";
 
     @PersistenceContext
     private EntityManager entityManager;

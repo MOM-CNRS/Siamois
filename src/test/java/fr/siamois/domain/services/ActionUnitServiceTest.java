@@ -99,6 +99,9 @@ class ActionUnitServiceTest {
     @Mock
     private fr.siamois.domain.services.actionunit.ProjectDeletionService projectDeletionService;
 
+    @Mock
+    private fr.siamois.domain.services.PlaceLinks placeLinks;
+
     @InjectMocks
     private ActionUnitService actionUnitService;
 
@@ -913,6 +916,24 @@ class ActionUnitServiceTest {
         AbstractEntityDTO result = actionUnitService.save(actionUnit1dto);
 
         assertSame(actionUnit1dto, result);
+    }
+
+    @Test
+    void save_AbstractEntity_writesTheMainLocationOnTheLinks() {
+        SpatialUnit place = new SpatialUnit();
+        place.setId(66L);
+        actionUnit1.setId(5L);
+        actionUnit1.setMainLocation(place);
+        fr.siamois.domain.models.institution.Institution institution = new fr.siamois.domain.models.institution.Institution();
+        institution.setId(3L);
+        actionUnit1.setCreatedByInstitution(institution);
+        when(actionUnitMapper.invertConvert(actionUnit1dto)).thenReturn(actionUnit1);
+        when(actionUnitRepository.save(actionUnit1)).thenReturn(actionUnit1);
+        when(actionUnitMapper.convert(actionUnit1)).thenReturn(actionUnit1dto);
+
+        actionUnitService.save(actionUnit1dto);
+
+        verify(placeLinks).setMainLocation(5L, 66L, 3L);
     }
 
     @Test

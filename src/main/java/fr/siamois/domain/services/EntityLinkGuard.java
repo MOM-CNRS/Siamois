@@ -67,11 +67,13 @@ public class EntityLinkGuard {
     private static final String PARENT_ALONGSIDE = "fk_parent_id IN (:alongside)";
     private static final String BOTH_ENDS_ALONGSIDE = " AND source_id IN (:alongside) AND target_id IN (:alongside)";
 
+    // The place of a record, where a find or a document is kept, and the places picked on a form are links to a place
+    // that go with the record: they do not forbid deleting it (the place's own guard is what counts them).
     private static final Map<Kind, List<Link>> LINKS = Map.of(
             Kind.RECORDING_UNIT, List.of(
                     // The hierarchy of the units is in relation_link too: this one link covers it.
                     new Link("des fiches reliées (hiérarchie, stratigraphie, phases, mobilier, études ou autre relation)", PREFIX + "relation_link "
-                            + "WHERE ((source_kind = 'RECORDING_UNIT' AND source_id = :id) "
+                            + "WHERE ((source_kind = 'RECORDING_UNIT' AND source_id = :id AND target_kind <> 'SPATIAL_UNIT') "
                             + "OR (target_kind = 'RECORDING_UNIT' AND target_id = :id))",
                             "source_kind = 'RECORDING_UNIT' AND target_kind = 'RECORDING_UNIT' "
                                     + BOTH_ENDS_ALONGSIDE),
@@ -79,7 +81,7 @@ public class EntityLinkGuard {
             Kind.SPECIMEN, List.of(
                     // The hierarchy of the finds is in relation_link too: this one link covers it.
                     new Link("des fiches reliées (hiérarchie, phases, contenants, études ou autre relation)", PREFIX + "relation_link "
-                            + "WHERE ((source_kind = 'SPECIMEN' AND source_id = :id) "
+                            + "WHERE ((source_kind = 'SPECIMEN' AND source_id = :id AND target_kind <> 'SPATIAL_UNIT') "
                             + "OR (target_kind = 'SPECIMEN' AND target_id = :id))",
                             "source_kind = 'SPECIMEN' AND target_kind = 'SPECIMEN' "
                                     + BOTH_ENDS_ALONGSIDE),
@@ -89,7 +91,7 @@ public class EntityLinkGuard {
                     // The hierarchy of the places is in relation_link too: this one link covers it. The commune of a
                     // parcel or an address (the commune relation, -219 -> -218) does not block deleting the parcel or
                     // the address, whose link goes with it; a commune that still has places does.
-                    new Link("des fiches reliées (hiérarchie, contexte spatial, lieu d'un projet, d'une UE ou d'un contenant, autre relation)", PREFIX + "relation_link "
+                    new Link("des fiches reliées (hiérarchie, contexte spatial, lieu d'un projet, d'une UE ou d'un contenant, lieu de conservation, autre relation)", PREFIX + "relation_link "
                             + "WHERE ((source_kind = 'SPATIAL_UNIT' AND source_id = :id) "
                             + "OR (target_kind = 'SPATIAL_UNIT' AND target_id = :id AND fk_relation_definition_id IS DISTINCT FROM "
                             + "(SELECT relation_definition_id FROM relation_definition WHERE fk_source_field_id = -219)))",
@@ -120,7 +122,7 @@ public class EntityLinkGuard {
             Kind.CONTAINER, List.of(
                     // The hierarchy of the containers is in relation_link: this one link covers it.
                     new Link("des contenants parents ou enfants", PREFIX + "relation_link "
-                            + "WHERE ((source_kind = 'CONTAINER' AND source_id = :id) "
+                            + "WHERE ((source_kind = 'CONTAINER' AND source_id = :id AND target_kind <> 'SPATIAL_UNIT') "
                             + "OR (target_kind = 'CONTAINER' AND target_id = :id))",
                             "source_kind = 'CONTAINER' AND target_kind = 'CONTAINER' "
                                     + "AND source_id IN (:alongside) AND target_id IN (:alongside)"),
