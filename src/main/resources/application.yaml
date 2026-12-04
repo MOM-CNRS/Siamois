@@ -37,6 +37,11 @@ siamois:
       mobilier: ${SIAMOIS_DEFAULT_TYPE_STUDY_MOBILIER:}
       ue: ${SIAMOIS_DEFAULT_TYPE_STUDY_UE:}
       traitement: ${SIAMOIS_DEFAULT_TYPE_STUDY_TRAITEMENT:https://thesaurus.mom.fr/?idc=1668&idt=th338}
+  project-templates:
+    # Modèle « Musée et collection » : lit le thésaurus complémentaire (th349), encore privé sur OpenTheso, donc
+    # désactivé tant que ce thésaurus n'est pas publié. Rien n'est importé au démarrage dans tous les cas.
+    collection:
+      enabled: ${SIAMOIS_TEMPLATE_COLLECTION_ENABLED:false}
   api-key-encryption:
     # Chiffre les clés API stockées en BD (clés OpenTheso). Valeurs fortes en prod : le mot de passe est
     # secret, le sel est en hexadécimal (au moins 16 caractères, générable par KeyGenerators.string()).

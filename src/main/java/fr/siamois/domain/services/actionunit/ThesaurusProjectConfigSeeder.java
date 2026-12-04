@@ -10,8 +10,10 @@ import fr.siamois.domain.models.settings.tableconfig.ConfigurableTable;
 import fr.siamois.domain.models.settings.tableconfig.TypeFormConfig;
 import fr.siamois.domain.models.vocabulary.Concept;
 import fr.siamois.domain.models.vocabulary.Vocabulary;
+import fr.siamois.domain.models.relation.RelationKind;
 import fr.siamois.domain.services.form.FormConfigService;
 import fr.siamois.domain.services.form.layout.FormLayoutService;
+import fr.siamois.domain.services.relation.RelationFieldSettingsService;
 import fr.siamois.domain.services.settings.tableconfig.TableFieldConfigService;
 import fr.siamois.domain.services.vocabulary.CodeSourceService;
 import fr.siamois.domain.services.vocabulary.FieldCodeResolver;
@@ -66,13 +68,14 @@ public class ThesaurusProjectConfigSeeder {
     private final TableFieldConfigService tableFieldConfigService;
     private final FormConfigService formConfigService;
     private final FormLayoutService formLayoutService;
+    private final RelationFieldSettingsService relationFieldSettingsService;
     private final PlatformTransactionManager transactionManager;
 
     public void seed(UserInfo info, Long projectId) {
         UserInfo previous = ExecutionContextHolder.get();
         ExecutionContextHolder.set(info);
         try {
-            seedAll(projectId);
+            seedAll(info, projectId);
         } catch (RuntimeException e) {
             log.warn("The default project {} could not be configured from {}", projectId, definition.thesaurusUrl(), e);
         } finally {
@@ -84,7 +87,7 @@ public class ThesaurusProjectConfigSeeder {
         }
     }
 
-    private void seedAll(Long projectId) {
+    private void seedAll(UserInfo info, Long projectId) {
         Optional<Vocabulary> vocabulary = vocabularyRepository.findVocabularyByBaseUriAndVocabExternalId(
                 definition.baseUri(), definition.externalVocabularyId());
         if (vocabulary.isEmpty()) {
@@ -93,11 +96,11 @@ public class ThesaurusProjectConfigSeeder {
             return;
         }
         for (DefaultProjectDefinition.Table table : definition.tables()) {
-            seedTable(projectId, vocabulary.get(), table);
+            seedTable(info, projectId, vocabulary.get(), table);
         }
     }
 
-    private void seedTable(Long projectId, Vocabulary vocabulary, DefaultProjectDefinition.Table definitionTable) {
+    private void seedTable(UserInfo info, Long projectId, Vocabulary vocabulary, DefaultProjectDefinition.Table definitionTable) {
         ConfigurableTable table = definitionTable.table();
         if (fieldCodeResolver.findIn(vocabulary, definitionTable.typeCode()).isEmpty()) {
             log.warn("Thesaurus {} does not define {}: the {} table of project {} starts without types",
@@ -108,14 +111,14 @@ public class ThesaurusProjectConfigSeeder {
         List<SeededField> vocabularyFields = seededFieldsOf(vocabulary, table);
         for (DefaultProjectDefinition.Type type : definitionTable.types()) {
             try {
-                inNewTransaction(() -> seedType(projectId, vocabulary, table, type, vocabularyFields));
+                inNewTransaction(() -> seedType(info, projectId, vocabulary, table, type, vocabularyFields));
             } catch (RuntimeException e) {
                 log.warn("Could not seed the default {} type '{}' for project {}", table, type.label(), projectId, e);
             }
         }
     }
 
-    private void seedType(Long projectId, Vocabulary vocabulary, ConfigurableTable table, DefaultProjectDefinition.Type type,
+    private void seedType(UserInfo info, Long projectId, Vocabulary vocabulary, ConfigurableTable table, DefaultProjectDefinition.Type type,
                           List<SeededField> vocabularyFields) {
         Optional<Concept> concept = conceptRepository.findConceptByExternalIdIgnoreCase(vocabulary.getExternalVocabularyId(), type.concept());
         if (concept.isEmpty()) {
@@ -139,6 +142,39 @@ public class ThesaurusProjectConfigSeeder {
             }
         }
         seedDefaults(projectId, vocabulary, table, typeConceptId, type, vocabularyFields);
+        seedAdditionalFields(info, projectId, table, typeConceptId, type);
+    }
+
+    /**
+     * The additional fields and relation fields of the type. One that cannot be created is logged and left out: it never
+     * fails the type.
+     */
+    private void seedAdditionalFields(UserInfo info, Long projectId, ConfigurableTable table, Long typeConceptId,
+                                      DefaultProjectDefinition.Type type) {
+        if (type.fields().isEmpty() && type.relations().isEmpty()) {
+            return;
+        }
+        Optional<String> typeName = tableFieldConfigService.typeNameOf(projectId, table, typeConceptId);
+        if (typeName.isEmpty()) {
+            log.warn("Type '{}' of table {} is not configured in project {}: its additional fields are not seeded", type.label(), table, projectId);
+            return;
+        }
+        for (DefaultProjectDefinition.ExtraField field : type.fields()) {
+            try {
+                tableFieldConfigService.createField(projectId, table, typeName.get(), field.name(), field.fieldType(), field.description());
+            } catch (RuntimeException e) {
+                log.warn("Could not add the field '{}' to type '{}' of project {}", field.name(), type.label(), projectId, e);
+            }
+        }
+        for (DefaultProjectDefinition.RelationField relation : type.relations()) {
+            try {
+                relationFieldSettingsService.createRelationField(projectId, table, typeName.get(), relation.name(), relation.description(),
+                        new RelationFieldSettingsService.Draft(RelationKind.SIMPLE, false, false, relation.mirror(), relation.targets()),
+                        info.getUser());
+            } catch (RuntimeException e) {
+                log.warn("Could not add the relation '{}' to type '{}' of project {}", relation.name(), type.label(), projectId, e);
+            }
+        }
     }
 
     /**

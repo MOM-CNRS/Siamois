@@ -395,6 +395,30 @@ class ProjectApiServiceTest {
     }
 
     @Test
+    void listProjectTemplates_offersTheCollectionTemplateOnlyOnceItIsSwitchedOn() {
+        when(actionUnitService.findAccessibleProjects(eq(1L), eq(SCOPE), eq(10L), any(), any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of()));
+
+        assertThat(service.listProjectTemplates(caller, "10")).extracting(t -> t.id()).doesNotContain("collection");
+
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "collectionTemplateEnabled", true);
+
+        assertThat(service.listProjectTemplates(caller, "10")).extracting(t -> t.id())
+                .containsExactly("default", "empty", "kition", "collection");
+    }
+
+    @Test
+    void resolveTemplate_refusesTheCollectionTemplateUntilItIsSwitchedOn_thenAcceptsIt() {
+        assertThatThrownBy(() -> org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "resolveTemplate", caller, "10", "collection"))
+                .isInstanceOf(ResponseStatusException.class);
+
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "collectionTemplateEnabled", true);
+
+        assertThat((String) org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "resolveTemplate", caller, "10", "collection"))
+                .isEqualTo("collection");
+    }
+
+    @Test
     void listProjectTemplates_outsideTheCallerScope_throws403() {
         assertThatThrownBy(() -> service.listProjectTemplates(caller, "999"))
                 .isInstanceOf(ResponseStatusException.class);

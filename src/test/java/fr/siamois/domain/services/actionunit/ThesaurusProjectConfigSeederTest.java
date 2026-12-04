@@ -7,6 +7,9 @@ import fr.siamois.domain.models.form.customfield.vocabulary.CustomFieldSelectOne
 import fr.siamois.domain.models.recordingunit.RecordingUnit;
 import fr.siamois.domain.models.settings.ConceptFieldConfig;
 import fr.siamois.domain.models.settings.tableconfig.ConfigurableTable;
+import fr.siamois.domain.models.settings.tableconfig.FieldType;
+import fr.siamois.domain.services.relation.RelationFieldSettingsService;
+import fr.siamois.dto.entity.PersonDTO;
 import fr.siamois.domain.models.settings.tableconfig.TypeFormConfig;
 import fr.siamois.domain.models.vocabulary.Concept;
 import fr.siamois.domain.models.vocabulary.Vocabulary;
@@ -54,12 +57,13 @@ class ThesaurusProjectConfigSeederTest {
 
     private final Vocabulary vocabulary = new Vocabulary();
     private final FormConfig usFormConfig = new FormConfig();
+    @Mock private RelationFieldSettingsService relationFieldSettingsService;
     private ThesaurusProjectConfigSeeder seeder;
 
     @BeforeEach
     void setUp() {
         seeder = new ThesaurusProjectConfigSeeder(definition, vocabularyRepository, conceptRepository,
-                fieldCodeResolver, codeSourceService, tableFieldConfigService, formConfigService, formLayoutService, transactionManager);
+                fieldCodeResolver, codeSourceService, tableFieldConfigService, formConfigService, formLayoutService, relationFieldSettingsService, transactionManager);
         vocabulary.setExternalVocabularyId(definition.externalVocabularyId());
         when(vocabularyRepository.findVocabularyByBaseUriAndVocabExternalId(definition.baseUri(), definition.externalVocabularyId()))
                 .thenReturn(Optional.of(vocabulary));
@@ -189,5 +193,68 @@ class ThesaurusProjectConfigSeederTest {
         seeder.seed(user, PROJECT_ID);
 
         assertThat(ExecutionContextHolder.get()).isSameAs(previous);
+    }
+
+    private DefaultProjectDefinition.Type movementType() {
+        return definition.tables().stream().filter(table -> table.table() == ConfigurableTable.STUDY).findFirst().orElseThrow()
+                .types().stream().filter(type -> "Mouvement".equals(type.label())).findFirst().orElseThrow();
+    }
+
+    private void thesaurusDefinesTheMovementType() {
+        ConceptFieldConfig typeCode = new ConceptFieldConfig();
+        typeCode.setFieldCode("SIAST.TYPE");
+        when(fieldCodeResolver.findIn(vocabulary, "SIAST.TYPE")).thenReturn(Optional.of(typeCode));
+        when(conceptRepository.findConceptByExternalIdIgnoreCase(definition.externalVocabularyId(), movementType().concept()))
+                .thenReturn(Optional.of(conceptOf(77L)));
+        when(tableFieldConfigService.createOrGetFormConfig(eq(PROJECT_ID), eq(ConfigurableTable.STUDY), anyLong()))
+                .thenReturn(Optional.of(new FormConfig()));
+        when(tableFieldConfigService.typeNameOf(PROJECT_ID, ConfigurableTable.STUDY, 77L)).thenReturn(Optional.of("Mouvement"));
+    }
+
+    @Test
+    void seed_addsTheAdditionalFieldsAndTheRelationsOfAType() {
+        thesaurusDefinesTheMovementType();
+        UserInfo info = mock(UserInfo.class);
+        PersonDTO person = new PersonDTO();
+        when(info.getUser()).thenReturn(person);
+
+        seeder.seed(info, PROJECT_ID);
+
+        verify(tableFieldConfigService).createField(PROJECT_ID, ConfigurableTable.STUDY, "Mouvement", "Date de début du mouvement",
+                FieldType.DATETIME, "Date à laquelle un déplacement de biens commence.");
+        verify(tableFieldConfigService).createField(eq(PROJECT_ID), eq(ConfigurableTable.STUDY), eq("Mouvement"),
+                eq("Transporteur spécialisé"), eq(FieldType.BOOLEAN), anyString());
+        verify(relationFieldSettingsService, times(4)).createRelationField(eq(PROJECT_ID), eq(ConfigurableTable.STUDY), eq("Mouvement"),
+                anyString(), anyString(), any(RelationFieldSettingsService.Draft.class), eq(person));
+        verify(relationFieldSettingsService).createRelationField(eq(PROJECT_ID), eq(ConfigurableTable.STUDY), eq("Mouvement"),
+                eq("Lieu d'origine"), anyString(), argThat(draft -> draft.otherKinds().equals(
+                        java.util.List.of(fr.siamois.domain.models.relation.RelationEndKind.SPATIAL_UNIT))), eq(person));
+    }
+
+    @Test
+    void seed_aFieldThatCannotBeCreatedDoesNotStopTheOthers() {
+        thesaurusDefinesTheMovementType();
+        when(tableFieldConfigService.createField(eq(PROJECT_ID), eq(ConfigurableTable.STUDY), anyString(), eq("Date de début du mouvement"),
+                any(FieldType.class), anyString())).thenThrow(new IllegalStateException("boom"));
+        when(relationFieldSettingsService.createRelationField(anyLong(), any(), anyString(), eq("Lieu d'origine"), anyString(), any(), any()))
+                .thenThrow(new IllegalStateException("boom"));
+
+        seeder.seed(mock(UserInfo.class), PROJECT_ID);
+
+        verify(tableFieldConfigService).createField(eq(PROJECT_ID), eq(ConfigurableTable.STUDY), eq("Mouvement"),
+                eq("Transporteur spécialisé"), any(FieldType.class), anyString());
+        verify(relationFieldSettingsService).createRelationField(eq(PROJECT_ID), eq(ConfigurableTable.STUDY), eq("Mouvement"),
+                eq("Contenant de destination"), anyString(), any(), any());
+    }
+
+    @Test
+    void seed_aTypeNotConfiguredInTheProjectGetsNoAdditionalField() {
+        thesaurusDefinesTheMovementType();
+        when(tableFieldConfigService.typeNameOf(PROJECT_ID, ConfigurableTable.STUDY, 77L)).thenReturn(Optional.empty());
+
+        seeder.seed(mock(UserInfo.class), PROJECT_ID);
+
+        verify(tableFieldConfigService, never()).createField(anyLong(), any(), anyString(), anyString(), any(FieldType.class), anyString());
+        verifyNoInteractions(relationFieldSettingsService);
     }
 }

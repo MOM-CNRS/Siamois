@@ -65,6 +65,7 @@ import fr.siamois.ui.api.openapi.v1.resource.project.*;
 import fr.siamois.ui.form.fieldsource.PanelFieldSource;
 import fr.siamois.utils.AuthenticatedUserUtils;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.BeanUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.*;
@@ -139,6 +140,13 @@ public class ProjectApiService {
     private static final Set<String> ALLOWED_ORGANIZATION_SORT_FIELDS = Set.of("id", "name", IDENTIFIER, "creationDate");
 
     private static final Set<String> ALLOWED_PLACE_SORT_FIELDS = Set.of("id", "name", "code", CREATION_TIME);
+
+    /**
+     * The museum and collection template reads a thesaurus that is still private on OpenTheso: it is offered, and accepted at
+     * creation, only once this is switched on.
+     */
+    @Value("${siamois.project-templates.collection.enabled:false}")
+    private boolean collectionTemplateEnabled;
 
     private final InstitutionService institutionService;
     private final ActionUnitService actionUnitService;
@@ -680,6 +688,12 @@ public class ProjectApiService {
         if (ProjectTemplate.DEFAULT_ID.equals(templateId) || ProjectTemplate.KITION_ID.equals(templateId)) {
             return templateId;
         }
+        if (ProjectTemplate.COLLECTION_ID.equals(templateId)) {
+            if (!collectionTemplateEnabled) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Modèle de projet inconnu");
+            }
+            return templateId;
+        }
         if (!templateId.startsWith(ProjectTemplate.PROJECT_PREFIX)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Modèle de projet inconnu");
         }
@@ -707,6 +721,9 @@ public class ProjectApiService {
         templates.add(new ProjectTemplate(ProjectTemplate.DEFAULT_ID, "", ProjectTemplate.Kind.DEFAULT));
         templates.add(new ProjectTemplate(ProjectTemplate.EMPTY_ID, "", ProjectTemplate.Kind.EMPTY));
         templates.add(new ProjectTemplate(ProjectTemplate.KITION_ID, "Kition-Pervolia", ProjectTemplate.Kind.KITION));
+        if (collectionTemplateEnabled) {
+            templates.add(new ProjectTemplate(ProjectTemplate.COLLECTION_ID, "Musée et collection", ProjectTemplate.Kind.COLLECTION));
+        }
         actionUnitService.findAccessibleProjects(caller.person().getId(), caller.accessibleInstitutionIds(), orgId,
                         null, PageRequest.of(0, 200, Sort.by("name")))
                 .forEach(row -> templates.add(new ProjectTemplate(

@@ -1,0 +1,1711 @@
+{
+  "thesaurus": "https://thesaurus.mom.fr/?idt=th349",
+  "extraFields": [
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Mise en dépôt dans une structure tierce",
+      "description": "Indique si un mobilier est déposé dans une autre institution : oui, non, inconnu. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 21).",
+      "concept": "2011",
+      "reference": "mn0073",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Précisions sur le numéro d'inventaire",
+      "description": "Commentaire sur les problèmes d'identifiant d'un mobilier : cas complexes, renommages successifs. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 23).",
+      "concept": "2013",
+      "reference": "mn0086",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Marquage",
+      "description": "Indique si un mobilier porte un marquage (numéro inscrit sur l'objet ou son étiquette). Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 23).",
+      "concept": "2014",
+      "reference": "mn0087",
+      "fieldType": "BOOLEAN"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Type de marquage",
+      "description": "Technique ou support du marquage d'un mobilier : sur étiquette, à l'encre de Chine…. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 23).",
+      "concept": "2015",
+      "reference": "mn0088",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Localisation du marquage",
+      "description": "Endroit de l'objet où se trouve le marquage. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 23).",
+      "concept": "2016",
+      "reference": "mn0089",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Nature du marquage",
+      "description": "Origine du marquage d'un mobilier : marquage du musée ou marquage archéologique. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 23).",
+      "concept": "2017",
+      "reference": "mn0090",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Relevé du marquage",
+      "description": "Transcription du marquage tel qu'il se lit sur l'objet. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 23).",
+      "concept": "2018",
+      "reference": "mn0091",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Précisions sur le marquage",
+      "description": "Remarques sur le marquage d'un mobilier. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 23).",
+      "concept": "2019",
+      "reference": "mn0092",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Précisions sur la quantité",
+      "description": "Remarques sur la quantité d'éléments d'un mobilier. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 24).",
+      "concept": "2020",
+      "reference": "mn0104",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Type d'objet",
+      "description": "Typologie d'un objet ou d'un lot (liste multivaluée). Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 24).",
+      "concept": "2021",
+      "reference": "mn0106",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Domaine fonctionnel",
+      "description": "Domaine d'usage auquel se rattache un objet (liste multivaluée). Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 24).",
+      "concept": "2022",
+      "reference": "mn0107",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Qualité du type d'objet",
+      "description": "Degré de certitude de l'attribution typologique d'un objet. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 24).",
+      "concept": "2023",
+      "reference": "mn0108",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Qualité du type de matériau",
+      "description": "Degré de certitude de l'identification du matériau d'un objet. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 25).",
+      "concept": "2024",
+      "reference": "mn0111",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Technique",
+      "description": "Technique de fabrication d'un objet (liste multivaluée). Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 25).",
+      "concept": "2025",
+      "reference": "mn0112",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Précisions techniques",
+      "description": "Remarques sur la technique de fabrication d'un objet. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 25).",
+      "concept": "2026",
+      "reference": "mn0113",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Commentaire relatif au matériau",
+      "description": "Remarques sur le matériau d'un objet. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 25).",
+      "concept": "2027",
+      "reference": "mn0114",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Décor",
+      "description": "Description du décor d'un objet. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 25).",
+      "concept": "2028",
+      "reference": "mn0115",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Inscription",
+      "description": "Transcription ou description d'une inscription portée par un objet. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 25).",
+      "concept": "2029",
+      "reference": "mn0116",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Lieu de fabrication",
+      "description": "Lieu où un objet a été fabriqué. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 25).",
+      "concept": "2030",
+      "reference": "mn0117",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Description publique",
+      "description": "Description d'un objet ou d'un lot destinée à être diffusée (cartel, mise en ligne). Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 25).",
+      "concept": "2031",
+      "reference": "mn0122",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Reprise des données en vrac",
+      "description": "Données d'origine d'un lot importées telles quelles, pour contrôler la reprise. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 26).",
+      "concept": "2032",
+      "reference": "mn0125",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Commentaire relatif aux dimensions",
+      "description": "Remarques sur les dimensions d'un objet. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 26).",
+      "concept": "2033",
+      "reference": "mn0138",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Attribution culturelle",
+      "description": "Culture ou faciès auquel est rattaché un mobilier, qui précise la datation relative. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 27).",
+      "concept": "2034",
+      "reference": "mn0140",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Observation sur la datation",
+      "description": "Remarque courte sur la datation d'un mobilier. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 27).",
+      "concept": "2035",
+      "reference": "mn0144",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Intégrité",
+      "description": "État de complétude d'un objet : complet, archéologiquement complet, fragmentaire. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 27).",
+      "concept": "2036",
+      "reference": "mn0145",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Remarquabilité",
+      "description": "Caractère remarquable d'un objet. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 27).",
+      "concept": "2037",
+      "reference": "mn0146",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Priorité au plan de sauvegarde des biens culturels (PSBC)",
+      "description": "Rang de priorité d'un objet dans le plan de sauvegarde des biens culturels du musée : non, P1, P2, intransportable. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 27).",
+      "concept": "2038",
+      "reference": "mn0147",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Est photographié ?",
+      "description": "Indique si un mobilier a été photographié : oui, non, à prévoir. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 28).",
+      "concept": "2039",
+      "reference": "mn0149",
+      "fieldType": "BOOLEAN"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Est scanné en 3D ?",
+      "description": "Indique si un mobilier a été numérisé en 3D : oui, non, à prévoir. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 28).",
+      "concept": "2040",
+      "reference": "mn0150",
+      "fieldType": "BOOLEAN"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "A fait l'objet d'un constat d'état détaillé",
+      "description": "Indique qu'un constat d'état complet d'un mobilier existe dans les traitements. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 28).",
+      "concept": "2041",
+      "reference": "mn0151",
+      "fieldType": "BOOLEAN"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Est lavé ?",
+      "description": "Indique si un mobilier a été lavé : inconnu, oui, non, à prévoir. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 28).",
+      "concept": "2042",
+      "reference": "mn0153",
+      "fieldType": "BOOLEAN"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Cause d'altération",
+      "description": "Origine supposée des altérations d'un mobilier. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 28).",
+      "concept": "2043",
+      "reference": "mn0159",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Précisions sur l'état de conservation",
+      "description": "Remarques sur l'état de conservation d'un mobilier. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 28).",
+      "concept": "2044",
+      "reference": "mn0160",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Préconisations de conditionnement",
+      "description": "Recommandations pour le conditionnement d'un mobilier. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 28).",
+      "concept": "2045",
+      "reference": "mn0162",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Préconisations de manipulation",
+      "description": "Recommandations pour la manipulation d'un mobilier. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 28).",
+      "concept": "2046",
+      "reference": "mn0163",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Préconisations de transport",
+      "description": "Recommandations pour le transport d'un mobilier. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 28).",
+      "concept": "2047",
+      "reference": "mn0164",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Préconisations d'exposition",
+      "description": "Recommandations pour l'exposition d'un mobilier. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 29).",
+      "concept": "2048",
+      "reference": "mn0165",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Commentaire relatif à la conservation préventive",
+      "description": "Remarques générales sur la conservation préventive d'un mobilier. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 29).",
+      "concept": "2049",
+      "reference": "mn0166",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Dépôt"
+      ],
+      "name": "Mise en dépôt",
+      "description": "Indique qu'un mobilier est déposé dans une institution tierce. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 32).",
+      "concept": "2050",
+      "reference": "mn0191",
+      "fieldType": "BOOLEAN"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Dépôt"
+      ],
+      "name": "Type d'acte de dépôt",
+      "description": "Nature de l'acte qui encadre un dépôt : convention, arrêté…. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 32).",
+      "concept": "2051",
+      "reference": "mn0192",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Dépôt"
+      ],
+      "name": "État de l'acte de dépôt",
+      "description": "Avancement de l'acte qui encadre un dépôt (en préparation, signé, échu…). Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 32).",
+      "concept": "2052",
+      "reference": "mn0194",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Mode d'entrée",
+      "description": "Manière dont un mobilier est entré dans les collections (versement, don, achat, affectation…), selon une liste propre à chaque établissement. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 30).",
+      "concept": "2053",
+      "reference": "mn0168",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Date d'entrée",
+      "description": "Date à laquelle un mobilier est entré dans les collections. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 30).",
+      "concept": "2054",
+      "reference": "mn0169",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Prix d'achat",
+      "description": "Prix auquel un mobilier a été acheté. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 30).",
+      "concept": "2055",
+      "reference": "mn0172",
+      "fieldType": "DECIMAL"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Statut patrimonial",
+      "description": "Statut d'un bien au regard des collections : collection patrimoniale, documentaire ou d'étude, dépôt entrant, prêt, collection hébergée… (liste propre à chaque établissement). Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 30).",
+      "concept": "2056",
+      "reference": "mn0173",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Commentaire relatif au mode d'entrée",
+      "description": "Précisions sur les conditions d'entrée d'un mobilier, notamment pour les collections anciennes. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 30).",
+      "concept": "2057",
+      "reference": "mn0174",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Date de début de détention",
+      "description": "Date à laquelle le précédent détenteur a commencé à détenir un mobilier. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 31).",
+      "concept": "2058",
+      "reference": "mn0178",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Date de fin de détention",
+      "description": "Date à laquelle le précédent détenteur a cessé de détenir un mobilier. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 31).",
+      "concept": "2059",
+      "reference": "mn0179",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Commentaire sur le précédent détenteur",
+      "description": "Remarques sur le précédent détenteur d'un mobilier. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 31).",
+      "concept": "2060",
+      "reference": "mn0180",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Règle de propriété applicable",
+      "description": "Régime juridique de propriété qui s'applique à un mobilier selon son contexte et sa date de découverte. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 31).",
+      "concept": "2061",
+      "reference": "mn0184",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Propriétaire légitime",
+      "description": "Type de propriétaire qu'implique le régime applicable (100 % État, 50 % État et 50 % propriétaire du terrain…), sans nommer la personne. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 31).",
+      "concept": "2062",
+      "reference": "mn0185",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Statut de la propriété",
+      "description": "État du règlement de la propriété d'un mobilier : réglée, non réglée, en cours, problématique…. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 31).",
+      "concept": "2063",
+      "reference": "mn0186",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Propriétaire après règlement",
+      "description": "Type de propriétaire d'un mobilier une fois la propriété réglée (l'inventeur, l'État…). Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 31).",
+      "concept": "2064",
+      "reference": "mn0187",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Commentaire relatif au règlement de la propriété",
+      "description": "Remarques sur le règlement de la propriété d'un mobilier. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 32).",
+      "concept": "2065",
+      "reference": "mn0190",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Dépôt"
+      ],
+      "name": "Date de début du dépôt",
+      "description": "Date à laquelle commence un dépôt. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 32).",
+      "concept": "2066",
+      "reference": "mn0195",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Dépôt"
+      ],
+      "name": "Numéro du dépositaire",
+      "description": "Numéro sous lequel un mobilier est enregistré dans l'institution dépositaire. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 32).",
+      "concept": "2067",
+      "reference": "mn0198",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Dépôt"
+      ],
+      "name": "Commentaire relatif à la mise en dépôt",
+      "description": "Remarques sur le dépôt d'un mobilier. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 32).",
+      "concept": "2068",
+      "reference": "mn0199",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Date de passage en CTRA",
+      "description": "Date à laquelle la proposition de conservation sélective a été examinée par la commission territoriale de la recherche archéologique. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 32).",
+      "concept": "2069",
+      "reference": "mn0201",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Avis de la CTRA",
+      "description": "Avis de la commission territoriale de la recherche archéologique sur la conservation sélective d'un mobilier. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 32).",
+      "concept": "2070",
+      "reference": "mn0202",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Destination après classement",
+      "description": "Devenir d'un mobilier après la décision de conservation sélective. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 32).",
+      "concept": "2071",
+      "reference": "mn0203",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Communicabilité de la fiche",
+      "description": "Indique si la fiche d'un mobilier peut être communiquée au public ou à des tiers. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 33).",
+      "concept": "2072",
+      "reference": "mn0212",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Communicabilité du mobilier",
+      "description": "Indique si un mobilier peut être montré ou communiqué à des tiers. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 33).",
+      "concept": "2073",
+      "reference": "mn0213",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Commentaire relatif à la communicabilité",
+      "description": "Précisions sur les conditions de communication d'un mobilier ou de sa fiche. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 33).",
+      "concept": "2074",
+      "reference": "mn0214",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Présence du bien",
+      "description": "Constat de présence d'un bien lors du récolement : vu, sortie temporaire, non vu. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 34).",
+      "concept": "2075",
+      "reference": "mn0227",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Constat d'état"
+      ],
+      "name": "Motivation du constat d'état",
+      "description": "Raison d'un constat d'état : prêt pour exposition, préalable à une restauration, récolement…. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 33, 60).",
+      "concept": "2076",
+      "reference": "mn0215",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Constat d'état"
+      ],
+      "name": "Altérations constatées",
+      "description": "Altérations relevées lors d'un constat d'état. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 34).",
+      "concept": "2077",
+      "reference": "mn0216",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Constat d'état"
+      ],
+      "name": "Préconisations du constat d'état",
+      "description": "Recommandations formulées à l'issue d'un constat d'état. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 34).",
+      "concept": "2078",
+      "reference": "mn0217",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Constat d'état"
+      ],
+      "name": "Urgence du traitement",
+      "description": "Degré d'urgence des traitements recommandés. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 34).",
+      "concept": "2079",
+      "reference": "mn0219",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Nom du traitement",
+      "description": "Intitulé donné à un traitement. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 34).",
+      "concept": "2080",
+      "reference": "mn0223",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [
+        "Ressource du chercheur"
+      ],
+      "name": "Type de ressource du chercheur",
+      "description": "Nature de la ressource dans laquelle un chercheur cite un mobilier : base de données, brouillons…. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 36).",
+      "concept": "2081",
+      "reference": "mn0247",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [
+        "Ressource du chercheur"
+      ],
+      "name": "Nom de la ressource du chercheur",
+      "description": "Titre de la ressource dans laquelle un chercheur cite un mobilier. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 36).",
+      "concept": "2082",
+      "reference": "mn0248",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [
+        "Ressource du chercheur"
+      ],
+      "name": "Lieu d'archivage de la ressource",
+      "description": "Endroit où l'on peut consulter la ressource d'un chercheur. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 36).",
+      "concept": "2083",
+      "reference": "mn0251",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [
+        "Acte administratif"
+      ],
+      "name": "Objet de l'acte administratif",
+      "description": "Résumé de ce que règle un acte administratif. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 35).",
+      "concept": "2084",
+      "reference": "mn0238",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Dénomination du traitement",
+      "description": "Intitulé d'un traitement. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 37-73).",
+      "concept": "2085",
+      "reference": "mn0260",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "État du traitement",
+      "description": "Avancement d'un traitement : à prévoir, en cours, abandonné, terminé. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 37-73).",
+      "concept": "2086",
+      "reference": "mn0263",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Date de réception",
+      "description": "Date à laquelle une demande ou des biens ont été reçus dans le cadre d'un traitement. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 38-42).",
+      "concept": "2087",
+      "reference": "mn0267",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Date de la demande",
+      "description": "Date à laquelle une demande a été formulée. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 44-55).",
+      "concept": "2088",
+      "reference": "mn0280",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Demande accordée",
+      "description": "Décision sur une demande : oui, non, acceptation partielle, demande de précisions. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 44-70).",
+      "concept": "2089",
+      "reference": "mn0282",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Préconisations particulières",
+      "description": "Recommandations propres à un traitement, au-delà de celles déjà portées par chaque bien. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 46-57).",
+      "concept": "2090",
+      "reference": "mn0295",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Suites à donner",
+      "description": "Actions à mener à l'issue d'un traitement (inventaire à faire, courrier, restauration, photographie…). Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 38-43).",
+      "concept": "2091",
+      "reference": "mn0301",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Cadre de l'étude",
+      "description": "Contexte de recherche d'une demande d'étude (nom de la thèse, programme…). Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 44-55).",
+      "concept": "2092",
+      "reference": "mn0276",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Nature des opérations demandées sur les collections",
+      "description": "Opérations que le demandeur souhaite conduire sur les biens : consultation simple, observation au microscope, dessin, photographie, numérisation 3D…. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 44-45).",
+      "concept": "2093",
+      "reference": "mn0277",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Date de début souhaitée",
+      "description": "Date à laquelle le demandeur souhaite commencer son étude. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 44-55).",
+      "concept": "2094",
+      "reference": "mn0278",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Date de fin souhaitée",
+      "description": "Date à laquelle le demandeur souhaite achever son étude. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 44-55).",
+      "concept": "2095",
+      "reference": "mn0279",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Date de la commission",
+      "description": "Date à laquelle une demande a été examinée en commission. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 55).",
+      "concept": "2096",
+      "reference": "mn0281",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Date de réception de la demande",
+      "description": "Date à laquelle une demande de prêt ou de dépôt a été reçue (le document peut être joint). Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 48-50).",
+      "concept": "2097",
+      "reference": "mn0283",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Observations relatives à l'étude",
+      "description": "Remarques sur le déroulement d'une étude. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 44-57).",
+      "concept": "2098",
+      "reference": "mn0288",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Observations relatives à la gestion des collections",
+      "description": "Remarques sur la gestion des collections à l'occasion d'une étude (état avant et après, conditionnement…). Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 44-57).",
+      "concept": "2099",
+      "reference": "mn0289",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Date du transport aller",
+      "description": "Date du transport des biens vers leur destination. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 46-57).",
+      "concept": "2101",
+      "reference": "mn0291",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Date du transport retour",
+      "description": "Date du transport de retour des biens. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 46-57).",
+      "concept": "2102",
+      "reference": "mn0292",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Convoiement",
+      "description": "Indique si les biens sont accompagnés par un convoyeur. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 46-57).",
+      "concept": "2103",
+      "reference": "mn0293",
+      "fieldType": "BOOLEAN"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Identifiant du musée prêteur",
+      "description": "Numéro invariable du musée prêteur ou déposant dans l'application GAM. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 48-51).",
+      "concept": "2104",
+      "reference": "mn0302",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Numéro de l'arrêté prolongé",
+      "description": "Numéro de l'arrêté de prêt ou de dépôt que la nouvelle proposition prolonge, totalement ou partiellement. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 48-51).",
+      "concept": "2105",
+      "reference": "mn0303",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Numéro de l'arrêté remplacé ou clos",
+      "description": "Numéro de l'arrêté que la nouvelle proposition remplace ou auquel elle met fin. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 48-51).",
+      "concept": "2106",
+      "reference": "mn0304",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Observations destinées à la commission",
+      "description": "Remarques adressées à la commission qui examine un prêt ou un dépôt. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 48-51).",
+      "concept": "2107",
+      "reference": "mn0305",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Observations devant figurer sur l'arrêté",
+      "description": "Mentions à reporter sur l'arrêté de prêt ou de dépôt. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 48-51).",
+      "concept": "2108",
+      "reference": "mn0306",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Date de validation",
+      "description": "Date de validation de la proposition de prêt ou de dépôt. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 48-51).",
+      "concept": "2109",
+      "reference": "mn0308",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Mode d'acquisition",
+      "description": "Mode juridique d'acquisition de biens : don, legs, achat, préemption, affectation, inconnu, non précisé. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 38-41).",
+      "concept": "2110",
+      "reference": "mn0311",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Date d'entrée physique dans les collections",
+      "description": "Date à laquelle les biens sont physiquement entrés dans les collections. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 39, 41).",
+      "concept": "2111",
+      "reference": "mn0314",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Date d'acquisition ou d'affectation",
+      "description": "Date d'acquisition ou d'affectation des biens, colonne de l'inventaire réglementaire. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 41).",
+      "concept": "2112",
+      "reference": "mn0316",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Date d'inscription à l'inventaire",
+      "description": "Date à laquelle les biens sont inscrits à l'inventaire réglementaire du musée. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 41).",
+      "concept": "2113",
+      "reference": "mn0318",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Prix",
+      "description": "Prix d'acquisition des biens inscrits à l'inventaire. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 41).",
+      "concept": "2114",
+      "reference": "mn0319",
+      "fieldType": "DECIMAL"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Prêt pour exposition"
+      ],
+      "name": "Nom de l'exposition",
+      "description": "Titre de l'exposition pour laquelle des biens sont prêtés. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 47).",
+      "concept": "2116",
+      "reference": "mn0326",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Prêt pour exposition"
+      ],
+      "name": "Date de début de l'exposition",
+      "description": "Date d'ouverture de l'exposition. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 47).",
+      "concept": "2117",
+      "reference": "mn0327",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Prêt pour exposition"
+      ],
+      "name": "Date de fin de l'exposition",
+      "description": "Date de fermeture de l'exposition. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 48).",
+      "concept": "2118",
+      "reference": "mn0328",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Dépôt sortant"
+      ],
+      "name": "Régularisation après récolement",
+      "description": "Indique si le dépôt régularise une situation constatée au récolement. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 50).",
+      "concept": "2119",
+      "reference": "mn0331",
+      "fieldType": "BOOLEAN"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Dépôt sortant"
+      ],
+      "name": "Date du dernier arrêté de dépôt",
+      "description": "Date du dernier arrêté qui a autorisé le dépôt. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 51).",
+      "concept": "2120",
+      "reference": "mn0333",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Dépôt sortant"
+      ],
+      "name": "Date initiale de mise en dépôt",
+      "description": "Date à laquelle les biens ont été déposés pour la première fois. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 51).",
+      "concept": "2121",
+      "reference": "mn0334",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Dépôt sortant"
+      ],
+      "name": "Nombre de biens initialement déposés",
+      "description": "Nombre de biens culturels compris dans le dépôt d'origine. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 51).",
+      "concept": "2122",
+      "reference": "mn0335",
+      "fieldType": "INTEGER"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Dépôt sortant"
+      ],
+      "name": "Nombre de biens dont le dépôt n'est pas renouvelé",
+      "description": "Nombre de biens culturels qui sortent du dépôt à son renouvellement. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 51).",
+      "concept": "2123",
+      "reference": "mn0336",
+      "fieldType": "INTEGER"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Dépôt sortant"
+      ],
+      "name": "Nombre de biens déposés",
+      "description": "Nombre de biens culturels compris dans le dépôt. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 51, 53).",
+      "concept": "2124",
+      "reference": "mn0337",
+      "fieldType": "INTEGER"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Dépôt sortant"
+      ],
+      "name": "Date du dépôt ou de son renouvellement",
+      "description": "Date du dépôt ou de son dernier renouvellement. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 51).",
+      "concept": "2125",
+      "reference": "mn0338",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Examen et analyse scientifique"
+      ],
+      "name": "Problématique de l'examen",
+      "description": "Question scientifique à laquelle un examen non invasif doit répondre. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 55).",
+      "concept": "2126",
+      "reference": "mn0340",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Examen et analyse scientifique"
+      ],
+      "name": "Précisions sur les examens",
+      "description": "Précisions sur les examens, notamment leur ordre. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 55).",
+      "concept": "2127",
+      "reference": "mn0342",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Examen et analyse scientifique"
+      ],
+      "name": "Conséquences des examens sur les objets",
+      "description": "Effets possibles d'un examen sur les objets (ex. une radiographie empêche ensuite une thermoluminescence). Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 55).",
+      "concept": "2128",
+      "reference": "mn0343",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Examen et analyse scientifique"
+      ],
+      "name": "Problématique de l'analyse",
+      "description": "Question scientifique à laquelle une analyse doit répondre. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 55).",
+      "concept": "2129",
+      "reference": "mn0345",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Examen et analyse scientifique"
+      ],
+      "name": "Précisions sur les analyses",
+      "description": "Précisions sur les analyses, notamment leur ordre. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 56).",
+      "concept": "2130",
+      "reference": "mn0347",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Examen et analyse scientifique"
+      ],
+      "name": "Conséquences des analyses sur les objets",
+      "description": "Effets possibles d'une analyse sur les objets (ex. un PIXE noircit le jade au point d'impact). Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 56).",
+      "concept": "2131",
+      "reference": "mn0348",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Examen et analyse scientifique"
+      ],
+      "name": "Opérations préalables au prélèvement",
+      "description": "Opérations réalisées sur l'objet avant un prélèvement : nettoyage, restauration, dérestauration…. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 56).",
+      "concept": "2132",
+      "reference": "mn0349",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Examen et analyse scientifique"
+      ],
+      "name": "Documentation préalable au prélèvement",
+      "description": "Documentation produite avant un prélèvement : campagne photographique, numérisation 3D, moulage…. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 56).",
+      "concept": "2133",
+      "reference": "mn0350",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Examen et analyse scientifique"
+      ],
+      "name": "Date du prélèvement",
+      "description": "Date à laquelle un prélèvement a été effectué. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 56).",
+      "concept": "2134",
+      "reference": "mn0352",
+      "fieldType": "DATETIME"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [
+        "Prélèvement"
+      ],
+      "name": "Résidu de prélèvement",
+      "description": "Indique s'il subsiste un résidu du prélèvement après l'analyse. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 56).",
+      "concept": "2135",
+      "reference": "mn0356",
+      "fieldType": "BOOLEAN"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Examen et analyse scientifique"
+      ],
+      "name": "Résultats bruts",
+      "description": "Résultats bruts d'un examen ou d'une analyse. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 58).",
+      "concept": "2136",
+      "reference": "mn0360",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Examen et analyse scientifique"
+      ],
+      "name": "Communicabilité des résultats",
+      "description": "Indique si les résultats d'un examen ou d'une analyse peuvent être communiqués. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 58).",
+      "concept": "2137",
+      "reference": "mn0363",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Restauration"
+      ],
+      "name": "Motif de la restauration",
+      "description": "Raison d'une restauration : post-récolement, curative, préventive, prêt pour exposition…. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 61).",
+      "concept": "2140",
+      "reference": "mn0371",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Restauration"
+      ],
+      "name": "Coût de la restauration",
+      "description": "Montant d'une restauration. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 61).",
+      "concept": "2141",
+      "reference": "mn0374",
+      "fieldType": "DECIMAL"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Restauration"
+      ],
+      "name": "Rapport de restauration reçu",
+      "description": "Indique si le rapport de restauration a été reçu. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 62).",
+      "concept": "2142",
+      "reference": "mn0375",
+      "fieldType": "BOOLEAN"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Reconditionnement"
+      ],
+      "name": "Motif du reconditionnement",
+      "description": "Raison d'un reconditionnement : prêt, conditionnement abîmé, changement dans la composition du lot…. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 67).",
+      "concept": "2143",
+      "reference": "mn0402",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Reconditionnement"
+      ],
+      "name": "Raison du reconditionnement",
+      "description": "Défaut du contenant d'origine : trop petit, trop grand, non neutre, pas assez protecteur, abîmé…. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 67).",
+      "concept": "2144",
+      "reference": "mn0404",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Reconditionnement"
+      ],
+      "name": "Précisions sur le conditionnement",
+      "description": "Remarques sur un conditionnement. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 67).",
+      "concept": "2145",
+      "reference": "mn0406",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Reconditionnement"
+      ],
+      "name": "Préconisations relatives au reconditionnement",
+      "description": "Recommandations pour un reconditionnement. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 67).",
+      "concept": "2146",
+      "reference": "mn0407",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [],
+      "name": "Motif de la numérisation",
+      "description": "Raison d'une prise de vue ou d'une numérisation : documentation, constat d'état, récolement, prêt, publication…. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 68).",
+      "concept": "2147",
+      "reference": "mn0409",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [],
+      "name": "Contractualisation",
+      "description": "Cadre contractuel d'une prise de vue ou d'une numérisation : convention, engagement écrit…. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 68).",
+      "concept": "2148",
+      "reference": "mn0410",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [],
+      "name": "Appareil",
+      "description": "Appareil utilisé pour une prise de vue ou une numérisation. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 68).",
+      "concept": "2149",
+      "reference": "mn0414",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [],
+      "name": "Précisions sur l'archivage",
+      "description": "Remarques sur l'archivage d'une prise de vue ou d'une numérisation. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 69).",
+      "concept": "2151",
+      "reference": "mn0419",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [
+        "Demande de reproduction"
+      ],
+      "name": "Cadre de la demande de reproduction",
+      "description": "Usage prévu d'une reproduction : étude, publication, exposition…. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 70).",
+      "concept": "2153",
+      "reference": "mn0420",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [
+        "Demande de reproduction"
+      ],
+      "name": "Image existante",
+      "description": "Indique si une photographie ou une numérisation répondant à la demande existe déjà. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 70).",
+      "concept": "2154",
+      "reference": "mn0421",
+      "fieldType": "BOOLEAN"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [
+        "Demande de reproduction"
+      ],
+      "name": "Cession gratuite ou payante",
+      "description": "Conditions financières de la cession d'une reproduction. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 70).",
+      "concept": "2155",
+      "reference": "mn0422",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [
+        "Demande de reproduction"
+      ],
+      "name": "Prix de la cession",
+      "description": "Montant demandé pour une reproduction payante. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 70).",
+      "concept": "2156",
+      "reference": "mn0423",
+      "fieldType": "DECIMAL"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [],
+      "name": "Mention obligatoire",
+      "description": "Mention qui doit accompagner la diffusion d'une photographie ou d'une numérisation. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 70).",
+      "concept": "2157",
+      "reference": "mn0424",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Veille sanitaire"
+      ],
+      "name": "Motif de la veille sanitaire",
+      "description": "Raison d'une veille sanitaire : post-récolement, sinistre, matériau sensible…. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 71).",
+      "concept": "2158",
+      "reference": "mn0426",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Veille sanitaire"
+      ],
+      "name": "Nature du risque",
+      "description": "Risque surveillé : infestation microbiologique, insectes, rongeurs, hygrométrie…. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 71).",
+      "concept": "2159",
+      "reference": "mn0427",
+      "fieldType": "SELECT_MULTIPLE"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Veille sanitaire"
+      ],
+      "name": "Méthodologie de la veille",
+      "description": "Méthode de surveillance : contrôle systématique, échantillonnage…. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 71).",
+      "concept": "2160",
+      "reference": "mn0428",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [],
+      "name": "Précisions sur la localisation du document",
+      "description": "Précisions sur l'emplacement d'un document, notamment l'archivage électronique. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 75).",
+      "concept": "2161",
+      "reference": "mn0452",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [],
+      "name": "Unité de volume",
+      "description": "Unité dans laquelle est exprimé le volume d'un document : mètres linéaires, Mo…. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 75).",
+      "concept": "2162",
+      "reference": "mn0454",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [],
+      "name": "Motif de la prise de vue",
+      "description": "Raison pour laquelle une photographie a été prise. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 75).",
+      "concept": "2163",
+      "reference": "mn0458",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [],
+      "name": "Métadonnées de l'image",
+      "description": "Métadonnées techniques et descriptives d'une photographie. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 75).",
+      "concept": "2164",
+      "reference": "mn0460",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [],
+      "name": "Communicabilité du document",
+      "description": "Indique si un document peut être communiqué, et dans quelles conditions (le cahier demande deux champs relatifs à la communicabilité). Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 75).",
+      "concept": "2165",
+      "reference": "mn0462",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Mouvement"
+      ],
+      "name": "Mouvement interne ou externe",
+      "description": "Indique si un déplacement de biens reste dans l'établissement ou en sort (bon de sortie). Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 59).",
+      "concept": "2177",
+      "reference": "mn0364",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Mouvement"
+      ],
+      "name": "Motif du mouvement",
+      "description": "Raison d'un déplacement de biens : campagne photographique, prêt, chantier des collections…. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 59).",
+      "concept": "2178",
+      "reference": "mn0367",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Mouvement"
+      ],
+      "name": "Mouvement temporaire ou définitif",
+      "description": "Indique si un déplacement de biens est provisoire ou définitif. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 59).",
+      "concept": "2179",
+      "reference": "mn0368",
+      "fieldType": "SELECT_ONE"
+    },
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Valeur d'assurance",
+      "description": "Valeur pour laquelle un mobilier, ou un ensemble de biens dans un traitement, doit être assuré. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 32, 46-57).",
+      "concept": "2180",
+      "reference": "mn0209",
+      "fieldType": "DECIMAL"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Convoyeur",
+      "description": "Personne ou personnes qui accompagnent les biens pendant le transport. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 46-57).",
+      "concept": "2181",
+      "reference": "mn0294",
+      "fieldType": "TEXT"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Assureur",
+      "description": "Compagnie qui assure les biens pendant un prêt ou un dépôt. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 46-57).",
+      "concept": "2182",
+      "reference": "mn0296",
+      "fieldType": "TEXT"
+    }
+  ],
+  "relationFields": [
+    {
+      "table": "MOBILIER",
+      "types": [],
+      "name": "Site de provenance",
+      "description": "Site archéologique d'où provient un mobilier, lorsqu'aucune opération n'est connue. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 22).",
+      "concept": "2012",
+      "reference": "mn0077",
+      "targets": [
+        "SPATIAL_UNIT"
+      ],
+      "mirror": "Site de provenance (inverse)"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Prêt pour exposition"
+      ],
+      "name": "Lieu d'exposition",
+      "description": "Lieu où les biens prêtés seront exposés. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 47).",
+      "concept": "2115",
+      "reference": "mn0325",
+      "targets": [
+        "SPATIAL_UNIT"
+      ],
+      "mirror": "Lieu d'exposition (inverse)"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [],
+      "name": "Lieu de la prise de vue",
+      "description": "Lieu où une prise de vue ou une numérisation a été réalisée. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 69).",
+      "concept": "2150",
+      "reference": "mn0416",
+      "targets": [
+        "SPATIAL_UNIT"
+      ],
+      "mirror": "Lieu de la prise de vue (inverse)"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Campagne de récolement"
+      ],
+      "name": "Localisation constatée au récolement",
+      "description": "Emplacement où un bien a été trouvé lors du récolement. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 34).",
+      "concept": "2166",
+      "reference": "mn0228",
+      "targets": [
+        "SPATIAL_UNIT"
+      ],
+      "mirror": "Localisation constatée au récolement (inverse)"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Chantier des collections"
+      ],
+      "name": "Lieu du chantier des collections",
+      "description": "Lieu où se déroule un chantier des collections. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 65).",
+      "concept": "2167",
+      "reference": "mn0398",
+      "targets": [
+        "SPATIAL_UNIT"
+      ],
+      "mirror": "Lieu du chantier des collections (inverse)"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Sinistre"
+      ],
+      "name": "Localisation du sinistre",
+      "description": "Lieu de conservation touché par un sinistre. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 72).",
+      "concept": "2168",
+      "reference": "mn0433",
+      "targets": [
+        "SPATIAL_UNIT"
+      ],
+      "mirror": "Localisation du sinistre (inverse)"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Sinistre"
+      ],
+      "name": "Lieu d'évacuation",
+      "description": "Lieu où les biens ont été évacués lors d'un sinistre. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 73).",
+      "concept": "2169",
+      "reference": "mn0440",
+      "targets": [
+        "SPATIAL_UNIT"
+      ],
+      "mirror": "Lieu d'évacuation (inverse)"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [],
+      "name": "Emplacement temporaire du document",
+      "description": "Emplacement où un document se trouve provisoirement. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 75).",
+      "concept": "2170",
+      "reference": "mn0450",
+      "targets": [
+        "SPATIAL_UNIT"
+      ],
+      "mirror": "Emplacement temporaire du document (inverse)"
+    },
+    {
+      "table": "DOCUMENT",
+      "types": [],
+      "name": "Contenant temporaire du document",
+      "description": "Contenant dans lequel un document est provisoirement rangé. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 75).",
+      "concept": "2171",
+      "reference": "mn0451",
+      "targets": [
+        "CONTAINER"
+      ],
+      "mirror": "Contenant temporaire du document (inverse)"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Campagne de récolement"
+      ],
+      "name": "Procès-verbal de récolement",
+      "description": "Procès-verbal réglementaire qui conclut une campagne de récolement. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 64).",
+      "concept": "2172",
+      "reference": "mn0394",
+      "targets": [
+        "DOCUMENT"
+      ],
+      "mirror": "Procès-verbal de récolement (inverse)"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Sinistre"
+      ],
+      "name": "Rapport d'intervention d'huissier",
+      "description": "Constat d'huissier établi après un sinistre. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 73).",
+      "concept": "2173",
+      "reference": "mn0446",
+      "targets": [
+        "DOCUMENT"
+      ],
+      "mirror": "Rapport d'intervention d'huissier (inverse)"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Sinistre"
+      ],
+      "name": "Point de situation",
+      "description": "Document faisant le point sur un sinistre. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 73).",
+      "concept": "2174",
+      "reference": "mn0447",
+      "targets": [
+        "DOCUMENT"
+      ],
+      "mirror": "Point de situation (inverse)"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Chantier des collections"
+      ],
+      "name": "Campagne de récolement associée",
+      "description": "Campagne de récolement à laquelle se rattache un chantier des collections. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 65).",
+      "concept": "2175",
+      "reference": "mn0395",
+      "targets": [
+        "STUDY"
+      ],
+      "mirror": "Campagne de récolement associée (inverse)"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Traitement lié",
+      "description": "Autre traitement associé à un traitement (constat d'état préalable à un prêt, etc.). Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 60-68).",
+      "concept": "2176",
+      "reference": "mn0299",
+      "targets": [
+        "STUDY"
+      ],
+      "mirror": "Traitement lié (inverse)"
+    },
+    {
+      "table": "STUDY",
+      "types": [],
+      "name": "Mouvement lié",
+      "description": "Traitement de type « Mouvement » associé à un autre traitement (prêt, étude, restauration…). Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 44-69).",
+      "concept": "2183",
+      "reference": "mn0298",
+      "targets": [
+        "STUDY"
+      ],
+      "mirror": "Mouvement lié (inverse)"
+    },
+    {
+      "table": "STUDY",
+      "types": [
+        "Mouvement"
+      ],
+      "name": "Liste de colisage",
+      "description": "Document donnant pour chaque bien le lieu et le contenant de départ et d'arrivée ; met à jour les fiches mobilier. Source : SIAMOIS 2026 ; Musée national de Préhistoire (cahier des charges, p. 59).",
+      "concept": "2184",
+      "reference": "mn0369",
+      "targets": [
+        "DOCUMENT"
+      ],
+      "mirror": "Liste de colisage (inverse)"
+    }
+  ]
+}
