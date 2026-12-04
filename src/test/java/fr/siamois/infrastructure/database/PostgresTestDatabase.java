@@ -36,7 +36,11 @@ public final class PostgresTestDatabase {
     /** The database, started and migrated on first use. */
     public static synchronized PostgreSQLContainer<?> get() {
         if (container == null) {
-            PostgreSQLContainer<?> started = new PostgreSQLContainer<>(IMAGE);
+            // Every Spring context the test classes build keeps its own pool open (up to ten connections each) and
+            // the contexts stay cached for the whole run: PostgreSQL's default of 100 connections runs out after
+            // about ten such classes ("too many clients"), which showed as "Unable to determine Dialect".
+            PostgreSQLContainer<?> started = new PostgreSQLContainer<>(IMAGE)
+                    .withCommand("postgres", "-c", "max_connections=500");
             started.start();
             migrate(started);
             container = started;
