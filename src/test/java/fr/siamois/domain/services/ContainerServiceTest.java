@@ -373,6 +373,10 @@ class ContainerServiceTest {
         when(containerRepository.existsByActionUnitIdAndIdentifier(7L, "CONT-006")).thenReturn(true);
         assertTrue(spec.identifierAlreadyUsed().test(newContainer, "CONT-006"));
 
+        assertRootContainerSpec(spec, actionUnit);
+    }
+
+    private static void assertRootContainerSpec(IdentifierGenerationSpec<Container> spec, ActionUnit actionUnit) {
         Container rootContainer = new Container();
         rootContainer.setActionUnit(actionUnit);
         assertNull(spec.typeId().apply(rootContainer));
