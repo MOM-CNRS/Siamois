@@ -108,8 +108,9 @@ Type de sortie, dans `schema_target` : `text` (défaut), `number`, `date` (ISO 8
 ## 4. Rejets (grammaire stricte)
 
 Toute clé inconnue, toute source ou feuille inconnue, un cycle de jointure, un `foreign_key` différent de
-`id`, une feuille sans colonne, deux entrées sur la même cellule, une constante ou une concaténation sur une
-source jointe sont rejetés au chargement. L'existence des clés techniques et des navigations est vérifiée par
+`id`, deux entrées sur la même cellule, une constante ou une concaténation sur une source jointe sont rejetés
+au chargement. Une feuille sans colonne est acceptée : feuille sans ligne ni en-tête (`empty_sheets`), ou feuille
+alimentée par une source mais sans colonne déclarée (utile à l'import, voir §7). L'existence des clés techniques et des navigations est vérifiée par
 `ExportTemplateChecker`, à l'enregistrement et à l'export, pas par le codec.
 
 ## 5. Ce que Siamois fait en mémoire
@@ -145,3 +146,22 @@ mutualisé est la spécification, les fichiers de modèles et, idéalement, un j
   Elle sert à porter une feuille dont la source n'existe pas encore.
 - **Propriété d'une mesure** : `field: {"concept": {...}, "property": "unit" | "comment"}` lit l'unité
   ou le commentaire d'un champ de mesure ; sans `property`, la valeur saisie.
+
+## 7. Lecture dans le sens de l'import (profil Siamois)
+
+Le même langage décrit aussi un **modèle d'import** : comment lire un fichier dont les feuilles et les colonnes ne portent
+pas les noms de SIAMOIS. Rien n'est ajouté à la grammaire ; ce sont les rôles qui s'inversent, et c'est la forme de ShareQ3
+(des tables de fichier vers un schéma cible), la cible étant ici le format d'import de SIAMOIS.
+
+| | Export | Import |
+|---|---|---|
+| `sources` | entités, projet, tables techniques de SIAMOIS | **feuilles du fichier** : `{"kind":"TABLE","name":"Contextes"}` |
+| `root_connections` | une source alimente une feuille du classeur produit | une feuille du fichier alimente une **table SIAMOIS** (`target_root` = son libellé : « Unité d'enregistrement ») |
+| `schema_target` | les colonnes du classeur produit | les colonnes de l'import SIAMOIS, sous leur en-tête par défaut |
+| `fields` | cible ← champ désigné par concept | cible ← **nom de la colonne dans le fichier** (`"field": "Couche"`, forme du cœur commun) |
+
+Seul le **mapping direct** est accepté : `constant`, `concat`, `list`, `join`, chemins et filtres `types` sont refusés par
+`ImportTemplateMapper.check`, comme `ExportTemplateChecker` refuse à l'export les sources `TABLE` et les champs nommés. La
+direction n'est pas écrite dans le JSON : un modèle dont toutes les sources sont des feuilles de fichier est un modèle
+d'import. Une feuille déclarée par sa source seule (aucune colonne) dit que cette feuille alimente cette table, ses
+colonnes étant reconnues par leur nom habituel. Détail : [module-import-modeles.md](module-import-modeles.md).
