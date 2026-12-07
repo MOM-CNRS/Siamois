@@ -107,6 +107,8 @@ public class ImportFieldValuesWriter {
                       ImportProgress progress) {
         if (lines.isEmpty()) return;
         Map<String, Map<String, List<Long>>> idsByTable = new HashMap<>();
+        // The seeding steps before this one leave what they loaded: thousands of records on a real file
+        emptyPersistenceContext();
         Cache cache = new Cache();
         for (ProjectFieldValues line : lines) {
             List<Long> ids = idsByTable
@@ -121,14 +123,18 @@ public class ImportFieldValuesWriter {
                     return null;
                 });
                 if (++cache.pending >= RECORDS_PER_FLUSH) {
-                    entityManager.flush();
-                    entityManager.clear();
+                    emptyPersistenceContext();
                     cache.forms.clear();
                     cache.pending = 0;
                 }
             }
             progress.increment();
         }
+    }
+
+    private void emptyPersistenceContext() {
+        entityManager.flush();
+        entityManager.clear();
     }
 
     private void writeRecord(ProjectFieldValues line, Long id, ActionUnitDTO project, UserInfo userInfo,

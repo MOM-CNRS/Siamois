@@ -76,6 +76,10 @@ class ImportFieldValuesSavingTest {
                         Map.of(ProjectFieldKeys.of("th338", "1"), "texte"), "phase", 2)),
                 project, new UserInfo(null, null, "fr"), new SeedCounts(), new ImportProgress());
 
+        // emptied before the first record is read
+        var order = inOrder(entityManager, phaseService);
+        order.verify(entityManager).clear();
+        order.verify(phaseService).findById(9L);
         verify(phaseService, times(systemField ? 1 : 0)).save(any(PhaseDTO.class), any());
         verify(customFieldAnswerService, times(systemField ? 0 : 1)).saveAdditionalFieldAnswers(any(PhaseDTO.class), any());
     }
