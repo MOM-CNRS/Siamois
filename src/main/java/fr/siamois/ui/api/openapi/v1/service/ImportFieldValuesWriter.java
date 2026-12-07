@@ -2,6 +2,7 @@ package fr.siamois.ui.api.openapi.v1.service;
 
 import fr.siamois.domain.models.form.customfield.CustomFieldRelation;
 import fr.siamois.domain.models.UserInfo;
+import fr.siamois.domain.models.misc.ImportProgress;
 import fr.siamois.domain.models.form.customfield.CustomField;
 import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldBoolean;
 import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldDateTime;
@@ -19,6 +20,7 @@ import fr.siamois.domain.models.vocabulary.Concept;
 import fr.siamois.domain.services.ContainerService;
 import fr.siamois.domain.services.PhaseService;
 import fr.siamois.domain.services.document.DocumentService;
+import fr.siamois.domain.services.form.CustomFieldAnswerService;
 import fr.siamois.domain.services.form.EffectiveFormResolver;
 import fr.siamois.domain.services.recordingunit.RecordingUnitService;
 import fr.siamois.domain.services.specimen.SpecimenService;
@@ -35,6 +37,8 @@ import fr.siamois.infrastructure.dataimport.ProjectFieldKeys;
 import fr.siamois.ui.api.openapi.v1.OpenApiExecutionContext;
 import fr.siamois.ui.form.dto.FormUiDto;
 import fr.siamois.ui.viewmodel.fieldanswer.CustomFieldAnswerViewModel;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
@@ -55,6 +59,12 @@ public class ImportFieldValuesWriter {
 
     private static final int MAX_WARNINGS = 200;
 
+    /**
+     * The import is one transaction: records left in the persistence context are checked for changes at every following
+     * query, which makes each record slower than the one before. It is emptied every so many records.
+     */
+    private static final int RECORDS_PER_FLUSH = 20;
+
     private final EffectiveFormResolver effectiveFormResolver;
     private final FieldAnswerPatchService fieldAnswerPatchService;
     private final FieldConfigurationService fieldConfigurationService;
@@ -64,19 +74,40 @@ public class ImportFieldValuesWriter {
     private final ContainerService containerService;
     private final DocumentService documentService;
     private final StudyService studyService;
+    private final CustomFieldAnswerService customFieldAnswerService;
     private final DocumentRepository documentRepository;
     private final ContainerRepository containerRepository;
     private final StudyRepository studyRepository;
     private final ImportPlaces places;
 
-    /** A record ready to be patched: its form's table and type, and how it is saved. */
-    private record Target(Object dto, ConfigurableTable table, Long typeId,
-                          java.util.function.Consumer<Map<CustomField, CustomFieldAnswerViewModel>> save) {
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    /** What is read once for many lines: a file repeats the same types and terms on thousands of them. */
+    private static final class Cache {
+        private final Map<TermKey, Long> terms = new HashMap<>();
+        /** Emptied with the persistence context, whose fields the forms hold. */
+        private final Map<FormKey, FormUiDto> forms = new HashMap<>();
+        private int pending;
     }
 
-    public void write(List<ProjectFieldValues> lines, ActionUnitDTO project, UserInfo userInfo, SeedCounts seedCounts) {
+    private record FormKey(ConfigurableTable table, Long typeId) {
+    }
+
+    /**
+     * A record ready to be patched: its form's table and type, how it is saved, and how the answers to the project's
+     * own fields are saved when nothing of the record itself changed.
+     */
+    private record Target(Object dto, ConfigurableTable table, Long typeId,
+                          java.util.function.Consumer<Map<CustomField, CustomFieldAnswerViewModel>> save,
+                          java.util.function.Consumer<Map<CustomField, CustomFieldAnswerViewModel>> saveAnswers) {
+    }
+
+    public void write(List<ProjectFieldValues> lines, ActionUnitDTO project, UserInfo userInfo, SeedCounts seedCounts,
+                      ImportProgress progress) {
         if (lines.isEmpty()) return;
         Map<String, Map<String, List<Long>>> idsByTable = new HashMap<>();
+        Cache cache = new Cache();
         for (ProjectFieldValues line : lines) {
             List<Long> ids = idsByTable
                     .computeIfAbsent(line.tableId(), table -> idsOf(table, project.getId()))
@@ -86,23 +117,32 @@ public class ImportFieldValuesWriter {
             }
             for (Long id : ids) {
                 OpenApiExecutionContext.callWithUserInfo(userInfo, () -> {
-                    writeRecord(line, id, project, userInfo, seedCounts);
+                    writeRecord(line, id, project, userInfo, seedCounts, cache);
                     return null;
                 });
+                if (++cache.pending >= RECORDS_PER_FLUSH) {
+                    entityManager.flush();
+                    entityManager.clear();
+                    cache.forms.clear();
+                    cache.pending = 0;
+                }
             }
+            progress.increment();
         }
     }
 
     private void writeRecord(ProjectFieldValues line, Long id, ActionUnitDTO project, UserInfo userInfo,
-                             SeedCounts seedCounts) {
+                             SeedCounts seedCounts, Cache cache) {
         Target target = targetOf(line.tableId(), id, userInfo);
         if (target == null) {
             warn(seedCounts, line, "fiche '" + line.identifier() + "' introuvable");
             return;
         }
-        FormUiDto form = effectiveFormResolver.resolveEffectiveForm(project.getId(), target.table(), target.typeId());
+        FormUiDto form = cache.forms.computeIfAbsent(new FormKey(target.table(), target.typeId()),
+                key -> effectiveFormResolver.resolveEffectiveForm(project.getId(), key.table(), key.typeId()));
         Map<CustomField, CustomFieldAnswerViewModel> additional = new HashMap<>();
         boolean written = false;
+        boolean recordChanged = false;
         for (Map.Entry<String, String> value : line.values().entrySet()) {
             CustomField field = fieldOf(form, value.getKey());
             if (field == null) {
@@ -112,19 +152,22 @@ public class ImportFieldValuesWriter {
             try {
                 Object answer = placeAnswer(field, value.getValue(), userInfo);
                 if (answer == null) {
-                    answer = answerOf(field, value.getValue(), project.getId(), target.typeId());
+                    answer = answerOf(field, value.getValue(), project.getId(), target.typeId(), cache.terms);
                 }
                 additional.putAll(fieldAnswerPatchService.apply(target.dto(), form,
                         Map.of(String.valueOf(field.getId()), answer), project.getId()));
                 written = true;
+                recordChanged |= !Boolean.FALSE.equals(field.getIsSystemField());
             } catch (ResponseStatusException e) {
                 warn(seedCounts, line, "'" + value.getValue() + "' : " + e.getReason());
             } catch (Exception e) {
                 warn(seedCounts, line, "'" + value.getValue() + "' : " + e.getMessage());
             }
         }
-        if (written) {
+        if (recordChanged) {
             target.save().accept(additional);
+        } else if (written) {
+            target.saveAnswers().accept(additional);
         }
     }
 
@@ -159,7 +202,8 @@ public class ImportFieldValuesWriter {
     }
 
     /** The cell as the record's page would send it. */
-    private Object answerOf(CustomField field, String raw, Long projectId, Long typeId) throws Exception {
+    private Object answerOf(CustomField field, String raw, Long projectId, Long typeId,
+                            Map<TermKey, Long> terms) throws Exception {
         Object type = Hibernate.unproxy(field);
         if (type instanceof CustomFieldText || type instanceof CustomFieldInteger || type instanceof CustomFieldDecimal
                 || type instanceof CustomFieldDateTime) {
@@ -177,12 +221,12 @@ public class ImportFieldValuesWriter {
         if (type instanceof CustomFieldSelectMultiple || type instanceof CustomFieldSelectMultipleFromFieldCode) {
             List<Long> ids = new ArrayList<>();
             for (String label : raw.split("[&;]")) {
-                if (!label.isBlank()) ids.add(conceptId((CustomFieldConcept) type, label.trim(), projectId, typeId));
+                if (!label.isBlank()) ids.add(conceptId((CustomFieldConcept) type, label.trim(), projectId, typeId, terms));
             }
             return ids;
         }
         if (type instanceof CustomFieldConcept concept) {
-            return conceptId(concept, raw, projectId, typeId);
+            return conceptId(concept, raw, projectId, typeId, terms);
         }
         throw new IllegalStateException("ce type de champ n'est pas encore importé");
     }
@@ -206,15 +250,26 @@ public class ImportFieldValuesWriter {
         };
     }
 
+    private record TermKey(Long fieldId, Long typeId, String label) {
+    }
+
     /** The term of the field's list written exactly so, whatever the case. */
-    private Long conceptId(CustomFieldConcept field, String label, Long projectId, Long lineTypeId) throws Exception {
-        return fieldConfigurationService.fetchAutocomplete(field, label, projectId, lineTypeId).stream()
+    private Long conceptId(CustomFieldConcept field, String label, Long projectId, Long lineTypeId,
+                           Map<TermKey, Long> terms) throws Exception {
+        TermKey key = new TermKey(field.getId(), lineTypeId, label);
+        Long known = terms.get(key);
+        if (known != null) {
+            return known;
+        }
+        Long found = fieldConfigurationService.fetchAutocomplete(field, label, projectId, lineTypeId).stream()
                 .filter(c -> label.equalsIgnoreCase(c.getOriginalPrefLabel())
                         || label.equalsIgnoreCase(c.getConceptLabelToDisplay().getLabel()))
                 .map(ConceptAutocompleteDTO::getConceptLabelToDisplay)
                 .map(l -> l.getConcept().getId())
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("terme absent du vocabulaire"));
+        terms.put(key, found);
+        return found;
     }
 
     private Map<String, List<Long>> idsOf(String tableId, Long projectId) {
@@ -243,32 +298,38 @@ public class ImportFieldValuesWriter {
             case ImportSchema.RECORDING_UNIT -> {
                 RecordingUnitDTO dto = recordingUnitService.findById(id.longValue());
                 yield dto == null ? null : new Target(dto, ConfigurableTable.UE, typeId(dto.getType()),
-                        answers -> recordingUnitService.save(dto, answers));
+                        answers -> recordingUnitService.save(dto, answers),
+                        answers -> customFieldAnswerService.saveAdditionalFieldAnswers(dto, answers));
             }
             case ImportSchema.SPECIMEN -> specimenService
                     .findAccessibleById(id, Set.of(userInfo.getInstitution().getId()))
                     .map(dto -> new Target(dto, ConfigurableTable.MOBILIER, typeId(dto.getType()),
-                            answers -> specimenService.save(dto, answers)))
+                            answers -> specimenService.save(dto, answers),
+                        answers -> customFieldAnswerService.saveAdditionalFieldAnswers(dto, answers)))
                     .orElse(null);
             case ImportSchema.PHASE -> {
                 PhaseDTO dto = phaseService.findById(id);
                 yield dto == null ? null : new Target(dto, ConfigurableTable.PHASE, typeId(dto.getType()),
-                        answers -> phaseService.save(dto, answers));
+                        answers -> phaseService.save(dto, answers),
+                        answers -> customFieldAnswerService.saveAdditionalFieldAnswers(dto, answers));
             }
             case ImportSchema.CONTAINER -> {
                 ContainerDTO dto = containerService.findById(id);
                 yield dto == null ? null : new Target(dto, ConfigurableTable.CONTENANT, typeId(dto.getType()),
-                        answers -> containerService.save(dto, answers));
+                        answers -> containerService.save(dto, answers),
+                        answers -> customFieldAnswerService.saveAdditionalFieldAnswers(dto, answers));
             }
             case ImportSchema.DOCUMENT -> {
                 DocumentDTO dto = documentService.findDtoById(id);
                 yield dto == null ? null : new Target(dto, ConfigurableTable.DOCUMENT, typeId(dto.getType()),
-                        answers -> documentService.save(dto, answers));
+                        answers -> documentService.save(dto, answers),
+                        answers -> customFieldAnswerService.saveAdditionalFieldAnswers(dto, answers));
             }
             case ImportSchema.STUDY -> {
                 StudyDTO dto = studyService.findById(id);
                 yield dto == null ? null : new Target(dto, ConfigurableTable.STUDY, typeId(dto.getType()),
-                        answers -> studyService.save(dto, answers));
+                        answers -> studyService.save(dto, answers),
+                        answers -> customFieldAnswerService.saveAdditionalFieldAnswers(dto, answers));
             }
             default -> null;
         };

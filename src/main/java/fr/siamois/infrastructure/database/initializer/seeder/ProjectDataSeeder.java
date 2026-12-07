@@ -45,8 +45,9 @@ public class ProjectDataSeeder {
         java.util.Map<Boolean, java.util.List<ProjectFieldValues>> lines = spec.fieldValues().stream()
                 .collect(java.util.stream.Collectors.partitioningBy(line ->
                         fr.siamois.infrastructure.dataimport.ImportSchema.CURRENT_PROJECT.equals(line.tableId())));
-        fieldValuesWriter.write(lines.get(false), project, userInfo, seedCounts);
+        fieldValuesWriter.write(lines.get(false), project, userInfo, seedCounts, progress);
         projectWriter.write(lines.get(true), project, userInfo, seedCounts);
+        progress.advance(lines.get(true).size());
     }
 
     @Transactional
@@ -54,7 +55,9 @@ public class ProjectDataSeeder {
         int total = spec.spatialUnits().size() + spec.phaseSpecs().size() + spec.recordingUnits().size()
                 + spec.specimenSpecs().size() + spec.recordingUnitStratiRelSpecs().size() + spec.recordingUnitRelSpecs().size()
                 + spec.spatialUnitRelSpecs().size() + spec.containerSpecs().size()
-                + spec.documentSpecs().size() + spec.studySpecs().size();
+                + spec.documentSpecs().size() + spec.studySpecs().size()
+                // written after the records, by the caller that has the user
+                + spec.fieldValues().size();
         progress.start(ImportProgress.Phase.PERSISTING, total);
 
         // RecordingUnitSeeder, SpecimenSeeder, PhaseSeeder, and RecordingUnitStratiRelSeeder all
