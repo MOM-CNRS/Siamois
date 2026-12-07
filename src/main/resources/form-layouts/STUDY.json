@@ -2,6 +2,7 @@
   "groups" : [
     {
       "label" : "study.header.identification",
+      "exceptForTypes" : [ { "vocabularyExtId" : "th354", "conceptExtId" : "4292037" } ],
       "fields" : [
         {
           "fieldId" : -805,

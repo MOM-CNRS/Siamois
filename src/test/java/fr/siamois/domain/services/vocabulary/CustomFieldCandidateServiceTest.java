@@ -223,6 +223,16 @@ class CustomFieldCandidateServiceTest {
     }
 
     @Test
+    void submitCandidateFor_withoutCandidates_doesNothingUntilTheActionEnds() {
+        CustomFieldCandidateService.withoutCandidates(() -> service.submitCandidateFor(field, PROJECT_ID));
+
+        verifyNoInteractions(documentationThesaurusRepository, candidateApi, conceptApi, pendingCandidateRepository);
+
+        service.submitCandidateFor(field, PROJECT_ID);
+        verify(documentationThesaurusRepository).findByActionUnitId(PROJECT_ID);
+    }
+
+    @Test
     void submitCandidateFor_fieldWithAConcept_isLeftAlone() {
         field.setConcept(new Concept());
 

@@ -22,4 +22,10 @@ class FormLayoutTypeSectionsTest {
                 .contains(REMAINS).contains(SAMPLING).hasSize(6);
         assertThat(seeds.fieldIdsNotForType(ConfigurableTable.UE, "th338", "1199")).isEmpty();
     }
+
+    @Test
+    void aTreatmentHasNoStudyDate() {
+        assertThat(seeds.fieldIdsNotForType(ConfigurableTable.STUDY, "th354", "4292037")).containsExactly(-805L);
+        assertThat(seeds.fieldIdsNotForType(ConfigurableTable.STUDY, "th338", "1652")).isEmpty();
+    }
 }

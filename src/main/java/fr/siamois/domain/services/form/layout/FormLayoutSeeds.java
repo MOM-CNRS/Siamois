@@ -96,24 +96,31 @@ public class FormLayoutSeeds {
     }
 
     /**
-     * The fields of the sections the initial layout keeps for some types only ({@code "onlyForTypes"}), when the type
-     * given is not one of them: what a type configured by a project template does not show.
+     * The fields of the sections the initial layout does not give the type: those kept for other types only
+     * ({@code "onlyForTypes"}) and those that exclude it ({@code "exceptForTypes"}). What a type configured by a
+     * project template does not show.
      */
     public Set<Long> fieldIdsNotForType(ConfigurableTable table, String vocabularyExtId, String conceptExtId) {
         Set<Long> ids = new HashSet<>();
         for (JsonNode group : rawOf(table).get(GROUPS)) {
-            JsonNode types = group.get("onlyForTypes");
-            if (types == null) continue;
-            boolean own = false;
-            for (JsonNode type : types) {
-                own |= type.get("vocabularyExtId").asText().equalsIgnoreCase(vocabularyExtId)
-                        && type.get("conceptExtId").asText().equalsIgnoreCase(conceptExtId);
-            }
-            if (!own) {
+            JsonNode only = group.get("onlyForTypes");
+            boolean hidden = only != null && !cites(only, vocabularyExtId, conceptExtId)
+                    || cites(group.path("exceptForTypes"), vocabularyExtId, conceptExtId);
+            if (hidden) {
                 group.get(FIELDS).forEach(field -> ids.add(field.get(FIELD_ID).asLong()));
             }
         }
         return ids;
+    }
+
+    private static boolean cites(JsonNode types, String vocabularyExtId, String conceptExtId) {
+        for (JsonNode type : types) {
+            if (type.get("vocabularyExtId").asText().equalsIgnoreCase(vocabularyExtId)
+                    && type.get("conceptExtId").asText().equalsIgnoreCase(conceptExtId)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The rules the initial layout gives a field, {@link FieldRules#NONE} when it has none. */
