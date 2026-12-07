@@ -8,6 +8,7 @@ import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldDecimal;
 import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldInteger;
 import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldText;
 import fr.siamois.domain.models.form.customfield.recordingunit.CustomFieldMeasurement;
+import fr.siamois.domain.models.form.customfield.spatialunit.CustomFieldSelectOneSpatialUnit;
 import fr.siamois.domain.models.form.customfield.vocabulary.CustomFieldConcept;
 import fr.siamois.domain.models.form.customfield.vocabulary.CustomFieldSelectMultiple;
 import fr.siamois.domain.models.form.customfield.vocabulary.CustomFieldSelectMultipleFromFieldCode;
@@ -45,7 +46,7 @@ import java.util.*;
  * {@link FieldAnswerPatchService} as the record's own page, so the same rules apply. A value that cannot be written
  * is reported and left out; the rest of the import stands.
  * <p>
- * Persons and links to other records are not written yet.
+ * Persons and links to records other than a place are not written yet.
  */
 @Service
 @RequiredArgsConstructor
@@ -65,6 +66,7 @@ public class ImportFieldValuesWriter {
     private final DocumentRepository documentRepository;
     private final ContainerRepository containerRepository;
     private final StudyRepository studyRepository;
+    private final ImportPlaces places;
 
     /** A record ready to be patched: its form's table and type, and how it is saved. */
     private record Target(Object dto, ConfigurableTable table, Long typeId,
@@ -107,7 +109,9 @@ public class ImportFieldValuesWriter {
                 continue;
             }
             try {
-                Object answer = answerOf(field, value.getValue(), project.getId());
+                Object answer = Hibernate.unproxy(field) instanceof CustomFieldSelectOneSpatialUnit
+                        ? places.idByName(value.getValue(), userInfo)
+                        : answerOf(field, value.getValue(), project.getId());
                 additional.putAll(fieldAnswerPatchService.apply(target.dto(), form,
                         Map.of(String.valueOf(field.getId()), answer), project.getId()));
                 written = true;

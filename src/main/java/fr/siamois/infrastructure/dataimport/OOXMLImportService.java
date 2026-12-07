@@ -85,7 +85,7 @@ public class OOXMLImportService {
         enriched.values().stream().flatMap(List::stream).distinct()
                 .forEach(sheetName -> enrichAliasesForSheet(workbook, sheetName, sheetToTableId, base, enrichedAliases));
 
-        return new SheetMetadata(enriched, enrichedAliases, false, base.sheetTypes());
+        return new SheetMetadata(enriched, enrichedAliases, false, base.sheetTypes(), base.rules());
     }
 
     /**
@@ -104,7 +104,9 @@ public class OOXMLImportService {
                 aliases.computeIfAbsent(actual.apply(name), k -> new LinkedHashMap<>()).putAll(columns));
         Map<String, String> types = new LinkedHashMap<>();
         meta.sheetTypes().forEach((name, type) -> types.put(actual.apply(name), type));
-        return new SheetMetadata(tableToSheets, aliases, false, types);
+        Map<String, ColumnRules> rules = new LinkedHashMap<>();
+        meta.rules().forEach((name, sheetRules) -> rules.put(actual.apply(name), sheetRules));
+        return new SheetMetadata(tableToSheets, aliases, false, types, rules);
     }
 
     private void enrichAliasesForSheet(Workbook workbook, String sheetName, Map<String, String> sheetToTableId,
@@ -247,9 +249,10 @@ public class OOXMLImportService {
         progress.start(ImportProgress.Phase.OPENING, 0);
         try (Workbook workbook = WorkbookFactory.create(is)) {
 
-            SheetMetadata meta = readSheetMetadata(workbook, imposedMeta);
+            SheetMetadata chosen = readSheetMetadata(workbook, imposedMeta);
             // read before the sheet types are written into the workbook, which may add a column
             Map<String, List<String>> allSheetColumns = collectAllSheetColumns(workbook);
+            SheetMetadata meta = ColumnRuleApplier.apply(workbook, chosen);
             SheetTypeFiller.fill(workbook, meta);
             List<ImportError> errors = new ArrayList<>();
 
@@ -320,7 +323,7 @@ public class OOXMLImportService {
                     parseDocuments(documentSheets, actionUnitDTO, meta, errors, progress),
                     studies, fieldValues);
 
-            return new ImportResult(specs, errors, meta, allSheetColumns, workbook.getSheet(META_SHEET) != null);
+            return new ImportResult(specs, errors, chosen, allSheetColumns, workbook.getSheet(META_SHEET) != null);
         }
     }
 
@@ -906,7 +909,8 @@ public class OOXMLImportService {
                 sanitaryState,
                 materialClass,
                 row.getRowNum() + 1,
-                parseContainerList(getStringCellOrNull(row, cols, ImportSchema.KEY_CONTAINERS))
+                parseContainerList(getStringCellOrNull(row, cols, ImportSchema.KEY_CONTAINERS)),
+                parsePersonNames(getStringCellOrNull(row, cols, "collecteurs noms"))
         ));
     }
 

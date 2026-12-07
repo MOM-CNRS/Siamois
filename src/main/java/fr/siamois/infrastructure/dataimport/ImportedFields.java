@@ -7,6 +7,7 @@ import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldDecimal;
 import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldInteger;
 import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldText;
 import fr.siamois.domain.models.form.customfield.recordingunit.CustomFieldMeasurement;
+import fr.siamois.domain.models.form.customfield.spatialunit.CustomFieldSelectOneSpatialUnit;
 import fr.siamois.domain.models.form.customfield.vocabulary.CustomFieldConcept;
 
 import java.util.Map;
@@ -51,11 +52,11 @@ public final class ImportedFields {
         return binding != null && COVERED.getOrDefault(tableId, Set.of()).contains(binding);
     }
 
-    /** Whether values of this kind of field can be written: not persons nor links to records. */
+    /** Whether values of this kind of field can be written: not persons nor links to records, except a place. */
     public static boolean isWritable(CustomField field) {
         return field instanceof CustomFieldText || field instanceof CustomFieldInteger
                 || field instanceof CustomFieldDecimal || field instanceof CustomFieldDateTime
                 || field instanceof CustomFieldBoolean || field instanceof CustomFieldMeasurement
-                || field instanceof CustomFieldConcept;
+                || field instanceof CustomFieldConcept || field instanceof CustomFieldSelectOneSpatialUnit;
     }
 }

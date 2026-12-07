@@ -121,7 +121,16 @@ public record ExportTemplateDefinition(
             List<Integer> sources,
             FieldRef field,
             List<String> path,
-            @Nullable ListOptions list) implements Rule {
+            @Nullable ListOptions list,
+            @Nullable SplitOptions split) implements Rule {
+
+        public DirectRule(List<Integer> sources, FieldRef field, List<String> path, @Nullable ListOptions list) {
+            this(sources, field, path, list, null);
+        }
+    }
+
+    /** Une partie d'une valeur découpée ({@code part} compte à partir de 1) ; imports seulement. */
+    public record SplitOptions(String separator, int part) {
     }
 
     public record ConstantRule(List<Integer> sources, String value) implements Rule {

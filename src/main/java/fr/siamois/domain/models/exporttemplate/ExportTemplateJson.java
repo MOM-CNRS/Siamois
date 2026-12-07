@@ -88,6 +88,8 @@ public final class ExportTemplateJson {
     private static final String PARTS = "parts";
     private static final String CONCAT = "concat";
     private static final String LIST = "list";
+    private static final String SPLIT = "split";
+    private static final String PART = "part";
 
     private ExportTemplateJson() {
         throw new UnsupportedOperationException();
@@ -226,6 +228,9 @@ public final class ExportTemplateJson {
                     entry.put(FIELD, fieldToWire(r.field()));
                     if (r.list() != null) {
                         entry.put(LIST, Map.of(SEPARATOR, r.list().separator(), SORTED, r.list().sorted()));
+                    }
+                    if (r.split() != null) {
+                        entry.put(SPLIT, Map.of(SEPARATOR, r.split().separator(), PART, r.split().part()));
                     }
                 } else if (rule instanceof ConstantRule r) {
                     entry.put(SOURCE, primary);
@@ -496,7 +501,7 @@ public final class ExportTemplateJson {
         if (!node.isArray()) throw new InvalidExportTemplateException("'fields' must be an array");
         for (JsonNode f : node) {
             requireObject(f, "field entry");
-            only(f, "field entry", TARGET, SOURCE, FIELD, LIST, CONSTANT, CONCAT, "status");
+            only(f, "field entry", TARGET, SOURCE, FIELD, LIST, SPLIT, CONSTANT, CONCAT, "status");
             String target = requireText(f, TARGET);
             String[] t = splitTarget(target, sheetSources);
             if (!columns.getOrDefault(t[0], Map.of()).containsKey(t[1])) {
@@ -526,8 +531,12 @@ public final class ExportTemplateJson {
         if (f.has(LIST) && !hasField) {
             throw new InvalidExportTemplateException("'list' only applies to a 'field' entry");
         }
+        if (f.has(SPLIT) && !hasField) {
+            throw new InvalidExportTemplateException("'split' only applies to a 'field' entry");
+        }
         if (hasField) {
-            return new DirectRule(sources, fieldFromJson(f.get(FIELD)), resolved.path(), listOptions(f.get(LIST)));
+            return new DirectRule(sources, fieldFromJson(f.get(FIELD)), resolved.path(), listOptions(f.get(LIST)),
+                    splitOptions(f.get(SPLIT)));
         }
         if (hasConstant) {
             if (!resolved.path().isEmpty()) {
@@ -592,6 +601,15 @@ public final class ExportTemplateJson {
     }
 
     @Nullable
+    private static SplitOptions splitOptions(@Nullable JsonNode node) {
+        if (node == null || node.isNull()) return null;
+        requireObject(node, SPLIT);
+        only(node, SPLIT, SEPARATOR, PART);
+        int part = node.path(PART).asInt(0);
+        if (part < 1) throw new InvalidExportTemplateException("'part' starts at 1");
+        return new SplitOptions(requireString(node.get(SEPARATOR), SEPARATOR), part);
+    }
+
     private static ListOptions listOptions(@Nullable JsonNode node) {
         if (node == null || node.isNull()) return null;
         requireObject(node, LIST);
@@ -670,7 +688,7 @@ public final class ExportTemplateJson {
     }
 
     private static Rule withSources(Rule rule, List<Integer> sources) {
-        if (rule instanceof DirectRule r) return new DirectRule(sources, r.field(), r.path(), r.list());
+        if (rule instanceof DirectRule r) return new DirectRule(sources, r.field(), r.path(), r.list(), r.split());
         if (rule instanceof ConstantRule r) return new ConstantRule(sources, r.value());
         ConcatRule r = (ConcatRule) rule;
         return new ConcatRule(sources, r.parts(), r.separator(), r.labelSeparator());

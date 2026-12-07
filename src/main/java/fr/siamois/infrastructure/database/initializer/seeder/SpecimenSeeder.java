@@ -65,7 +65,8 @@ public class SpecimenSeeder {
                                      ConceptSeeder.ConceptKey sanitaryState,
                                      ConceptSeeder.ConceptKey materialClass,
                                      Integer excelRowNumber,
-                                     List<String> containers) {
+                                     List<String> containers,
+                                     List<DocumentSeeder.PersonName> collectorNames) {
         /** A find naming no container. */
         public SpecimenSpecs(String fullIdentifier,
                              Integer identifier,
@@ -91,7 +92,17 @@ public class SpecimenSeeder {
                              ConceptSeeder.ConceptKey materialClass,
                              Integer excelRowNumber) {
             this(fullIdentifier, identifier, material, type, interpretation, authorEmail, institutionIdentifier, authors, collectors, creationTime, recordingUnitKey, description, comments, isolationNumber, taq, tpq, otherIdentifier, chronologicalAttribution, numberOfElements, collectionDate, sanitaryState, materialClass, excelRowNumber,
-                    List.of());
+                    List.of(), List.of());
+        }
+    }
+
+    /** The persons a file names without an address; a name that is not a first and a last name is left out. */
+    private void addByName(List<Person> persons, List<DocumentSeeder.PersonName> names, Institution institution) {
+        for (DocumentSeeder.PersonName name : names) {
+            if (name.firstname() != null) {
+                Person person = personSeeder.findOrCreateByName(name.firstname(), name.lastname(), institution);
+                if (!persons.contains(person)) persons.add(person);
+            }
         }
     }
 
@@ -221,6 +232,7 @@ public class SpecimenSeeder {
 
             List<Person> authors    = buildPersonList(personCache, s.authors,    "authors", institution);
             List<Person> collectors = buildPersonList(personCache, s.collectors, "collectors", institution);
+            addByName(collectors, s.collectorNames(), institution);
 
             RecordingUnit ru = SeederUtils.field("UE", () -> {
                 RecordingUnit found = recordingUnitsByKey.get(s.recordingUnitKey());

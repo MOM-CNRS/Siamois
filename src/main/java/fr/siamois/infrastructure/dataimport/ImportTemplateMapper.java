@@ -1,5 +1,10 @@
 package fr.siamois.infrastructure.dataimport;
 
+import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.FieldRef;
+import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.SplitOptions;
+import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.ListOptions;
+import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.ConcatPart;
+import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.ConcatRule;
 import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition;
 import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.Column;
 import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.ConstantRule;
@@ -128,6 +133,14 @@ public final class ImportTemplateMapper {
     public static SheetMetadata exactMapping(Map<String, String> sheetTables, Map<String, Map<String, String>> columnFields,
                                              Map<String, List<String>> sheetColumns, java.util.Set<String> retabled,
                                              Map<String, String> sheetTypes) {
+        return exactMapping(sheetTables, columnFields, sheetColumns, retabled, sheetTypes, Map.of());
+    }
+
+    /** @param rules nom de feuille → règles de ses colonnes ; ignorées pour une feuille dont la table a changé */
+    public static SheetMetadata exactMapping(Map<String, String> sheetTables, Map<String, Map<String, String>> columnFields,
+                                             Map<String, List<String>> sheetColumns, java.util.Set<String> retabled,
+                                             Map<String, String> sheetTypes, Map<String, ColumnRules> rules) {
+        Map<String, ColumnRules> kept = new HashMap<>();
         Map<String, String> types = new HashMap<>();
         Map<String, List<String>> tableToSheets = new LinkedHashMap<>();
         PROJECT_TABLES.forEach(table -> tableToSheets.put(table, new ArrayList<>()));
@@ -146,12 +159,16 @@ public final class ImportTemplateMapper {
                 sheetAliases.put(ExcelCellHelper.normalize(header), key == null || key.isBlank() ? ImportSchema.IGNORED_COLUMN : key);
             }
             aliases.put(sheet, sheetAliases);
+            ColumnRules sheetRules = rules.get(sheet);
+            if (sheetRules != null && !sheetRules.isEmpty() && !retabled.contains(sheet)) {
+                kept.put(sheet, sheetRules);
+            }
             String type = sheetTypes.get(sheet);
             if (type != null && !type.isBlank() && ImportSchema.typeKeyOf(table) != null) {
                 types.put(sheet, type.trim());
             }
         });
-        return new SheetMetadata(tableToSheets, aliases, true, types);
+        return new SheetMetadata(tableToSheets, aliases, true, types, kept);
     }
 
     /**
@@ -182,17 +199,7 @@ public final class ImportTemplateMapper {
         // en-tête standard → règles, dans l'ordre où les colonnes apparaissent
         Map<String, List<Rule>> rules = new LinkedHashMap<>();
         for (int i = 0; i < fileSheets.size(); i++) {
-            Map<String, String> aliases = meta.columnAliases().getOrDefault(fileSheets.get(i), Map.of());
-            java.util.Set<String> usedHere = new java.util.HashSet<>();
-            for (String raw : sheetColumns.getOrDefault(fileSheets.get(i), List.of())) {
-                String key = aliases.get(ExcelCellHelper.normalize(raw));
-                boolean read = key != null && !ImportSchema.IGNORED_COLUMN.equals(key);
-                String header = read ? ImportSchema.COLUMN_LABELS.getOrDefault(tableId, Map.of()).getOrDefault(key, key) : null;
-                if (header != null && usedHere.add(header)) {
-                    rules.computeIfAbsent(header, k -> new ArrayList<>())
-                            .add(new DirectRule(List.of(i), new NameField(raw), List.of(), null));
-                }
-            }
+            addSheetRules(tableId, i, fileSheets.get(i), meta, sheetColumns, rules);
         }
         List<Column> columns = new ArrayList<>();
         rules.forEach((header, r) -> columns.add(new Column(header, ExportTemplateDefinition.OutputType.TEXT, r)));
@@ -208,6 +215,57 @@ public final class ImportTemplateMapper {
         }
         List<Source> sources = fileSheets.stream().<Source>map(TableSource::new).toList();
         return new Sheet(TABLE_LABELS.get(tableId), false, sources, List.of(), columns);
+    }
+
+    /** Ce que les colonnes d'une feuille du fichier alimentent : une colonne, plusieurs réunies, ou une partie. */
+    private static void addSheetRules(String tableId, int source, String fileSheet, SheetMetadata meta,
+                                      Map<String, List<String>> sheetColumns, Map<String, List<Rule>> rules) {
+        Map<String, String> aliases = meta.columnAliases().getOrDefault(fileSheet, Map.of());
+        ColumnRules columnRules = meta.rules().getOrDefault(fileSheet, new ColumnRules(Map.of(), Map.of(), Map.of()));
+        Map<String, List<String>> whole = new LinkedHashMap<>();
+        Map<String, DirectRule> parts = new LinkedHashMap<>();
+        for (String raw : sheetColumns.getOrDefault(fileSheet, List.of())) {
+            String column = ExcelCellHelper.normalize(raw);
+            ColumnRules.Split split = columnRules.splits().get(column);
+            if (split != null) {
+                for (int p = 0; p < split.fields().size(); p++) {
+                    if (!split.fields().get(p).isEmpty()) {
+                        parts.putIfAbsent(split.fields().get(p), new DirectRule(List.of(source), new NameField(raw),
+                                List.of(), null, new SplitOptions(split.separator(), p + 1)));
+                    }
+                }
+            }
+            List<String> keys = new ArrayList<>(columnRules.copies().getOrDefault(column, List.of()));
+            String own = aliases.get(column);
+            if (split == null && own != null) {
+                keys.add(0, own);
+            }
+            keys.stream()
+                    .filter(key -> !key.isEmpty() && !ImportSchema.IGNORED_COLUMN.equals(key))
+                    .forEach(key -> whole.computeIfAbsent(key, k -> new ArrayList<>()).add(raw));
+        }
+        whole.forEach((key, raws) -> {
+            Rule rule;
+            if (raws.size() == 1) {
+                String separator = columnRules.lists().get(ExcelCellHelper.normalize(raws.get(0)));
+                rule = new DirectRule(List.of(source), new NameField(raws.get(0)), List.of(),
+                        separator == null ? null : new ListOptions(separator, false));
+            } else {
+                rule = new ConcatRule(List.of(source),
+                        raws.stream().map(raw -> new ConcatPart(null, null, new NameField(raw), List.of())).toList(),
+                        columnRules.joins().getOrDefault(key, ColumnRules.defaultJoin(key)), ": ");
+            }
+            rules.computeIfAbsent(headerOf(tableId, key), k -> new ArrayList<>()).add(rule);
+        });
+        parts.forEach((key, rule) -> {
+            if (!whole.containsKey(key)) {
+                rules.computeIfAbsent(headerOf(tableId, key), k -> new ArrayList<>()).add(rule);
+            }
+        });
+    }
+
+    private static String headerOf(String tableId, String key) {
+        return ImportSchema.COLUMN_LABELS.getOrDefault(tableId, Map.of()).getOrDefault(key, key);
     }
 
     /** Le nom de la feuille tel qu'il est dans le fichier ; POI retrouve une feuille sans tenir compte de la casse. */
@@ -282,11 +340,19 @@ public final class ImportTemplateMapper {
             problems.add(where + " : no column of the file is mapped to it");
         }
         for (Rule rule : column.rules()) {
-            if (!(rule instanceof DirectRule direct) || !(direct.field() instanceof NameField)
-                    || !direct.path().isEmpty() || direct.list() != null) {
-                problems.add(where + " : only a direct mapping from a column of the file is supported");
+            if (!readsFileColumns(rule)) {
+                problems.add(where + " : only a direct mapping from columns of the file is supported");
             }
         }
+    }
+
+    private static boolean readsFileColumns(Rule rule) {
+        if (rule instanceof DirectRule direct) {
+            return direct.field() instanceof NameField && direct.path().isEmpty();
+        }
+        return rule instanceof ConcatRule concat && concat.parts().stream()
+                .allMatch(part -> part.field() instanceof NameField && part.path().isEmpty()
+                        && part.label() == null && part.literal() == null);
     }
 
     /** Le type par défaut d'une feuille : une valeur fixe, pour une table qui a un type. */
@@ -308,6 +374,7 @@ public final class ImportTemplateMapper {
         Map<String, List<String>> tableToSheets = new LinkedHashMap<>();
         Map<String, Map<String, String>> columnAliases = new HashMap<>();
         Map<String, String> sheetTypes = new HashMap<>();
+        Map<String, ColumnRules> rules = new HashMap<>();
         for (Sheet sheet : definition.sheets()) {
             String tableId = tableIdOf(sheet.name());
             List<String> names = sheet.sources().stream().map(ImportTemplateMapper::sheetNameOf).toList();
@@ -317,11 +384,22 @@ public final class ImportTemplateMapper {
                 if (ImportSchema.DEFAULT_TYPE_HEADER.equals(column.header())) {
                     addTypes(names, column, sheetTypes);
                 } else {
-                    addAliases(tableId, names, column, columnAliases);
+                    addAliases(tableId, names, column, columnAliases, rules);
                 }
             }
         }
-        return new SheetMetadata(tableToSheets, columnAliases, false, sheetTypes);
+        rules.forEach((sheet, sheetRules) -> splitColumnsOnlyCopy(columnAliases.get(sheet), sheetRules));
+        return new SheetMetadata(tableToSheets, columnAliases, false, sheetTypes, rules);
+    }
+
+    /** A split column has no field of its own: what also takes it whole is a copy, as the import screen holds it. */
+    private static void splitColumnsOnlyCopy(Map<String, String> aliases, ColumnRules rules) {
+        rules.splits().keySet().forEach(column -> {
+            String own = aliases.put(column, ImportSchema.IGNORED_COLUMN);
+            if (own != null && !ImportSchema.IGNORED_COLUMN.equals(own)) {
+                rules.copies().computeIfAbsent(column, k -> new ArrayList<>()).add(0, own);
+            }
+        });
     }
 
     private static void addTypes(List<String> sheetNames, Column column, Map<String, String> sheetTypes) {
@@ -339,15 +417,59 @@ public final class ImportTemplateMapper {
     }
 
     private static void addAliases(String tableId, List<String> sheetNames, Column column,
-                                   Map<String, Map<String, String>> columnAliases) {
+                                   Map<String, Map<String, String>> columnAliases, Map<String, ColumnRules> rules) {
         String key = columnKey(tableId, column.header());
         for (Rule rule : column.rules()) {
-            String fileColumn = ((NameField) ((DirectRule) rule).field()).name();
             for (int index : targetsOf(rule, sheetNames)) {
-                columnAliases.computeIfAbsent(sheetNames.get(index), k -> new HashMap<>())
-                        .put(ExcelCellHelper.normalize(fileColumn), key);
+                String sheet = sheetNames.get(index);
+                Map<String, String> aliases = columnAliases.computeIfAbsent(sheet, k -> new HashMap<>());
+                if (rule instanceof ConcatRule concat) {
+                    concat.parts().forEach(part -> feed(aliases, rules, sheet, fileColumn(part.field()), key));
+                    rulesOf(rules, sheet).joins().put(key, concat.separator());
+                    continue;
+                }
+                DirectRule direct = (DirectRule) rule;
+                String fileColumn = fileColumn(direct.field());
+                if (direct.split() != null) {
+                    addSplit(rulesOf(rules, sheet), fileColumn, direct.split(), key);
+                    aliases.putIfAbsent(fileColumn, ImportSchema.IGNORED_COLUMN);
+                    continue;
+                }
+                feed(aliases, rules, sheet, fileColumn, key);
+                if (direct.list() != null) {
+                    rulesOf(rules, sheet).lists().put(fileColumn, direct.list().separator());
+                }
             }
         }
+    }
+
+    /** A column already feeding another field gives the next ones a copy of its value. */
+    private static void feed(Map<String, String> aliases, Map<String, ColumnRules> rules, String sheet,
+                             String column, String key) {
+        String current = aliases.get(column);
+        if (current == null || ImportSchema.IGNORED_COLUMN.equals(current)) {
+            aliases.put(column, key);
+        } else if (!current.equals(key)) {
+            rulesOf(rules, sheet).copies().computeIfAbsent(column, k -> new ArrayList<>()).add(key);
+        }
+    }
+
+    private static String fileColumn(FieldRef field) {
+        return ExcelCellHelper.normalize(((NameField) field).name());
+    }
+
+    private static ColumnRules rulesOf(Map<String, ColumnRules> rules, String sheet) {
+        return rules.computeIfAbsent(sheet, k -> new ColumnRules(new HashMap<>(), new HashMap<>(), new HashMap<>()));
+    }
+
+    private static void addSplit(ColumnRules rules, String column, SplitOptions split, String key) {
+        List<String> fields = rules.splits()
+                .computeIfAbsent(column, k -> new ColumnRules.Split(split.separator(), new ArrayList<>()))
+                .fields();
+        while (fields.size() < split.part()) {
+            fields.add("");
+        }
+        fields.set(split.part() - 1, key);
     }
 
     private static String sheetNameOf(Source source) {

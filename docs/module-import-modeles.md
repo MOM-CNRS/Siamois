@@ -111,6 +111,20 @@ modifié). Une cellule remplie remplace la valeur, une cellule vide la conserve,
 Colonnes : Intitulé, Type, Code OA, Début et Fin de terrain, Périodes, Sujets, Responsable scientifique,
 Structure de rattachement, Informations complémentaires.
 
+### Découper, réunir, lister
+
+Réglés à l'écran d'import et gardés dans les modèles, jamais dans `_meta`.
+
+- **Découper** : une colonne coupée sur un séparateur, chaque partie vers un champ ; la dernière prend le reste. Un séparateur `,|&` coupe au premier de `,` ou `&`. Avec un seul champ, seule la première partie est gardée.
+- **Réunir** : plusieurs colonnes dirigées vers le même champ sont mises bout à bout.
+- **Liste** : le séparateur des valeurs d'une colonne, pour un champ qui en accepte plusieurs.
+
+Pour une colonne de personnes (Collecteurs (nom et prénom), Auteurs, Contributeurs, Responsables), le séparateur est
+celui entre le nom et le prénom, nom d'abord (`&` par défaut) ; les personnes sont séparées par `|` ou `;`.
+
+Un champ reçoit soit des colonnes entières, soit des parties découpées : s'il a les deux, les parties sont ignorées.
+Dans le JSON : `split` (`separator`, `part`), `concat` et `list`. Application : `ColumnRuleApplier`.
+
 ## 3. Code
 
 | Rôle | Classe |

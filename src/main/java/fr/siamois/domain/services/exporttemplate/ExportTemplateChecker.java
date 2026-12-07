@@ -61,6 +61,9 @@ public final class ExportTemplateChecker {
 
     private static void checkRule(Rule rule, Source source, String where, List<String> problems) {
         if (rule instanceof DirectRule r) {
+            if (r.split() != null) {
+                problems.add(where + " : 'split' is only for import templates");
+            }
             checkField(r.field(), r.path(), source, where, problems);
         } else if (rule instanceof ConcatRule r) {
             for (ConcatPart part : r.parts()) {

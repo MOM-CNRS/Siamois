@@ -149,7 +149,7 @@ public final class ImportSchema {
                                                 "matiere", "matiere uri", "matiere label",
                                                 "categorie", "categorie uri", "categorie label",
                                                 "designation", "designation uri", "designation label",
-                                                "collecteurs emails", "unite d'enregistrement",
+                                                "collecteurs emails", "collecteurs noms", "unite d'enregistrement",
                                                 DESCRIPTION, KEY_COMMENT, "numero isolat", "taq", "tpq",
                                                 "autre identifiant", "chronologie uri", KEY_CHRONOLOGY_LABEL,
                                                 "nombre d'elements", "date de collecte",
@@ -158,7 +158,7 @@ public final class ImportSchema {
                                                 "classe matiere uri", "classe matiere label", KEY_CONTAINERS)),
             Map.entry(CURRENT_PROJECT, List.of("nom", TYPE_LABEL, "code oa", "debut terrain", "fin terrain",
                                                 "periodes label", "sujets", "responsable scientifique",
-                                                "structure rattachement", KEY_COMMENT)),
+                                                "structure rattachement", "facade maritime", "document georeferencement", KEY_COMMENT)),
             Map.entry(CONTAINER,      List.of(IDENTIFIANT, TYPE_URI, TYPE_LABEL)),
             Map.entry(STUDY,          List.of(IDENTIFIANT, TYPE_URI, TYPE_LABEL, "date etude", "code rapport",
                                                 "periode traitement", "lieu traitement", "responsable traitement",
@@ -204,7 +204,9 @@ public final class ImportSchema {
                     "nom", "Intitulé", TYPE_LABEL, "Type", "code oa", "Code OA", "debut terrain", "Début de terrain",
                     "fin terrain", "Fin de terrain", "periodes label", "Périodes", "sujets", "Sujets",
                     "responsable scientifique", "Responsable scientifique",
-                    "structure rattachement", "Structure de rattachement", KEY_COMMENT, "Informations complémentaires")),
+                    "structure rattachement", "Structure de rattachement",
+                    "facade maritime", "Région / façade maritime",
+                    "document georeferencement", "Document de géoréférencement", KEY_COMMENT, "Informations complémentaires")),
 
             Map.entry(SPATIAL_UNIT, ordered(
                     "nom", "Intitulé", TYPE_LABEL, "Type", INSTITUTION, HEADER_INSTITUTION, "enfants", "Enfants",
@@ -229,7 +231,7 @@ public final class ImportSchema {
             Map.entry(SPECIMEN, ordered(
                     IDENTIFIANT, HEADER_IDENTIFIER, "categorie label", "Type", "matiere label", "Matière",
                     "classe matiere label", "Classe", "designation label", "Détermination",
-                    INSTITUTION, HEADER_INSTITUTION, "auteur fiche email", "Auteurs", "collecteurs emails", "Collecteurs",
+                    INSTITUTION, HEADER_INSTITUTION, "auteur fiche email", "Auteurs", "collecteurs emails", "Collecteurs", "collecteurs noms", "Collecteurs (nom et prénom)",
                     "unite d'enregistrement", HEADER_RECORDING_UNIT, DESCRIPTION, HEADER_DESCRIPTION,
                     KEY_COMMENT, "Informations complémentaires", "numero isolat", "Identifiant d'isolation",
                     "taq", "TAQ", "tpq", "TPQ", "autre identifiant", "Autre identifiant",

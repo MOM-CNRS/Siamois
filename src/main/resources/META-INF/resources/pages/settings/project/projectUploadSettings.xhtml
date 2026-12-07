@@ -504,15 +504,15 @@
                                                                                itemLabel="#{type}" itemValue="#{type}"/>
                                                                 <p:ajax event="change" process="@this" listener="#{projectUploadSettingsBean.onMappingMenuChange()}" update="@(.mapping-panel) @(.mapping-actions) @(.import-bar)"/>
                                                             </p:selectOneMenu>
-                                                            <p:commandButton value="Appliquer" icon="pi pi-refresh" style="margin-left:8px;"
-                                                                             action="#{projectUploadSettingsBean.applyMappingEdits()}"
-                                                                             process="@this"
-                                                                             update="projectImportForm:uploadPhase, projectImportForm:uploadOverview, projectImportForm:stickyBar"
-                                                                             disabled="#{!projectUploadSettingsBean.hasPendingEdits or projectUploadSettingsBean.progress.running}"/>
                                                         </h:panelGroup>
                                                         <h:panelGroup rendered="#{projectUploadSettingsBean.isSheetRetabled(m.sheetName)}">
                                                             <span style="font-size:0.75rem;color:#8a6d1e;">Appliquez pour choisir les champs de cette table.</span>
                                                         </h:panelGroup>
+                                                        <p:commandButton value="Appliquer" icon="pi pi-refresh"
+                                                                         action="#{projectUploadSettingsBean.applyMappingEdits()}"
+                                                                         process="@this"
+                                                                         update="@([id$=uploadPhase]) @([id$=uploadOverview]) @([id$=stickyBar])"
+                                                                         disabled="#{!projectUploadSettingsBean.hasPendingEdits or projectUploadSettingsBean.progress.running}"/>
                                                     </div>
                                                     <div class="mapping-col-grid mapping-col-grid-header"
                                                          style="display:grid;">
@@ -525,7 +525,8 @@
                                                              style="#{c.columnUnmapped ? 'background:#fffdf4;' : ''}">
                                                             <span style="font-weight:#{c.columnUnmapped or (c.alias ne c.canonical) ? '600' : '400'};">#{c.alias}</span>
                                                             <span style="color:#c4c4c0;text-align:center;">→</span>
-                                                            <p:selectOneMenu value="#{projectUploadSettingsBean.columnFields[c.editKey]}" style="min-width:14rem;"
+                                                            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                                                            <p:selectOneMenu value="#{projectUploadSettingsBean.columnFields[c.editKey]}" style="min-width:14rem;" rendered="#{!projectUploadSettingsBean.isSplit(c.editKey)}"
                                                                              filter="true" filterMatchMode="contains"
                                                                              disabled="#{empty projectUploadSettingsBean.sheetTables[m.sheetName] or projectUploadSettingsBean.isSheetRetabled(m.sheetName)}">
                                                                 <f:selectItem itemLabel="#{empty projectUploadSettingsBean.sheetTables[m.sheetName] ? 'Choisir d\'abord une table cible' : (c.columnUnmapped ? '⚠ non mappée' : '— non lue —')}" itemValue=""/>
@@ -533,6 +534,51 @@
                                                                                itemLabel="#{f.label()}" itemValue="#{f.key()}"/>
                                                                 <p:ajax event="change" process="@this" listener="#{projectUploadSettingsBean.onMappingMenuChange()}" update="@(.mapping-panel) @(.mapping-actions) @(.import-bar)"/>
                                                             </p:selectOneMenu>
+                                                            <h:panelGroup rendered="#{projectUploadSettingsBean.takesList(c.editKey)}">
+                                                                <p:inputText value="#{projectUploadSettingsBean.ruleInputs[projectUploadSettingsBean.ruleKey('list', c.editKey)]}" placeholder="séparateur" title="#{projectUploadSettingsBean.separatorTitle(c.editKey)}" style="width:7rem;">
+                                                                    <p:ajax event="change" process="@this" listener="#{projectUploadSettingsBean.onMappingMenuChange()}" update="@(.mapping-panel) @(.mapping-actions) @(.import-bar)"/>
+                                                                </p:inputText>
+                                                            </h:panelGroup>
+                                                            <h:panelGroup rendered="#{projectUploadSettingsBean.isShared(c.editKey)}">
+                                                                <span style="font-size:0.75rem;color:#666;margin-right:4px;">réunies avec</span>
+                                                                <p:inputText value="#{projectUploadSettingsBean.ruleInputs[projectUploadSettingsBean.joinKey(c.editKey)]}" placeholder="par défaut" title="Concaténation : le texte mis entre les colonnes qui vont dans ce champ" style="width:7rem;">
+                                                                    <p:ajax event="change" process="@this" listener="#{projectUploadSettingsBean.onMappingMenuChange()}" update="@(.mapping-panel) @(.mapping-actions) @(.import-bar)"/>
+                                                                </p:inputText>
+                                                            </h:panelGroup>
+                                                            <h:panelGroup rendered="#{projectUploadSettingsBean.isSplit(c.editKey)}">
+                                                                <span style="font-size:0.75rem;color:#666;margin-right:4px;">découpée sur</span>
+                                                                <p:inputText value="#{projectUploadSettingsBean.ruleInputs[projectUploadSettingsBean.ruleKey('split', c.editKey)]}" placeholder="&amp;" title="Découpage : le texte sur lequel la cellule est coupée" style="width:7rem;">
+                                                                    <p:ajax event="change" process="@this" listener="#{projectUploadSettingsBean.onMappingMenuChange()}" update="@(.mapping-panel) @(.mapping-actions) @(.import-bar)"/>
+                                                                </p:inputText>
+                                                            </h:panelGroup>
+                                                            <ui:fragment rendered="#{projectUploadSettingsBean.isSplit(c.editKey)}">
+                                                                <ui:repeat value="#{projectUploadSettingsBean.splitParts(c.editKey)}" var="part">
+                                                                    <p:selectOneMenu value="#{projectUploadSettingsBean.ruleInputs[projectUploadSettingsBean.partKey(c.editKey, part)]}"
+                                                                                     filter="true" filterMatchMode="contains" style="min-width:12rem;" title="Partie #{part + 1}">
+                                                                        <f:selectItem itemLabel="partie #{part + 1} : non lue" itemValue=""/>
+                                                                        <f:selectItems value="#{projectUploadSettingsBean.fieldChoices(m.sheetName)}" var="f"
+                                                                                       itemLabel="#{f.label()}" itemValue="#{f.key()}"/>
+                                                                        <p:ajax event="change" process="@this" listener="#{projectUploadSettingsBean.onMappingMenuChange()}" update="@(.mapping-panel) @(.mapping-actions) @(.import-bar)"/>
+                                                                    </p:selectOneMenu>
+                                                                </ui:repeat>
+                                                                <p:commandLink value="+ partie" action="#{projectUploadSettingsBean.addSplitPart(c.editKey)}" process="@this" update="@(.mapping-panel) @(.mapping-actions) @(.import-bar)" style="font-size:0.75rem;"/>
+                                                            </ui:fragment>
+                                                            <ui:repeat value="#{projectUploadSettingsBean.copyNumbers(c.editKey)}" var="copy">
+                                                                <p:selectOneMenu value="#{projectUploadSettingsBean.ruleInputs[projectUploadSettingsBean.copyKey(c.editKey, copy)]}"
+                                                                                 filter="true" filterMatchMode="contains" style="min-width:12rem;" title="La même valeur va aussi dans ce champ">
+                                                                    <f:selectItem itemLabel="et aussi : aucun" itemValue=""/>
+                                                                    <f:selectItems value="#{projectUploadSettingsBean.fieldChoices(m.sheetName)}" var="f"
+                                                                                   itemLabel="#{f.label()}" itemValue="#{f.key()}"/>
+                                                                    <p:ajax event="change" process="@this" listener="#{projectUploadSettingsBean.onMappingMenuChange()}" update="@(.mapping-panel) @(.mapping-actions) @(.import-bar)"/>
+                                                                </p:selectOneMenu>
+                                                            </ui:repeat>
+                                                            <p:commandLink value="+ champ" title="Remplir un autre champ avec la même valeur" action="#{projectUploadSettingsBean.addCopy(c.editKey)}"
+                                                                           process="@this" update="@(.mapping-panel) @(.mapping-actions) @(.import-bar)" style="font-size:0.75rem;"
+                                                                           rendered="#{not empty projectUploadSettingsBean.sheetTables[m.sheetName] and !projectUploadSettingsBean.isSheetRetabled(m.sheetName)}"/>
+                                                            <p:commandLink value="#{projectUploadSettingsBean.isSplit(c.editKey) ? 'Ne plus découper' : 'Découper'}"
+                                                                           action="#{projectUploadSettingsBean.toggleSplit(c.editKey)}" process="@this" update="@(.mapping-panel) @(.mapping-actions) @(.import-bar)" style="font-size:0.75rem;"
+                                                                           rendered="#{not empty projectUploadSettingsBean.sheetTables[m.sheetName] and !projectUploadSettingsBean.isSheetRetabled(m.sheetName)}"/>
+                                                        </div>
                                                         </div>
                                                     </ui:repeat>
                                                 </div>

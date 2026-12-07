@@ -12,13 +12,20 @@ import java.util.Map;
  *              feuille n'est pas cherchée sous son nom par défaut, et une colonne marquée
  *              {@link ImportSchema#IGNORED_COLUMN} n'est pas lue
  * @param sheetTypes nom de feuille → libellé du type donné aux lignes de la feuille qui n'en portent pas
+ * @param rules nom de feuille → découpages, listes et concaténations de ses colonnes ; jamais lu dans {@code _meta}
  */
 public record SheetMetadata(
         Map<String, List<String>> tableToSheets,
         Map<String, Map<String, String>> columnAliases,
         boolean exact,
-        Map<String, String> sheetTypes
+        Map<String, String> sheetTypes,
+        Map<String, ColumnRules> rules
 ) {
+    public SheetMetadata(Map<String, List<String>> tableToSheets, Map<String, Map<String, String>> columnAliases,
+                         boolean exact, Map<String, String> sheetTypes) {
+        this(tableToSheets, columnAliases, exact, sheetTypes, Map.of());
+    }
+
     public SheetMetadata(Map<String, List<String>> tableToSheets, Map<String, Map<String, String>> columnAliases,
                          boolean exact) {
         this(tableToSheets, columnAliases, exact, Map.of());

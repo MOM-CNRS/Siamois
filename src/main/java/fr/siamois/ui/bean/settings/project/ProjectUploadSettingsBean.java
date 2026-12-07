@@ -195,6 +195,9 @@ public class ProjectUploadSettingsBean {
     Map<String, String> sheetTypes = new HashMap<>();
     Map<String, String> analysedSheetTypes = new HashMap<>();
     Map<String, String> analysedColumnFields = new HashMap<>();
+    /** What the split, list and concat inputs hold, under the keys of {@link #ruleKey}. */
+    Map<String, String> ruleInputs = new HashMap<>();
+    Map<String, String> analysedRuleInputs = new HashMap<>();
     // Interface state, kept here rather than in the page so that refreshing the panels folds and opens nothing.
     Boolean mappingOpenChoice;
     Map<String, Boolean> sheetOpenChoices = new HashMap<>();
@@ -369,6 +372,10 @@ public class ProjectUploadSettingsBean {
         String norm = ExcelCellHelper.normalize(col);
         String editKey = sheetName + EDIT_KEY_SEPARATOR + col;
         String key = aliases.get(norm);
+        if (importResult != null && importResult.meta().rules().containsKey(sheetName)
+                && importResult.meta().rules().get(sheetName).splits().containsKey(norm)) {
+            return new ColumnAliasView(col, "découpée", false, false, editKey);
+        }
         if (key == null) {
             return new ColumnAliasView(col, "", true, false, editKey);
         }
@@ -504,6 +511,7 @@ public class ProjectUploadSettingsBean {
                 types.put(sheet, meta.sheetTypes().getOrDefault(sheet, "")));
         sheetTypes = types;
         analysedSheetTypes = new HashMap<>(types);
+        initRuleInputs(meta);
     }
 
     private void clearMapping() {
@@ -518,6 +526,8 @@ public class ProjectUploadSettingsBean {
         analysedColumnFields = new HashMap<>();
         sheetTypes = new HashMap<>();
         analysedSheetTypes = new HashMap<>();
+        ruleInputs = new HashMap<>();
+        analysedRuleInputs = new HashMap<>();
         mappingOpenChoice = null;
         sheetOpenChoices = new HashMap<>();
         validationTab = 0;
@@ -621,7 +631,8 @@ public class ProjectUploadSettingsBean {
     /** True when something picked in the mapping menus has not been applied yet. */
     public boolean isHasPendingEdits() {
         return !sheetTables.equals(analysedSheetTables) || !columnFields.equals(analysedColumnFields)
-                || !sheetTypes.equals(analysedSheetTypes);
+                || !sheetTypes.equals(analysedSheetTypes)
+                || !filled(ruleInputs).equals(filled(analysedRuleInputs));
     }
 
     /** Drops what was picked in the menus since the last reading. */
@@ -629,6 +640,7 @@ public class ProjectUploadSettingsBean {
         sheetTables = new HashMap<>(analysedSheetTables);
         columnFields = new HashMap<>(analysedColumnFields);
         sheetTypes = new HashMap<>(analysedSheetTypes);
+        ruleInputs = new HashMap<>(analysedRuleInputs);
     }
 
     /** The mapping the menus show, complete: it is read as is. */
@@ -683,19 +695,187 @@ public class ProjectUploadSettingsBean {
         }
     }
 
+    // ─── Split, list and concat ─────────────────────────────────────────────
+
+    private static final String RULE_SPLIT_ON = "on";
+    private static final String RULE_PARTS = "n";
+    private static final String RULE_SPLIT = "split";
+    private static final String RULE_LIST = "list";
+    private static final String RULE_JOIN = "join";
+    private static final String DEFAULT_SPLIT_SEPARATOR = "&";
+    private static final String RULE_COPIES = "copies";
+
+    /** The numbers of the other fields a column also goes to, from 0. */
+    public List<Integer> copyNumbers(String editKey) {
+        int count = Integer.parseInt(ruleInputs.getOrDefault(ruleKey(RULE_COPIES, editKey), "0"));
+        return java.util.stream.IntStream.range(0, count).boxed().toList();
+    }
+
+    public String copyKey(String editKey, int copy) {
+        return ruleKey("copy" + copy, editKey);
+    }
+
+    public void addCopy(String editKey) {
+        ruleInputs.put(ruleKey(RULE_COPIES, editKey), String.valueOf(copyNumbers(editKey).size() + 1));
+        onMappingMenuChange();
+    }
+
+    public String ruleKey(String kind, String editKey) {
+        return kind + EDIT_KEY_SEPARATOR + editKey;
+    }
+
+    public String partKey(String editKey, int part) {
+        return ruleKey("part" + part, editKey);
+    }
+
+    public boolean isSplit(String editKey) {
+        return "1".equals(ruleInputs.get(ruleKey(RULE_SPLIT_ON, editKey)));
+    }
+
+    /** The numbers of the parts of a split column, from 0. */
+    public List<Integer> splitParts(String editKey) {
+        int count = Integer.parseInt(ruleInputs.getOrDefault(ruleKey(RULE_PARTS, editKey), "2"));
+        return java.util.stream.IntStream.range(0, count).boxed().toList();
+    }
+
+    public void toggleSplit(String editKey) {
+        if (isSplit(editKey)) {
+            ruleInputs.remove(ruleKey(RULE_SPLIT_ON, editKey));
+        } else {
+            ruleInputs.put(ruleKey(RULE_SPLIT_ON, editKey), "1");
+        }
+        onMappingMenuChange();
+    }
+
+    public void addSplitPart(String editKey) {
+        ruleInputs.put(ruleKey(RULE_PARTS, editKey), String.valueOf(splitParts(editKey).size() + 1));
+        onMappingMenuChange();
+    }
+
+    /** Whether the field chosen for the column can hold several values, so their separator can be set. */
+    public boolean takesList(String editKey) {
+        String field = columnFields.get(editKey);
+        return !isSplit(editKey) && field != null && !field.isEmpty()
+                && fr.siamois.infrastructure.dataimport.ColumnRules.takesList(field) && !isShared(editKey);
+    }
+
+    public String separatorTitle(String editKey) {
+        return fr.siamois.infrastructure.dataimport.ColumnRules.isPersonName(columnFields.getOrDefault(editKey, ""))
+                ? "Le texte entre le nom et le prénom (nom d'abord) ; les personnes sont séparées par | ou ;"
+                : "Liste : le texte qui sépare les valeurs de la cellule";
+    }
+
+    /** Whether another column of the sheet goes to the same field: their values are put together. */
+    public boolean isShared(String editKey) {
+        String field = columnFields.get(editKey);
+        if (field == null || field.isEmpty() || isSplit(editKey)) return false;
+        String sheet = editKey.substring(0, editKey.indexOf(EDIT_KEY_SEPARATOR) + 1);
+        return columnFields.entrySet().stream().anyMatch(other -> !other.getKey().equals(editKey)
+                && other.getKey().startsWith(sheet) && field.equals(other.getValue()) && !isSplit(other.getKey()));
+    }
+
+    /** One separator per field and sheet, whichever of its columns it is typed on. */
+    public String joinKey(String editKey) {
+        String sheet = editKey.substring(0, editKey.indexOf(EDIT_KEY_SEPARATOR));
+        return ruleKey(RULE_JOIN, sheet + EDIT_KEY_SEPARATOR + columnFields.getOrDefault(editKey, ""));
+    }
+
+    private static Map<String, String> filled(Map<String, String> inputs) {
+        Map<String, String> filled = new HashMap<>(inputs);
+        filled.values().removeIf(value -> value == null || value.isEmpty());
+        return filled;
+    }
+
+    private Map<String, fr.siamois.infrastructure.dataimport.ColumnRules> editedRules() {
+        Map<String, fr.siamois.infrastructure.dataimport.ColumnRules> rules = new HashMap<>();
+        columnFields.forEach((editKey, field) -> {
+            int cut = editKey.indexOf(EDIT_KEY_SEPARATOR);
+            if (cut <= 0) return;
+            String sheet = editKey.substring(0, cut);
+            String column = ExcelCellHelper.normalize(editKey.substring(cut + 1));
+            var sheetRules = rules.computeIfAbsent(sheet, k -> new fr.siamois.infrastructure.dataimport.ColumnRules(
+                    new HashMap<>(), new HashMap<>(), new HashMap<>()));
+            List<String> copies = copyNumbers(editKey).stream()
+                    .map(i -> java.util.Objects.toString(ruleInputs.get(copyKey(editKey, i)), ""))
+                    .filter(copy -> !copy.isEmpty())
+                    .toList();
+            if (!copies.isEmpty()) {
+                sheetRules.copies().put(column, copies);
+            }
+            if (isSplit(editKey)) {
+                String separator = ruleInputs.get(ruleKey(RULE_SPLIT, editKey));
+                sheetRules.splits().put(column, new fr.siamois.infrastructure.dataimport.ColumnRules.Split(
+                        separator == null || separator.isEmpty() ? DEFAULT_SPLIT_SEPARATOR : separator,
+                        splitParts(editKey).stream()
+                                .map(i -> java.util.Objects.toString(ruleInputs.get(partKey(editKey, i)), ""))
+                                .toList()));
+            } else if (takesList(editKey)) {
+                putIfFilled(sheetRules.lists(), column, ruleInputs.get(ruleKey(RULE_LIST, editKey)));
+            } else if (isShared(editKey)) {
+                putIfFilled(sheetRules.joins(), field, ruleInputs.get(joinKey(editKey)));
+            }
+        });
+        return rules;
+    }
+
+    private static void putIfFilled(Map<String, String> map, String key, String value) {
+        if (value != null && !value.isEmpty()) map.put(key, value);
+    }
+
+    private void initRuleInputs(SheetMetadata meta) {
+        Map<String, String> inputs = new HashMap<>();
+        importResult.allSheetColumns().forEach((sheet, columns) -> {
+            var rules = meta.rules().get(sheet);
+            if (rules == null) return;
+            for (String col : columns) {
+                String editKey = sheet + EDIT_KEY_SEPARATOR + col;
+                String column = ExcelCellHelper.normalize(col);
+                var split = rules.splits().get(column);
+                if (split != null) {
+                    inputs.put(ruleKey(RULE_SPLIT_ON, editKey), "1");
+                    inputs.put(ruleKey(RULE_SPLIT, editKey), split.separator());
+                    inputs.put(ruleKey(RULE_PARTS, editKey), String.valueOf(Math.max(2, split.fields().size())));
+                    for (int i = 0; i < split.fields().size(); i++) {
+                        inputs.put(partKey(editKey, i), split.fields().get(i));
+                    }
+                }
+                List<String> copies = new ArrayList<>(rules.copies().getOrDefault(column, List.of()));
+                String own = columnFields.getOrDefault(editKey, "");
+                if (split != null && !own.isEmpty()) {
+                    // a split column has no field of its own on screen
+                    copies.add(0, own);
+                    columnFields.put(editKey, "");
+                    analysedColumnFields.put(editKey, "");
+                }
+                if (!copies.isEmpty()) {
+                    inputs.put(ruleKey(RULE_COPIES, editKey), String.valueOf(copies.size()));
+                    for (int i = 0; i < copies.size(); i++) {
+                        inputs.put(copyKey(editKey, i), copies.get(i));
+                    }
+                }
+                putIfFilled(inputs, ruleKey(RULE_LIST, editKey), rules.lists().get(column));
+                String field = columnFields.getOrDefault(editKey, "");
+                putIfFilled(inputs, joinKey(editKey), rules.joins().get(field));
+            }
+        });
+        ruleInputs = inputs;
+        analysedRuleInputs = new HashMap<>(inputs);
+    }
+
     private SheetMetadata editedMeta() {
         Set<String> retabled = new java.util.HashSet<>();
         sheetTables.keySet().forEach(sheet -> {
             if (isSheetRetabled(sheet)) retabled.add(sheet);
         });
         Map<String, Map<String, String>> columns = new HashMap<>();
-        columnFields.forEach((editKey, field) -> {
+        columnFields.forEach((editKey, chosen) -> {
+            String field = isSplit(editKey) ? "" : chosen;
             int cut = editKey.indexOf(EDIT_KEY_SEPARATOR);
             if (cut > 0) {
                 columns.computeIfAbsent(editKey.substring(0, cut), k -> new HashMap<>()).put(editKey.substring(cut + 1), field);
             }
         });
-        return ImportTemplateMapper.exactMapping(sheetTables, columns, importResult.allSheetColumns(), retabled, sheetTypes);
+        return ImportTemplateMapper.exactMapping(sheetTables, columns, importResult.allSheetColumns(), retabled, sheetTypes, editedRules());
     }
 
     /** Reads the loaded file again with the mapping the menus show. */

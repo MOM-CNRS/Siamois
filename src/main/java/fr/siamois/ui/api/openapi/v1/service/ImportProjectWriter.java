@@ -11,7 +11,9 @@ import fr.siamois.dto.entity.vocabulary.ConceptDTO;
 import fr.siamois.infrastructure.database.initializer.seeder.PersonSeeder;
 import fr.siamois.infrastructure.database.initializer.seeder.ProjectFieldValues;
 import fr.siamois.infrastructure.database.repositories.institution.InstitutionRepository;
+import fr.siamois.infrastructure.database.repositories.DocumentRepository;
 import fr.siamois.mapper.ConceptMapper;
+import fr.siamois.mapper.DocumentSummaryMapper;
 import fr.siamois.mapper.PersonMapper;
 import fr.siamois.ui.api.openapi.v1.OpenApiExecutionContext;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +39,8 @@ public class ImportProjectWriter {
     private final PersonSeeder personSeeder;
     private final PersonMapper personMapper;
     private final InstitutionRepository institutionRepository;
+    private final DocumentRepository documentRepository;
+    private final DocumentSummaryMapper documentSummaryMapper;
 
     public void write(List<ProjectFieldValues> lines, ActionUnitDTO project, UserInfo userInfo, SeedCounts seedCounts) {
         if (lines.isEmpty()) return;
@@ -79,6 +83,8 @@ public class ImportProjectWriter {
             case "sujets" -> dto.setSubjects(concepts(raw, ActionUnit.SUBJECTS_FIELD_CODE, institutionId));
             case "responsable scientifique" -> setManager(dto, raw, institutionId);
             case "structure rattachement" -> dto.setHostStructure(raw);
+            case "facade maritime" -> dto.setRegionMaritimeFacade(raw);
+            case "document georeferencement" -> setGeoreferencing(dto, raw);
             case "commentaire" -> dto.setComments(raw);
             default -> throw new IllegalStateException("colonne inconnue : " + key);
         }
@@ -107,6 +113,14 @@ public class ImportProjectWriter {
         }
         dto.setScientificManager(personMapper.convert(personSeeder.findOrCreateByName(first, last,
                 institutionRepository.findById(institutionId).orElse(null))));
+    }
+
+    /** By the document's identifier, with or without the operation code before it. */
+    private void setGeoreferencing(ActionUnitDTO dto, String raw) {
+        var document = documentRepository.findByIdentifierAndActionUnitId(raw, dto.getId())
+                .or(() -> documentRepository.findByIdentifierAndActionUnitId(raw.replaceFirst("^\\d+_", ""), dto.getId()))
+                .orElseThrow(() -> new IllegalStateException("document introuvable dans le projet"));
+        dto.setGeoreferencingDocument(documentSummaryMapper.convert(document));
     }
 
     private static OffsetDateTime date(String raw) {
