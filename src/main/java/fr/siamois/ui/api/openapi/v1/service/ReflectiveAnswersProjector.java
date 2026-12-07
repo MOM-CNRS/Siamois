@@ -1,5 +1,6 @@
 package fr.siamois.ui.api.openapi.v1.service;
 
+import fr.siamois.domain.models.form.customfield.CustomFieldRelation;
 import fr.siamois.ui.api.openapi.v1.generic.response.geom.GeometryDTO;
 import fr.siamois.ui.api.openapi.v1.mapper.geom.GeometryText;
 import fr.siamois.domain.models.form.customfield.CustomField;
@@ -131,7 +132,8 @@ public abstract class ReflectiveAnswersProjector<D extends AbstractEntityDTO> {
     private Object readBinding(D row, CustomField field) {
         String binding = field.getValueBinding();
         // A relation field is never on the DTO: MultiValueAnswers reads it, a preview and a count.
-        if (binding == null || binding.isBlank() || RelationField.isRelation(entityClass, binding)) {
+        if (binding == null || binding.isBlank() || field instanceof CustomFieldRelation
+                || RelationField.isRelation(entityClass, binding)) {
             return null;
         }
         PropertyDescriptor descriptor = BeanUtils.getPropertyDescriptor(dtoClass, binding);

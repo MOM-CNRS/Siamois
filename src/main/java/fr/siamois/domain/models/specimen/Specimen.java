@@ -195,9 +195,12 @@ public class Specimen extends TraceableEntity implements ArkEntity {
     @Column(name = "other_identifier")
     protected String otherIdentifier;
 
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "fk_chronological_attribution")
-    protected Concept chronologicalAttribution;
+    @ManyToMany
+    @JoinTable(
+            name = "specimen_chronology",
+            joinColumns = @JoinColumn(name = "fk_specimen_id"),
+            inverseJoinColumns = @JoinColumn(name = "fk_concept_id"))
+    protected Set<Concept> chronologicalAttribution = new HashSet<>();
 
     @Column(name = "number_of_element")
     protected Integer numberOfElements;

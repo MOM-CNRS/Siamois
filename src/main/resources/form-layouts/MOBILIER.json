@@ -38,6 +38,10 @@
       "binding" : "containers",
       "width" : "QUARTER"
     }, {
+      "fieldId" : -440,
+      "binding" : "parcels",
+      "width" : "QUARTER"
+    }, {
       "fieldId" : -411,
       "binding" : "material",
       "width" : "QUARTER",

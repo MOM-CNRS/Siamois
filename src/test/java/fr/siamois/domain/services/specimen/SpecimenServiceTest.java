@@ -1745,7 +1745,7 @@ class SpecimenServiceTest {
         incoming.setId(1L);
         incoming.setCreatedByInstitution(instRef);
         incoming.setType(category);
-        incoming.setChronologicalAttribution(chrono);
+        incoming.setChronologicalAttribution(new java.util.HashSet<>(java.util.Set.of(chrono)));
         incoming.setNormalizedInterpretation(interpretation);
 
         Specimen managed = new Specimen();
@@ -1761,7 +1761,7 @@ class SpecimenServiceTest {
         assertNotNull(managed.getCreatedByInstitution());
         assertEquals(77L, managed.getCreatedByInstitution().getId());
         assertEquals(8L, managed.getType().getId());
-        assertEquals(9L, managed.getChronologicalAttribution().getId());
+        assertEquals(9L, managed.getChronologicalAttribution().iterator().next().getId());
         assertEquals(10L, managed.getNormalizedInterpretation().getId());
         verify(institutionRepository).findById(77L);
         verify(conceptRepository).findById(8L);

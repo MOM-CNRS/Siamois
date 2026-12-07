@@ -466,7 +466,7 @@ class OOXMLImportServiceTest {
                 new ConceptSeeder.ConceptKey("th5", "50"),
                 new ConceptSeeder.ConceptKey("th6", "60"),
                 new ConceptSeeder.ConceptKey("th7", "70"),
-                new ConceptSeeder.ConceptKey("th8", "80")
+                java.util.Set.of(new ConceptSeeder.ConceptKey("th8", "80"))
         );
 
         assertThat(ru).extracting(
@@ -542,7 +542,7 @@ class OOXMLImportServiceTest {
 
         RecordingUnitSeeder.RecordingUnitSpecs spec = service.parseRecordingUnits(s, OOXMLImportService.ImportScope.PROJECT, au).get(0);
 
-        assertThat(spec.chronologicalAttribution()).isEqualTo(new ConceptSeeder.ConceptKey("th8", "80"));
+        assertThat(spec.chronologicalAttribution()).containsExactly(new ConceptSeeder.ConceptKey("th8", "80"));
     }
 
     @Test
@@ -734,8 +734,7 @@ class OOXMLImportServiceTest {
         SpecimenSeeder.SpecimenSpecs sp = specs.get(0);
 
         assertThat(sp.fullIdentifier()).isEqualTo("SP-001");
-        assertThat(sp.material().vocabularyExtId()).isEqualTo("th12");
-        assertThat(sp.material().conceptExtId()).isEqualTo("89");
+        assertThat(sp.material()).containsExactly(new ConceptSeeder.ConceptKey("th12", "89"));
         assertThat(sp.type().vocabularyExtId()).isEqualTo("th12");
         assertThat(sp.type().conceptExtId()).isEqualTo("88");
         assertThat(sp.interpretation()).isNull();
@@ -768,7 +767,7 @@ class OOXMLImportServiceTest {
         assertThat(sp.taq()).isEqualTo(-500);
         assertThat(sp.tpq()).isEqualTo(-100);
         assertThat(sp.otherIdentifier()).isEqualTo("AUTRE-1");
-        assertThat(sp.chronologicalAttribution()).isEqualTo(new ConceptSeeder.ConceptKey("th60", "600"));
+        assertThat(sp.chronologicalAttribution()).containsExactly(new ConceptSeeder.ConceptKey("th60", "600"));
         assertThat(sp.numberOfElements()).isEqualTo(3);
         assertThat(sp.collectionDate()).isEqualTo(OffsetDateTime.of(2023, 5, 5, 0, 0, 0, 0, ZoneOffset.UTC));
         assertThat(sp.sanitaryState()).isEqualTo(new ConceptSeeder.ConceptKey("th50", "500"));

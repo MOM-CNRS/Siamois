@@ -1,6 +1,7 @@
 package fr.siamois.domain.models.recordingunit.form;
 
 
+import fr.siamois.domain.models.form.customfield.vocabulary.CustomFieldSelectMultipleFromFieldCode;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import fr.siamois.domain.models.form.config.SystemFieldSpec;
 import fr.siamois.domain.models.form.customfield.actionunit.CustomFieldSelectOneActionUnit;
@@ -424,7 +425,7 @@ public abstract class RecordingUnitForm {
 
     @Transient
     @JsonIgnore
-    protected static final CustomFieldSelectOneFromFieldCode CHRONOLOGICAL_PHASE_FIELD = CustomFieldSelectOneFromFieldCode.builder()
+    protected static final CustomFieldSelectMultipleFromFieldCode CHRONOLOGICAL_PHASE_FIELD = CustomFieldSelectMultipleFromFieldCode.builder()
             .label("recordingunit.field.chronologicalPhase")
             .isSystemField(true)
             .valueBinding("chronologicalPhase")

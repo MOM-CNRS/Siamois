@@ -1,5 +1,6 @@
 package fr.siamois.ui.api.openapi.v1.service;
 
+import fr.siamois.domain.models.form.customfield.CustomFieldRelation;
 import fr.siamois.domain.models.UserInfo;
 import fr.siamois.domain.models.form.customfield.CustomField;
 import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldBoolean;
@@ -109,9 +110,10 @@ public class ImportFieldValuesWriter {
                 continue;
             }
             try {
-                Object answer = Hibernate.unproxy(field) instanceof CustomFieldSelectOneSpatialUnit
-                        ? places.idByName(value.getValue(), userInfo)
-                        : answerOf(field, value.getValue(), project.getId());
+                Object answer = placeAnswer(field, value.getValue(), userInfo);
+                if (answer == null) {
+                    answer = answerOf(field, value.getValue(), project.getId());
+                }
                 additional.putAll(fieldAnswerPatchService.apply(target.dto(), form,
                         Map.of(String.valueOf(field.getId()), answer), project.getId()));
                 written = true;
@@ -141,6 +143,21 @@ public class ImportFieldValuesWriter {
         return ProjectFieldKeys.of(concept.getVocabulary().getExternalVocabularyId(), concept.getExternalId());
     }
 
+    /**
+     * The places a cell names, for a place field or the parcels relation; null for any other field. A parcel's name
+     * holds a {@code &} ({@code AP & 24}): several parcels are separated by {@code ;} only.
+     */
+    private Object placeAnswer(CustomField field, String raw, UserInfo userInfo) {
+        if (Hibernate.unproxy(field) instanceof CustomFieldSelectOneSpatialUnit) {
+            return places.idByName(raw, userInfo);
+        }
+        if (Hibernate.unproxy(field) instanceof CustomFieldRelation && "parcels".equals(field.getValueBinding())) {
+            return Arrays.stream(raw.split(";")).map(String::trim).filter(name -> !name.isEmpty())
+                    .map(name -> places.idByName(name, userInfo)).toList();
+        }
+        return null;
+    }
+
     /** The cell as the record's page would send it. */
     private Object answerOf(CustomField field, String raw, Long projectId) throws Exception {
         Object type = Hibernate.unproxy(field);
@@ -153,6 +170,9 @@ public class ImportFieldValuesWriter {
         }
         if (type instanceof CustomFieldMeasurement) {
             return Map.of("numericValue", raw);
+        }
+        if (type instanceof CustomFieldRelation) {
+            throw new IllegalStateException("ce type de champ n'est pas encore importé");
         }
         if (type instanceof CustomFieldSelectMultiple || type instanceof CustomFieldSelectMultipleFromFieldCode) {
             List<Long> ids = new ArrayList<>();

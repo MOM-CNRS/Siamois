@@ -1,6 +1,7 @@
 package fr.siamois.domain.models.specimen.form;
 
 
+import fr.siamois.domain.models.form.customfield.CustomFieldRelation;
 import fr.siamois.domain.models.form.customfield.spatialunit.CustomFieldSelectOneSpatialUnit;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import fr.siamois.domain.models.form.config.SystemFieldSpec;
@@ -347,9 +348,23 @@ public abstract class SpecimenForm {
             .concept(commentsConcept)
             .build();
 
+    /**
+     * The parcels the find comes from: the source side of a relation to places, whose values are links and not a
+     * property of the find. Its concept has no entry in the system thesaurus yet.
+     */
     @Transient
     @JsonIgnore
-    protected static CustomFieldSelectOneFromFieldCode chronologicalAttributionField =  CustomFieldSelectOneFromFieldCode.builder()
+    protected static CustomFieldRelation parcelsField = CustomFieldRelation.builder()
+            .label("specimen.field.parcels")
+            .isSystemField(true)
+            .id(-440L)
+            .valueBinding("parcels")
+            .concept(new Concept.Builder().vocabulary(SYSTEM_THESO).externalId("specimen.parcels").build())
+            .build();
+
+    @Transient
+    @JsonIgnore
+    protected static CustomFieldSelectMultipleFromFieldCode chronologicalAttributionField =  CustomFieldSelectMultipleFromFieldCode.builder()
             .label("specimen.field.chronologicalAttribution")
             .isSystemField(true)
             .id(-416L)
@@ -612,6 +627,7 @@ public abstract class SpecimenForm {
             SystemFieldSpec.hidden(specimenTypeField),
             SystemFieldSpec.of(isolationNumberField),
             SystemFieldSpec.of(containerField),
+            SystemFieldSpec.of(parcelsField),
             SystemFieldSpec.of(materialField),
             SystemFieldSpec.of(materialClassField),
             SystemFieldSpec.of(normalizedInterpretationField),

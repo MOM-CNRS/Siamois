@@ -122,6 +122,10 @@ Réglés à l'écran d'import et gardés dans les modèles, jamais dans `_meta`.
 Pour une colonne de personnes (Collecteurs (nom et prénom), Auteurs, Contributeurs, Responsables), le séparateur est
 celui entre le nom et le prénom, nom d'abord (`&` par défaut) ; les personnes sont séparées par `|` ou `;`.
 
+La matière, la classe et l'attribution chronologique prennent plusieurs valeurs : leur colonne se règle en liste (ex.
+séparateur `&`). Les parcelles d'un mobilier se désignent par le nom du lieu, qui est créé s'il manque ; plusieurs
+parcelles se séparent par `;` (un nom comme `AP & 24` contient déjà un `&`).
+
 Un champ reçoit soit des colonnes entières, soit des parties découpées : s'il a les deux, les parties sont ignorées.
 Dans le JSON : `split` (`separator`, `part`), `concat` et `list`. Application : `ColumnRuleApplier`.
 

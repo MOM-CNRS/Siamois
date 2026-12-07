@@ -761,7 +761,7 @@ public class OOXMLImportService {
                 RecordingUnit.EROSION_ORIENTATION_FIELD_CODE, institutionDbId);
         ConceptSeeder.ConceptKey erosionProfile = conceptKeyFromColumnOrLabel(row, cols, "erosion profil uri", "erosion profil label",
                 RecordingUnit.EROSION_PROFILE_FIELD_CODE, institutionDbId);
-        ConceptSeeder.ConceptKey chronologicalAttribution = conceptKeyFromColumnOrLabel(row, cols, "chronologie uri", "chronologie label",
+        Set<ConceptSeeder.ConceptKey> chronologicalAttribution = conceptKeySetFromUriAndLabelColumns(row, cols, "chronologie uri", "chronologie label",
                 RecordingUnit.CHRONOLOGICAL_ATTRIBUTION_FIELD_CODE, institutionDbId);
 
         return Optional.of(new RecordingUnitSeeder.RecordingUnitSpecs(
@@ -863,17 +863,18 @@ public class OOXMLImportService {
         String auteurFiche   = getStringCellOrNull(row, cols, "auteur fiche email");
         List<String> authors = (auteurFiche == null || auteurFiche.isBlank()) ? List.of() : List.of(auteurFiche.trim());
 
-        ConceptSeeder.ConceptKey material = conceptKeyFromColumnOrLabelWithLegacy(row, cols, "matiere uri", "matiere", "matiere label",
+        Set<ConceptSeeder.ConceptKey> material = conceptKeySetFromUriAndLabelColumns(row, cols,
+                cols.containsKey("matiere uri") ? "matiere uri" : "matiere", "matiere label",
                 Specimen.MATIERE_FIELD, institutionDbId);
         ConceptSeeder.ConceptKey category = conceptKeyFromColumnOrLabelWithLegacy(row, cols, "categorie uri", "categorie", "categorie label",
                 Specimen.TYPE_FIELD, institutionDbId);
         ConceptSeeder.ConceptKey interpretation = conceptKeyFromColumnOrLabelWithLegacy(row, cols, "designation uri", "designation", "designation label",
                 Specimen.INTERPRETATION_FIELD, institutionDbId);
-        ConceptSeeder.ConceptKey chronologicalAttribution = conceptKeyFromColumnOrLabel(row, cols, "chronologie uri", "chronologie label",
+        Set<ConceptSeeder.ConceptKey> chronologicalAttribution = conceptKeySetFromUriAndLabelColumns(row, cols, "chronologie uri", "chronologie label",
                 Specimen.CHRONOLOGICAL_ATTRIBUTION_FIELD, institutionDbId);
         ConceptSeeder.ConceptKey sanitaryState = conceptKeyFromColumnOrLabel(row, cols, "etat sanitaire uri", "etat sanitaire label",
                 Specimen.SANITARY_STATE_FIELD, institutionDbId);
-        ConceptSeeder.ConceptKey materialClass = conceptKeyFromColumnOrLabel(row, cols, "classe matiere uri", "classe matiere label",
+        Set<ConceptSeeder.ConceptKey> materialClass = conceptKeySetFromUriAndLabelColumns(row, cols, "classe matiere uri", "classe matiere label",
                 Specimen.CLASS_FIELD, institutionDbId);
 
         String description = getStringCellOrNull(row, cols, DESCRIPTION);

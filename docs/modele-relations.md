@@ -40,6 +40,9 @@ colonnes remplies par jointure sur le type et l'identifiant).
 Restent **hors** de ce mécanisme : les liens vers des concepts et des personnes, les tables hiérarchiques actuelles
 (migrées plus tard, §7) et les tables de configuration (§9).
 
+Une première relation système vers les lieux existe (changelog `2026-12-18-2`) : les **parcelles d'un mobilier**
+(champ -440, miroir -441 sur le lieu, placé sur aucun formulaire), simple, à plusieurs valeurs.
+
 ## 2. Quatre niveaux de configuration
 
 | Niveau | Porte | Portée |

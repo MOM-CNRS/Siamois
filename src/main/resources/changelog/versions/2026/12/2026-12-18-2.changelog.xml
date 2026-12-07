@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!-- The parcels of a find, as a system relation to places (docs/modele-relations.md): -440 on the find, and its
+         mirror -441 on the place, which no form shows. Every statement can run again without effect. -->
+    <changeSet id="2026-12-18-2-find-parcels-relation" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            DO $do$
+            DECLARE
+                v_rule bigint;
+                v_definition bigint;
+            BEGIN
+                INSERT INTO public.custom_field (custom_field_id, answer_type, label, is_system_field, value_binding)
+                SELECT v.id, 'RELATION', v.label, true, v.binding
+                FROM (VALUES (-440, 'specimen.field.parcels', 'parcels'),
+                             (-441, 'spatialunit.field.parcelFinds', 'parcelFinds')) AS v(id, label, binding)
+                WHERE NOT EXISTS (SELECT 1 FROM public.custom_field f WHERE f.custom_field_id = v.id);
+
+                IF NOT EXISTS (SELECT 1 FROM public.relation_definition WHERE fk_source_field_id = -440) THEN
+                    INSERT INTO public.relation_definition (fk_source_field_id, fk_target_field_id, kind, is_symmetric, is_hierarchical)
+                    VALUES (-440, -441, 'SIMPLE', false, false) RETURNING relation_definition_id INTO v_definition;
+                    INSERT INTO public.relation_rule (fk_relation_definition_id, no_cycle)
+                    VALUES (v_definition, false) RETURNING relation_rule_id INTO v_rule;
+                    INSERT INTO public.relation_rule_kind (fk_relation_rule_id, side, kind)
+                    VALUES (v_rule, 'SOURCE', 'SPECIMEN'), (v_rule, 'TARGET', 'SPATIAL_UNIT');
+                END IF;
+            END
+            $do$;
+        ]]></sql>
+    </changeSet>
+
+</databaseChangeLog>

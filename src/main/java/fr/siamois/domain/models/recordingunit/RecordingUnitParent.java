@@ -1,5 +1,7 @@
 package fr.siamois.domain.models.recordingunit;
 
+import java.util.HashSet;
+import java.util.Set;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import fr.siamois.domain.models.TraceableEntity;
 import fr.siamois.domain.models.actionunit.ActionUnit;
@@ -98,9 +100,12 @@ public abstract class RecordingUnitParent extends TraceableEntity {
     @Column(name = "tpq")
     protected Integer tpq;
 
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "fk_chronological_attribution")
-    protected Concept chronologicalAttribution;
+    @ManyToMany
+    @JoinTable(
+            name = "recording_unit_chronology",
+            joinColumns = @JoinColumn(name = "fk_recording_unit_id"),
+            inverseJoinColumns = @JoinColumn(name = "fk_concept_id"))
+    protected Set<Concept> chronologicalAttribution = new HashSet<>();
 
     @NotNull
     @ManyToOne(fetch = FetchType.EAGER, optional = false)

@@ -75,7 +75,7 @@ public class RecordingUnitSeeder {
                                      ConceptSeeder.ConceptKey erosionShape,
                                      ConceptSeeder.ConceptKey erosionOrientation,
                                      ConceptSeeder.ConceptKey erosionProfile,
-                                     ConceptSeeder.ConceptKey chronologicalAttribution,
+                                     Set<ConceptSeeder.ConceptKey> chronologicalAttribution,
                                      Geometry geometry,
                                      Integer excelRowNumber) {
 
@@ -209,7 +209,11 @@ public class RecordingUnitSeeder {
         Concept erosionShape = resolveOptionalConcept(conceptsByKey, "erosionShape", s.erosionShape, institutionId);
         Concept erosionOrientation = resolveOptionalConcept(conceptsByKey, "erosionOrientation", s.erosionOrientation, institutionId);
         Concept erosionProfile = resolveOptionalConcept(conceptsByKey, "erosionProfile", s.erosionProfile, institutionId);
-        Concept chronologicalAttribution = resolveOptionalConcept(conceptsByKey, "chronologicalAttribution", s.chronologicalAttribution, institutionId);
+        Set<Concept> chronologicalAttribution = new HashSet<>();
+        if (s.chronologicalAttribution != null) {
+            s.chronologicalAttribution.forEach(key -> chronologicalAttribution.add(
+                    resolveOptionalConcept(conceptsByKey, "chronologicalAttribution", key, institutionId)));
+        }
 
         Person authorPerson = SeederUtils.field("author",    () -> personSeeder.resolveCached(personCache, s.author, institution));
         Person createdBy    = SeederUtils.field("createdBy", () -> personSeeder.resolveCached(personCache, s.createdBy));
@@ -361,7 +365,9 @@ public class RecordingUnitSeeder {
             addConceptKey(lowerIdcsByVocab, s.erosionShape());
             addConceptKey(lowerIdcsByVocab, s.erosionOrientation());
             addConceptKey(lowerIdcsByVocab, s.erosionProfile());
-            addConceptKey(lowerIdcsByVocab, s.chronologicalAttribution());
+            if (s.chronologicalAttribution() != null) {
+                s.chronologicalAttribution().forEach(key -> addConceptKey(lowerIdcsByVocab, key));
+            }
         }
         Map<ConceptSeeder.ConceptKey, Concept> result = new HashMap<>();
         for (var entry : lowerIdcsByVocab.entrySet()) {

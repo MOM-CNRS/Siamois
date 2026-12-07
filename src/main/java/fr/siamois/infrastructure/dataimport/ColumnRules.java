@@ -25,7 +25,7 @@ public record ColumnRules(Map<String, Split> splits, Map<String, String> lists, 
     }
 
     private static final Set<String> MULTIPLE = Set.of("contributeurs email", "collecteurs emails", "phases",
-            "periodes label", "mots cles label", ImportSchema.KEY_CONTAINERS, "elements associes", "nature support",
+            "periodes label", "mots cles label", "chronologie label", "matiere label", "classe matiere label", ImportSchema.KEY_CONTAINERS, "elements associes", "nature support",
             "auteurs", "contributeurs", "sujets", "collecteurs noms", "responsable traitement",
             "responsable scientifique");
 
