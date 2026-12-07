@@ -87,7 +87,7 @@ public class ActionUnitSeeder {
             toGetOrCreate.setCreatedByInstitution(institution);
             toGetOrCreate.setIdentifier(s.identifier);
             toGetOrCreate.setName(s.name);
-            toGetOrCreate.setCreatedBy(author);
+            toGetOrCreate.setCreatedBy(ImportActor.creatorOr(() -> author));
 
             toGetOrCreate.setFullIdentifier(s.fullIdentifier);
             toGetOrCreate.setType(type);

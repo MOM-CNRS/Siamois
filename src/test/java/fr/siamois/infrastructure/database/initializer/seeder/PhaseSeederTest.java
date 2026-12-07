@@ -221,12 +221,14 @@ class PhaseSeederTest {
     @Test
     void seed_authorEmailNull_savedWithNullAuthor() {
         stubActionUnitFound();
+        Person system = new Person();
+        when(personSeeder.resolveCached(any(), eq(ImportSchema.SIAMOIS_SYSTEM), any())).thenReturn(system);
 
         seeder.seed(List.of(spec("PH-04", null, null)));
 
         Phase saved = savedPhase();
         assertThat(saved.getAuthor()).isNull();
-        assertThat(saved.getCreatedBy()).isNull();
+        assertThat(saved.getCreatedBy()).isSameAs(system);
         verify(personSeeder, never()).resolveCached(any(), any());
     }
 

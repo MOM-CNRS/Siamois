@@ -244,7 +244,7 @@ public class SpecimenSeeder {
             toGetOrCreate.setCreatedByInstitution(institution);
             toGetOrCreate.setIdentifier(s.identifier);
             toGetOrCreate.setType(cat);
-            toGetOrCreate.setCreatedBy(author);
+            toGetOrCreate.setCreatedBy(ImportActor.creatorOr(() -> author));
             toGetOrCreate.setFullIdentifier(s.fullIdentifier);
             toGetOrCreate.setRecordingUnit(ru);
             toGetOrCreate.setActionUnit(ru.getActionUnit());

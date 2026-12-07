@@ -91,7 +91,7 @@ public class ContainerSeeder {
         container.setType(type);
         container.setActionUnit(project);
         container.setCreatedByInstitution(project.getCreatedByInstitution());
-        container.setCreatedBy(author);
+        container.setCreatedBy(ImportActor.creatorOr(() -> author));
         return container;
     }
 }

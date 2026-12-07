@@ -264,6 +264,26 @@ public class FormConfigService {
         return conceptFieldFormConfig;
     }
 
+    /**
+     * Reads a branch again in its thesaurus: the concepts added to it since it was imported are added here, for every
+     * field that reads it. Unlike the import made when a field is configured, a failure is not swallowed.
+     *
+     * @throws IllegalStateException when the thesaurus cannot be read
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void synchronizeBranch(@NonNull ConceptDTO branchTopConcept) {
+        try {
+            Vocabulary vocabulary = vocabularyService.findOrCreateVocabularyOfUri(branchTopConcept.getVocabulary().completeUri());
+            branchTopConcept.setVocabulary(vocabularyMapper.convert(vocabulary));
+            Concept concept = conceptService.saveOrGetConcept(branchTopConcept);
+            ConceptBranchDTO branch = conceptApi.fetchDownExpansion(concept.getVocabulary(), concept.getExternalId());
+            ConceptApiUtils.saveAllConceptsOfBranch(new ConceptApiUtils.BranchLoadComponents(applicationContext),
+                    concept.getVocabulary(), branch, new HashMap<>(), null);
+        } catch (InvalidEndpointException | ErrorProcessingExpansionException e) {
+            throw new IllegalStateException("Could not synchronize the branch " + branchTopConcept.getExternalId(), e);
+        }
+    }
+
     private void loadDownExpansion(@NonNull Concept concept, @Nullable ProgressWrapper progressWrapper) {
         try {
             ConceptBranchDTO dto = conceptApi.fetchDownExpansion(concept.getVocabulary(), concept.getExternalId());

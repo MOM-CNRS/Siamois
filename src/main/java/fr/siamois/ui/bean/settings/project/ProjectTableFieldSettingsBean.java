@@ -1599,6 +1599,25 @@ public class ProjectTableFieldSettingsBean implements Serializable {
         return draftVocabulary == null ? null : draftVocabulary.completeUri();
     }
 
+    /** Reads the picked branch again in OpenTheso, then lists its values again. */
+    public void synchronizeBranch() {
+        drawerErrorMessage = null;
+        if (!isDraftBrancheConceptSelected()) {
+            return;
+        }
+        try {
+            formConfigService.synchronizeBranch(draftBrancheConcept.concept());
+        } catch (RuntimeException e) {
+            log.error("Could not synchronize the branch of field {}", draftName, e);
+            showDrawerError("projectTables.drawer.params.synchronizeError");
+            return;
+        }
+        if (draftOriginalName != null) {
+            browseValues("", 0);
+        }
+        MessageUtils.displayInfoMessage(langBean, "projectTables.drawer.params.synchronized");
+    }
+
     public boolean isDraftBrancheConceptSelected() {
         return draftBrancheConcept != null && draftBrancheConcept.concept() != null;
     }

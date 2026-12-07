@@ -237,7 +237,7 @@ public class RecordingUnitSeeder {
         toGetOrCreate.setOpeningDate(s.beginDate);
         toGetOrCreate.setAuthor(authorPerson);
         toGetOrCreate.setContributors(contributors);
-        toGetOrCreate.setCreatedBy(createdBy);
+        toGetOrCreate.setCreatedBy(ImportActor.creatorOr(() -> createdBy));
         toGetOrCreate.setClosingDate(s.endDate);
         toGetOrCreate.setCreationTime(s.creationTime);
         toGetOrCreate.setActionUnit(au);

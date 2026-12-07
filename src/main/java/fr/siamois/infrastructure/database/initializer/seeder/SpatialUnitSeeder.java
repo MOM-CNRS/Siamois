@@ -127,7 +127,7 @@ public class SpatialUnitSeeder {
         SpatialUnit toGetOrCreate = new SpatialUnit();
         toGetOrCreate.setName(s.name());
         toGetOrCreate.setCreatedByInstitution(institution);
-        toGetOrCreate.setCreatedBy(author);
+        toGetOrCreate.setCreatedBy(ImportActor.creatorOr(() -> author));
         toGetOrCreate.setType(type);
         applyDetails(toGetOrCreate, s.details());
         return toGetOrCreate;

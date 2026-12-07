@@ -148,7 +148,9 @@ public class PhaseSeeder {
             phase.setUpperBound(s.upperBound());
             phase.setCreatedByInstitution(au.getCreatedByInstitution());
             phase.setAuthor(author);
-            phase.setCreatedBy(author);
+            // a phase must have a creator, an author it may lack
+            phase.setCreatedBy(ImportActor.creatorOr(() -> author != null ? author : personSeeder.resolveCached(
+                    personCache, ImportSchema.SIAMOIS_SYSTEM, au.getCreatedByInstitution())));
             phase.setPeriods(resolveConceptSet(s.periods(), conceptsByKey, institutionId));
             phase.setKeywords(resolveConceptSet(s.keywords(), conceptsByKey, institutionId));
             existingIdsByActionUnitId.computeIfAbsent(au.getId(), k -> new ArrayList<>()).add(s.identifier());
@@ -257,6 +259,6 @@ public class PhaseSeeder {
         for (PhaseSpecs s : specs) {
             if (s.authorEmail() != null && !s.authorEmail().isBlank()) nameLastNameStrings.add(s.authorEmail());
         }
-        return personSeeder.prefetchByNameLastName(nameLastNameStrings);
+        return new HashMap<>(personSeeder.prefetchByNameLastName(nameLastNameStrings));
     }
 }

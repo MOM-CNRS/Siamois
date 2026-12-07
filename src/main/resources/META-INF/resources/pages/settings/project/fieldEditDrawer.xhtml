@@ -383,6 +383,11 @@
                                                 <i class="bi bi-box-arrow-up-right"/>
                                             </h:outputLink>
                                         </h:panelGroup>
+                                        <p:commandButton value="#{langBean.msg('projectTables.drawer.params.synchronize')}" icon="pi pi-sync"
+                                                         styleClass="ui-button-sm ui-button-outlined" style="margin-top:6px;"
+                                                         title="#{langBean.msg('projectTables.drawer.params.synchronizeHint')}"
+                                                         actionListener="#{projectTableFieldSettingsBean.synchronizeBranch()}"
+                                                         process="@form" update="@form"/>
                                     </div>
                                 </h:panelGroup>
 

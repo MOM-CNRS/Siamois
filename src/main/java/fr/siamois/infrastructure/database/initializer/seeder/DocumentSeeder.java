@@ -81,7 +81,7 @@ public class DocumentSeeder {
                 document.setIdentifier(spec.identifier());
                 document.setActionUnit(context.project());
                 document.setCreatedByInstitution(context.project().getCreatedByInstitution());
-                document.setCreatedBy(context.importer());
+                document.setCreatedBy(ImportActor.creatorOr(context::importer));
                 apply(spec, document, context);
                 documentRepository.save(document);
                 created++;

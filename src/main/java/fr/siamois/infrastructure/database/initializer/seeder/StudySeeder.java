@@ -70,7 +70,7 @@ public class StudySeeder {
                 study.setIdentifier(spec.identifier());
                 study.setActionUnit(project);
                 study.setCreatedByInstitution(project.getCreatedByInstitution());
-                study.setCreatedBy(context.importer());
+                study.setCreatedBy(ImportActor.creatorOr(context::importer));
                 created++;
             } else {
                 updated++;

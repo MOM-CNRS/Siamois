@@ -33,13 +33,15 @@ public class ProjectDataSeeder {
     private final fr.siamois.ui.api.openapi.v1.service.ImportProjectWriter projectWriter;
     private final ActionUnitRepository actionUnitRepository;
     private final fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
+    private final fr.siamois.infrastructure.database.repositories.person.PersonRepository personRepository;
 
 
     /** {@link #seedAll(ImportSpecs, ActionUnitDTO, ImportProgress, SeedCounts)}, then the fields of the project. */
     @Transactional
     public void seedAll(ImportSpecs spec, ActionUnitDTO project, ImportProgress progress, SeedCounts seedCounts,
                         fr.siamois.domain.models.UserInfo userInfo) {
-        seedAll(spec, project, progress, seedCounts);
+        ImportActor.run(personRepository.findById(userInfo.getUser().getId()).orElseThrow(),
+                () -> seedAll(spec, project, progress, seedCounts));
         java.util.Map<Boolean, java.util.List<ProjectFieldValues>> lines = spec.fieldValues().stream()
                 .collect(java.util.stream.Collectors.partitioningBy(line ->
                         fr.siamois.infrastructure.dataimport.ImportSchema.CURRENT_PROJECT.equals(line.tableId())));
