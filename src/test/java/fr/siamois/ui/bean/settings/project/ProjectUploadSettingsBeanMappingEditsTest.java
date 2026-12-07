@@ -149,6 +149,27 @@ class ProjectUploadSettingsBeanMappingEditsTest {
     }
 
     @Test
+    void refreshValidation_readsTheFileAgain_thoughNothingWasEdited() {
+        bean.setUploadedBytes(new byte[]{1});
+
+        bean.refreshValidation();
+
+        verify(asyncRunner).parseAsync(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void pickingATemplate_showsItsNameAndVersion() {
+        bean.setUploadedBytes(new byte[]{1});
+        bean.setTemplateOptions(new java.util.ArrayList<>(List.of(option(true))));
+        bean.setSelectedTemplateKey("5");
+
+        bean.onMappingSourceChange();
+
+        assertThat(bean.getSaveName()).isEqualTo("Chartres");
+        assertThat(bean.getSaveVersion()).isEqualTo("1.0.0");
+    }
+
+    @Test
     void discardPendingEdits_putsTheMenusBack() {
         bean.getColumnFields().put(editKey("Matériau"), "nature label");
 

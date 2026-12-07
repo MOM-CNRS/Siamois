@@ -606,6 +606,12 @@
                                               style="#{projectUploadSettingsBean.validationStatusStyle}">
                                             #{projectUploadSettingsBean.validationStatusLabel}
                                         </span>
+                                        <p:commandButton value="Corriger et rafraîchir" icon="pi pi-refresh" styleClass="ui-button-sm ui-button-outlined"
+                                                         title="Relit le fichier après vos corrections (thésaurus, configuration des champs)"
+                                                         rendered="#{projectUploadSettingsBean.errorCount gt 0}"
+                                                         action="#{projectUploadSettingsBean.refreshValidation()}" process="@this"
+                                                         update="@([id$=uploadPhase]) @([id$=uploadOverview]) @([id$=stickyBar])"
+                                                         disabled="#{projectUploadSettingsBean.progress.running}"/>
                                     </div>
 
                                     <p:tabView style="border:none;" activeIndex="#{projectUploadSettingsBean.validationTab}">

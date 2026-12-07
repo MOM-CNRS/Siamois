@@ -478,7 +478,14 @@ public class ProjectUploadSettingsBean {
         savePrefilled = false;
         saveMessage = "";
         saveFailed = false;
+        showSelectedTemplate();
         startParse(imposed);
+    }
+
+    /** The save fields show the template picked, or nothing for the file's own mapping. */
+    private void showSelectedTemplate() {
+        saveName = selectedOption().map(ImportTemplateCatalog.Option::name).orElse("");
+        saveVersion = selectedOption().map(ImportTemplateCatalog.Option::version).orElse("");
     }
 
     /** A menu of the mapping changed: the save fields are filled the first time something differs. */
@@ -913,6 +920,24 @@ public class ProjectUploadSettingsBean {
         mappingEdited = true;
         if (!savePrefilled) prefillSave();
         startParse(edited);
+    }
+
+    /**
+     * Reads the file again with the mapping in use, once the cause of its errors is fixed (a term added to the
+     * thesaurus, a list reconfigured): what was read of the project's lists is forgotten.
+     */
+    public void refreshValidation() {
+        if (importResult == null || uploadedBytes == null || progress.isRunning()) return;
+        if (isHasPendingEdits()) {
+            applyMappingEdits();
+            return;
+        }
+        SheetMetadata meta = mappingEdited ? editedMeta()
+                : templateCatalog.metadataOf(sessionSettingsBean.getUserInfo(), selectedTemplateKey);
+        projectFieldChoices.clear();
+        typeLabels.clear();
+        vocabularyLinksCache.clear();
+        startParse(meta);
     }
 
     // ─── Saving the mapping ─────────────────────────────────────────────────
