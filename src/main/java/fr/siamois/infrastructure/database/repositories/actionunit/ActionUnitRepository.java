@@ -84,33 +84,45 @@ public interface ActionUnitRepository extends CrudRepository<ActionUnit, Long>, 
     List<ActionUnit> findAllByFullIdentifierInAndCreatedByInstitutionIdentifier(Collection<String> fullIdentifiers, String institutionId);
 
     // --- NEXT ---
-    @Query(value = "SELECT * FROM action_unit " +
-            "WHERE fk_institution_id = :instId " +
-            "AND (creation_time, action_unit_id) > (:currentTime, :currentId) " +
-            "ORDER BY creation_time ASC, action_unit_id ASC LIMIT 1", nativeQuery = true)
+    @Query("""
+            SELECT a FROM ActionUnit a
+            WHERE a.createdByInstitution.id = :instId
+            AND (a.creationTime > :currentTime OR (a.creationTime = :currentTime AND a.id > :currentId))
+            ORDER BY a.creationTime ASC, a.id ASC
+            LIMIT 1
+            """)
     Optional<ActionUnit> findNext(@Param("instId") Long instId,
                                   @Param("currentTime") OffsetDateTime currentTime,
                                   @Param("currentId") Long currentId);
 
     // --- PREVIOUS ---
-    @Query(value = "SELECT * FROM action_unit " +
-            "WHERE fk_institution_id = :instId " +
-            "AND (creation_time, action_unit_id) < (:currentTime, :currentId) " +
-            "ORDER BY creation_time DESC, action_unit_id DESC LIMIT 1", nativeQuery = true)
+    @Query("""
+            SELECT a FROM ActionUnit a
+            WHERE a.createdByInstitution.id = :instId
+            AND (a.creationTime < :currentTime OR (a.creationTime = :currentTime AND a.id < :currentId))
+            ORDER BY a.creationTime DESC, a.id DESC
+            LIMIT 1
+            """)
     Optional<ActionUnit> findPrevious(@Param("instId") Long instId,
                                       @Param("currentTime") OffsetDateTime currentTime,
                                       @Param("currentId") Long currentId);
 
     // --- FIRST (Le plus ancien) ---
-    @Query(value = "SELECT * FROM action_unit " +
-            "WHERE fk_institution_id = :instId " +
-            "ORDER BY creation_time ASC, action_unit_id ASC LIMIT 1", nativeQuery = true)
+    @Query("""
+            SELECT a FROM ActionUnit a
+            WHERE a.createdByInstitution.id = :instId
+            ORDER BY a.creationTime ASC, a.id ASC
+            LIMIT 1
+            """)
     Optional<ActionUnit> findFirst(@Param("instId") Long instId);
 
     // --- LAST (Le plus récent) ---
-    @Query(value = "SELECT * FROM action_unit " +
-            "WHERE fk_institution_id = :instId " +
-            "ORDER BY creation_time DESC, action_unit_id DESC LIMIT 1", nativeQuery = true)
+    @Query("""
+            SELECT a FROM ActionUnit a
+            WHERE a.createdByInstitution.id = :instId
+            ORDER BY a.creationTime DESC, a.id DESC
+            LIMIT 1
+            """)
     Optional<ActionUnit> findLast(@Param("instId") Long instId);
 
     @Modifying

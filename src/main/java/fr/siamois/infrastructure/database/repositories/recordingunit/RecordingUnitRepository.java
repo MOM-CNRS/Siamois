@@ -127,11 +127,10 @@ public interface RecordingUnitRepository extends CrudRepository<RecordingUnit, L
     Integer findMaxUsedIdentifierByAction(Long actionUnitId);
 
 
-    @Query(
-            nativeQuery = true,
-            value = "SELECT ru.* FROM recording_unit ru " +
-                    "WHERE ru.fk_ark_id IS NULL AND ru.fk_institution_id = :institutionId"
-    )
+    @Query("""
+            SELECT ru FROM RecordingUnit ru
+            WHERE ru.ark IS NULL AND ru.createdByInstitution.id = :institutionId
+            """)
     List<RecordingUnit> findAllWithoutArkOfInstitution(Long institutionId);
 
     long countByCreatedByInstitutionId(Long institutionId);
@@ -151,14 +150,11 @@ public interface RecordingUnitRepository extends CrudRepository<RecordingUnit, L
 
     Optional<RecordingUnit> findByIdentifierAndCreatedByInstitution(Integer identifier, Institution institution);
 
-    @Query(
-            value = "SELECT ru.* " +
-                    "FROM recording_unit ru " +
-                    "JOIN institution i ON ru.fk_institution_id = i.institution_id " +
-                    "WHERE ru.full_identifier = :fullIdentifier " +
-                    "AND i.identifier = :institutionIdentifier",
-            nativeQuery = true
-    )
+    @Query("""
+            SELECT ru FROM RecordingUnit ru
+            WHERE ru.fullIdentifier = :fullIdentifier
+            AND ru.createdByInstitution.identifier = :institutionIdentifier
+            """)
     Optional<RecordingUnit> findByFullIdentifierAndInstitutionIdentifier(
             @Param("fullIdentifier") String fullIdentifier,
             @Param("institutionIdentifier") String institutionIdentifier
@@ -166,43 +162,36 @@ public interface RecordingUnitRepository extends CrudRepository<RecordingUnit, L
 
     Optional<RecordingUnit> findByFullIdentifier(@NonNull String fullIdentifier);
 
-    @Query(
-            value = "SELECT ru.* FROM recording_unit ru " +
-                    "JOIN institution i ON ru.fk_institution_id = i.institution_id " +
-                    "WHERE ru.full_identifier = :fullIdentifier " +
-                    "AND i.institution_id IN :institutionIds " +
-                    "LIMIT 1",
-            nativeQuery = true
-    )
+    @Query("""
+            SELECT ru FROM RecordingUnit ru
+            WHERE ru.fullIdentifier = :fullIdentifier
+            AND ru.createdByInstitution.id IN :institutionIds
+            ORDER BY ru.id
+            LIMIT 1
+            """)
     Optional<RecordingUnit> findFirstByFullIdentifierAndInstitutionIdIn(
             @Param("fullIdentifier") String fullIdentifier,
             @Param("institutionIds") Set<Long> institutionIds
     );
 
-    @Query(
-            value = "SELECT ru.* " +
-                    "FROM recording_unit ru " +
-                    "JOIN action_unit au ON ru.fk_action_unit_id = au.action_unit_id " +
-                    "WHERE ru.full_identifier = :fullIdentifier " +
-                    "AND ru.fk_institution_id = :institutionId " +
-                    "AND au.full_identifier = :actionUnitFullIdentifier",
-            nativeQuery = true
-    )
+    @Query("""
+            SELECT ru FROM RecordingUnit ru
+            WHERE ru.fullIdentifier = :fullIdentifier
+            AND ru.createdByInstitution.id = :institutionId
+            AND ru.actionUnit.fullIdentifier = :actionUnitFullIdentifier
+            """)
     Optional<RecordingUnit> findByFullIdentifierAndInstitutionIdAndActionUnitFullIdentifier(
             @Param("fullIdentifier") String fullIdentifier,
             @Param("institutionId") Long institutionId,
             @Param("actionUnitFullIdentifier") String actionUnitFullIdentifier
     );
 
-    @Query(
-            value = "SELECT ru.* " +
-                    "FROM recording_unit ru " +
-                    "JOIN action_unit au ON ru.fk_action_unit_id = au.action_unit_id " +
-                    "WHERE ru.full_identifier IN (:fullIdentifiers) " +
-                    "AND ru.fk_institution_id = :institutionId " +
-                    "AND au.full_identifier = :actionUnitFullIdentifier",
-            nativeQuery = true
-    )
+    @Query("""
+            SELECT ru FROM RecordingUnit ru
+            WHERE ru.fullIdentifier IN (:fullIdentifiers)
+            AND ru.createdByInstitution.id = :institutionId
+            AND ru.actionUnit.fullIdentifier = :actionUnitFullIdentifier
+            """)
     List<RecordingUnit> findAllByFullIdentifierInAndInstitutionIdAndActionUnitFullIdentifier(
             @Param("fullIdentifiers") Collection<String> fullIdentifiers,
             @Param("institutionId") Long institutionId,
