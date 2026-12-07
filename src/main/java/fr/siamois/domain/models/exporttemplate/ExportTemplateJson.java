@@ -89,6 +89,7 @@ public final class ExportTemplateJson {
     private static final String CONCAT = "concat";
     private static final String LIST = "list";
     private static final String SPLIT = "split";
+    private static final String UNIT = "unit";
     private static final String PART = "part";
 
     private ExportTemplateJson() {
@@ -231,6 +232,9 @@ public final class ExportTemplateJson {
                     }
                     if (r.split() != null) {
                         entry.put(SPLIT, Map.of(SEPARATOR, r.split().separator(), PART, r.split().part()));
+                    }
+                    if (r.unit() != null) {
+                        entry.put(UNIT, r.unit());
                     }
                 } else if (rule instanceof ConstantRule r) {
                     entry.put(SOURCE, primary);
@@ -501,7 +505,7 @@ public final class ExportTemplateJson {
         if (!node.isArray()) throw new InvalidExportTemplateException("'fields' must be an array");
         for (JsonNode f : node) {
             requireObject(f, "field entry");
-            only(f, "field entry", TARGET, SOURCE, FIELD, LIST, SPLIT, CONSTANT, CONCAT, "status");
+            only(f, "field entry", TARGET, SOURCE, FIELD, LIST, SPLIT, UNIT, CONSTANT, CONCAT, "status");
             String target = requireText(f, TARGET);
             String[] t = splitTarget(target, sheetSources);
             if (!columns.getOrDefault(t[0], Map.of()).containsKey(t[1])) {
@@ -534,9 +538,12 @@ public final class ExportTemplateJson {
         if (f.has(SPLIT) && !hasField) {
             throw new InvalidExportTemplateException("'split' only applies to a 'field' entry");
         }
+        if (f.has(UNIT) && !hasField) {
+            throw new InvalidExportTemplateException("'unit' only applies to a 'field' entry");
+        }
         if (hasField) {
             return new DirectRule(sources, fieldFromJson(f.get(FIELD)), resolved.path(), listOptions(f.get(LIST)),
-                    splitOptions(f.get(SPLIT)));
+                    splitOptions(f.get(SPLIT)), optionalText(f, UNIT));
         }
         if (hasConstant) {
             if (!resolved.path().isEmpty()) {
@@ -688,7 +695,7 @@ public final class ExportTemplateJson {
     }
 
     private static Rule withSources(Rule rule, List<Integer> sources) {
-        if (rule instanceof DirectRule r) return new DirectRule(sources, r.field(), r.path(), r.list(), r.split());
+        if (rule instanceof DirectRule r) return new DirectRule(sources, r.field(), r.path(), r.list(), r.split(), r.unit());
         if (rule instanceof ConstantRule r) return new ConstantRule(sources, r.value());
         ConcatRule r = (ConcatRule) rule;
         return new ConcatRule(sources, r.parts(), r.separator(), r.labelSeparator());

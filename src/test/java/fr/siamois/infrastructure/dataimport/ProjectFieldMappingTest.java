@@ -32,6 +32,36 @@ class ProjectFieldMappingTest {
     }
 
     @Test
+    void aUnit_goesThroughATemplateAndIsWrittenAfterEachNumber() throws IOException {
+        var rules = new ColumnRules(Map.of(), Map.of(), Map.of(), Map.of(), Map.of("poids", "g"));
+        var meta = ImportTemplateMapper.exactMapping(Map.of("mobilier", ImportSchema.SPECIMEN),
+                Map.of("mobilier", Map.of("numero", "identifiant", "poids", WEIGHT)), COLUMNS, Set.of(), Map.of(),
+                Map.of("mobilier", rules));
+        var definition = fr.siamois.domain.models.exporttemplate.ExportTemplateJson.parse(
+                fr.siamois.domain.models.exporttemplate.ExportTemplateJson.toJson(
+                        ImportTemplateMapper.fromSheetMetadata(meta, COLUMNS, "id", "nom", "1.0.0")));
+        assertThat(ImportTemplateMapper.toSheetMetadata(definition).rules().get("mobilier").units())
+                .containsEntry("poids", "g");
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook()) {
+            var sheet = workbook.createSheet("mobilier");
+            var head = sheet.createRow(0);
+            head.createCell(0).setCellValue("numero");
+            head.createCell(1).setCellValue("poids");
+            var row = sheet.createRow(1);
+            row.createCell(0).setCellValue("M1");
+            row.createCell(1).setCellValue("0,8");
+
+            var applied = ColumnRuleApplier.apply(workbook, meta);
+
+            var values = new OOXMLImportService(Mockito.mock(ConceptService.class))
+                    .parseFieldValues(List.of(sheet), ImportSchema.SPECIMEN, applied, Map.of());
+            assertThat(values).singleElement().satisfies(line ->
+                    assertThat(line.values()).containsEntry(WEIGHT, "0,8 g"));
+        }
+    }
+
+    @Test
     void theProjectSheet_isReadByItsColumnNames() throws IOException {
         try (XSSFWorkbook workbook = new XSSFWorkbook()) {
             var sheet = workbook.createSheet("OA");

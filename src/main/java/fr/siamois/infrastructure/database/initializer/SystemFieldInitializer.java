@@ -55,7 +55,7 @@ public class SystemFieldInitializer implements DatabaseInitializer {
      * the application defines. Copying them would make the insert fail on a transient reference;
      * the unit is resolved against the catalogue instead (see {@link #withUnit}).
      */
-    private static final String[] NOT_PERSISTABLE = {"concept", "author", "unit", "measurementNature"};
+    private static final String[] NOT_PERSISTABLE = {"concept", "author", "unit", "allowedUnits", "measurementNature"};
 
     private final CustomFieldRepository customFieldRepository;
     private final UnitDefinitionService unitDefinitionService;
@@ -87,10 +87,11 @@ public class SystemFieldInitializer implements DatabaseInitializer {
                 created, unitsSet, existing.size());
     }
 
-    /** Whether the row of a measurement field is missing the unit its definition declares. */
+    /** Whether the row of a measurement field is missing a unit its definition declares. */
     private static boolean lacksUnit(CustomField row, CustomField definition) {
         return definition instanceof CustomFieldMeasurement measurement && measurement.getUnit() != null
-                && Hibernate.unproxy(row) instanceof CustomFieldMeasurement stored && stored.getUnit() == null;
+                && Hibernate.unproxy(row) instanceof CustomFieldMeasurement stored
+                && (stored.getUnit() == null || stored.getAllowedUnits().size() < measurement.getAllowedUnits().size());
     }
 
     /** The row, given the catalogue unit its definition declares when it is a measurement field. */
@@ -100,8 +101,12 @@ public class SystemFieldInitializer implements DatabaseInitializer {
             return row;
         }
         try {
-            UnitDefinition unit = unitDefinitionService.resolve(measurement.getUnit());
-            stored.setUnit(unit);
+            if (stored.getUnit() == null) {
+                stored.setUnit(unitDefinitionService.resolve(measurement.getUnit()));
+            }
+            for (UnitDefinition allowed : measurement.getAllowedUnits()) {
+                stored.getAllowedUnits().add(unitDefinitionService.resolve(allowed));
+            }
         } catch (IllegalStateException e) {
             throw new DatabaseDataInitException("Unit of system field " + definition.getId() + " is not seeded", e);
         }

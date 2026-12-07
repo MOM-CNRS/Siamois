@@ -1,5 +1,6 @@
 package fr.siamois.domain.services.vocabulary;
 
+import fr.siamois.dto.entity.vocabulary.ConceptDTO;
 import fr.siamois.annotations.ExecutionTimeLogger;
 import fr.siamois.domain.models.UserInfo;
 import fr.siamois.domain.models.exceptions.ErrorProcessingExpansionException;
@@ -735,6 +736,31 @@ public class FieldConfigurationService {
         int limit = scanLimit(conceptFieldFormConfig, states);
         List<ConceptAutocompleteDTO> candidates = findCandidates(conceptFieldFormConfig, info.getLang(), input, limit);
         return applyStates(candidates, conceptFieldFormConfig, states);
+    }
+
+    /**
+     * The values a field offers under exactly this label, in the list set up for it on the project and the type: the
+     * same list as on the record's page. Empty when no list is set up for the field there, which is then read where its
+     * field code is.
+     */
+    @NonNull
+    @Transactional(readOnly = true)
+    public Optional<List<ConceptDTO>> findOfferedByLabel(@NonNull CustomFieldConcept conceptField, @Nullable Long actionUnitId,
+                                                         @Nullable Long valueConceptId, @NonNull String label) {
+        return findFieldFormConfig(conceptField, actionUnitId, valueConceptId)
+                .filter(config -> !config.isNotValid())
+                .map(config -> selfProvider.getObject()
+                        .fetchValuesPage(conceptField, config, "fr", label, 0, FROZEN_SCAN_LIMIT).items().stream()
+                        .filter(value -> isLabelled(value, label))
+                        .map(value -> value.getConceptLabelToDisplay().getConcept())
+                        .distinct()
+                        .toList());
+    }
+
+    private static boolean isLabelled(ConceptAutocompleteDTO value, String label) {
+        return label.equalsIgnoreCase(value.getOriginalPrefLabel())
+                || label.equalsIgnoreCase(value.getConceptLabelToDisplay().getLabel())
+                || value.getAltLabels() != null && value.getAltLabels().stream().anyMatch(label::equalsIgnoreCase);
     }
 
     /**

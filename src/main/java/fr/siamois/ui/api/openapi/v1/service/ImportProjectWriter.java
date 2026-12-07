@@ -75,12 +75,12 @@ public class ImportProjectWriter {
     void apply(ActionUnitDTO dto, String key, String raw, Long institutionId) {
         switch (key) {
             case "nom" -> rename(dto, raw, institutionId);
-            case "type label" -> dto.setType(concept(raw, ActionUnit.TYPE_FIELD_CODE, institutionId));
+            case "type label" -> dto.setType(concept(raw, ActionUnit.TYPE_FIELD_CODE, institutionId, dto.getId()));
             case "code oa" -> dto.setOaCode(raw);
             case "debut terrain" -> dto.setFieldBeginDate(date(raw));
             case "fin terrain" -> dto.setFieldEndDate(date(raw));
-            case "periodes label" -> dto.setPeriods(concepts(raw, ActionUnit.PERIODS_FIELD_CODE, institutionId));
-            case "sujets" -> dto.setSubjects(concepts(raw, ActionUnit.SUBJECTS_FIELD_CODE, institutionId));
+            case "periodes label" -> dto.setPeriods(concepts(raw, ActionUnit.PERIODS_FIELD_CODE, institutionId, dto.getId()));
+            case "sujets" -> dto.setSubjects(concepts(raw, ActionUnit.SUBJECTS_FIELD_CODE, institutionId, dto.getId()));
             case "responsable scientifique" -> setManager(dto, raw, institutionId);
             case "structure rattachement" -> dto.setHostStructure(raw);
             case "facade maritime" -> dto.setRegionMaritimeFacade(raw);
@@ -131,15 +131,15 @@ public class ImportProjectWriter {
         }
     }
 
-    private ConceptDTO concept(String label, String fieldCode, Long institutionId) {
-        return conceptMapper.convert(conceptService.resolveConceptByLabel(institutionId, fieldCode, label));
+    private ConceptDTO concept(String label, String fieldCode, Long institutionId, Long projectId) {
+        return conceptMapper.convert(conceptService.resolveConceptByLabel(institutionId, projectId, fieldCode, label));
     }
 
     /** All or nothing: a term not found keeps the project's current list. */
-    private Set<ConceptDTO> concepts(String raw, String fieldCode, Long institutionId) {
+    private Set<ConceptDTO> concepts(String raw, String fieldCode, Long institutionId, Long projectId) {
         Set<ConceptDTO> result = new LinkedHashSet<>();
         for (String label : raw.split("[&;]")) {
-            if (!label.isBlank()) result.add(concept(label.trim(), fieldCode, institutionId));
+            if (!label.isBlank()) result.add(concept(label.trim(), fieldCode, institutionId, projectId));
         }
         return result;
     }

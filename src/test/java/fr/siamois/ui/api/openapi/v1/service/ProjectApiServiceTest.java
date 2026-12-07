@@ -390,8 +390,8 @@ class ProjectApiServiceTest {
 
         var templates = service.listProjectTemplates(caller, "10");
 
-        assertThat(templates).extracting(t -> t.id()).containsExactly("default", "empty", "kition", "project:5");
-        assertThat(templates.get(3).label()).isEqualTo("Fouille A");
+        assertThat(templates).extracting(t -> t.id()).containsExactly("default", "empty", "kition", "chartres-sda", "project:5");
+        assertThat(templates.get(4).label()).isEqualTo("Fouille A");
     }
 
     @Test
@@ -404,7 +404,7 @@ class ProjectApiServiceTest {
         org.springframework.test.util.ReflectionTestUtils.setField(service, "collectionTemplateEnabled", true);
 
         assertThat(service.listProjectTemplates(caller, "10")).extracting(t -> t.id())
-                .containsExactly("default", "empty", "kition", "collection");
+                .containsExactly("default", "empty", "kition", "chartres-sda", "collection");
     }
 
     @Test

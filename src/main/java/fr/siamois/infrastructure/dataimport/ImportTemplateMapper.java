@@ -249,7 +249,8 @@ public final class ImportTemplateMapper {
             if (raws.size() == 1) {
                 String separator = columnRules.lists().get(ExcelCellHelper.normalize(raws.get(0)));
                 rule = new DirectRule(List.of(source), new NameField(raws.get(0)), List.of(),
-                        separator == null ? null : new ListOptions(separator, false));
+                        separator == null ? null : new ListOptions(separator, false), null,
+                        columnRules.units().get(ExcelCellHelper.normalize(raws.get(0))));
             } else {
                 rule = new ConcatRule(List.of(source),
                         raws.stream().map(raw -> new ConcatPart(null, null, new NameField(raw), List.of())).toList(),
@@ -438,6 +439,9 @@ public final class ImportTemplateMapper {
                 feed(aliases, rules, sheet, fileColumn, key);
                 if (direct.list() != null) {
                     rulesOf(rules, sheet).lists().put(fileColumn, direct.list().separator());
+                }
+                if (direct.unit() != null) {
+                    rulesOf(rules, sheet).units().put(fileColumn, direct.unit());
                 }
             }
         }

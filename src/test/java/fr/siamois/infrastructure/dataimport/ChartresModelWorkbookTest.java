@@ -84,6 +84,8 @@ class ChartresModelWorkbookTest {
         concept.setVocabulary(vocabulary);
         concept.setExternalId("1");
         Mockito.when(concepts.resolveConceptByLabel(Mockito.anyLong(), Mockito.anyString(), Mockito.anyString())).thenReturn(concept);
+        Mockito.when(concepts.resolveConceptByLabel(Mockito.anyLong(), Mockito.any(), Mockito.anyString(), Mockito.anyString()))
+                .thenReturn(concept);
 
         fr.siamois.dto.entity.InstitutionDTO institution = new fr.siamois.dto.entity.InstitutionDTO();
         institution.setId(1L);

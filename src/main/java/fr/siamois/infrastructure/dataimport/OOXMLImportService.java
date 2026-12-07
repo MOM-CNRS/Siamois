@@ -1,5 +1,15 @@
 package fr.siamois.infrastructure.dataimport;
 
+import java.util.function.Function;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
+import fr.siamois.ui.table.definitions.SystemFieldCatalog;
+import fr.siamois.dto.entity.vocabulary.ConceptDTO;
+import fr.siamois.domain.services.vocabulary.FieldConfigurationService;
+import fr.siamois.domain.models.settings.tableconfig.ConfigurableTable;
+import fr.siamois.domain.models.form.customfield.vocabulary.CustomFieldConceptFromFieldCode;
+import fr.siamois.domain.models.form.customfield.vocabulary.CustomFieldConcept;
 import fr.siamois.infrastructure.database.initializer.seeder.ProjectFieldValues;
 import fr.siamois.domain.models.study.Study;
 import java.time.LocalDate;
@@ -36,6 +46,19 @@ import static fr.siamois.infrastructure.dataimport.ImportSchema.*;
 @Service
 @RequiredArgsConstructor
 public class OOXMLImportService {
+
+    private static final Map<String, CustomFieldConcept> VOCABULARY_FIELDS = vocabularyFields();
+    private static final Set<String> TYPE_FIELD_CODES = ConfigurableTable.projectScopedTables().stream()
+            .map(ConfigurableTable::getFieldCode)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+
+    private final ThreadLocal<Long> importedProject = new ThreadLocal<>();
+    /** The type of the line being read, once its term is found: a type may have lists of its own. */
+    private final ThreadLocal<Long> lineType = new ThreadLocal<>();
+
+    @Autowired(required = false)
+    private FieldConfigurationService fieldConfigurationService;
 
     private static final String HEADER_READ_ERROR_PREFIX = "Erreur lecture en-tête: ";
     public static final String PARENT = "parent";
@@ -247,6 +270,8 @@ public class OOXMLImportService {
     public ImportResult importFromExcel(InputStream is, ImportScope scope, ActionUnitDTO actionUnitDTO, ImportProgress progress,
                                         @Nullable SheetMetadata imposedMeta) throws IOException {
         progress.start(ImportProgress.Phase.OPENING, 0);
+        // terms are looked for in the lists of the project imported into
+        importedProject.set(actionUnitDTO == null ? null : actionUnitDTO.getId());
         try (Workbook workbook = WorkbookFactory.create(is)) {
 
             SheetMetadata chosen = readSheetMetadata(workbook, imposedMeta);
@@ -324,6 +349,9 @@ public class OOXMLImportService {
                     studies, fieldValues);
 
             return new ImportResult(specs, errors, chosen, allSheetColumns, workbook.getSheet(META_SHEET) != null);
+        } finally {
+            importedProject.remove();
+            lineType.remove();
         }
     }
 
@@ -863,11 +891,11 @@ public class OOXMLImportService {
         String auteurFiche   = getStringCellOrNull(row, cols, "auteur fiche email");
         List<String> authors = (auteurFiche == null || auteurFiche.isBlank()) ? List.of() : List.of(auteurFiche.trim());
 
+        ConceptSeeder.ConceptKey category = conceptKeyFromColumnOrLabelWithLegacy(row, cols, "categorie uri", "categorie", "categorie label",
+                Specimen.TYPE_FIELD, institutionDbId);
         Set<ConceptSeeder.ConceptKey> material = conceptKeySetFromUriAndLabelColumns(row, cols,
                 cols.containsKey("matiere uri") ? "matiere uri" : "matiere", "matiere label",
                 Specimen.MATIERE_FIELD, institutionDbId);
-        ConceptSeeder.ConceptKey category = conceptKeyFromColumnOrLabelWithLegacy(row, cols, "categorie uri", "categorie", "categorie label",
-                Specimen.TYPE_FIELD, institutionDbId);
         ConceptSeeder.ConceptKey interpretation = conceptKeyFromColumnOrLabelWithLegacy(row, cols, "designation uri", "designation", "designation label",
                 Specimen.INTERPRETATION_FIELD, institutionDbId);
         Set<ConceptSeeder.ConceptKey> chronologicalAttribution = conceptKeySetFromUriAndLabelColumns(row, cols, "chronologie uri", "chronologie label",
@@ -1010,6 +1038,7 @@ public class OOXMLImportService {
         String identifier = getStringCellOrNull(row, cols, IDENTIFIANT);
         if (identifier == null || identifier.isBlank()) return Optional.empty();
 
+        ConceptSeeder.ConceptKey type = conceptKeyFromColumnOrLabel(row, cols, TYPE_URI, TYPE_LABEL1, Document.TYPE_FIELD, institutionDbId);
         Set<ConceptSeeder.ConceptKey> natures = new LinkedHashSet<>();
         for (String label : parseContainerList(getStringCellOrNull(row, cols, "nature support"))) {
             natures.add(conceptKeyOfLabel(label, "nature support", Document.NATURE_FIELD_CODE, institutionDbId));
@@ -1017,7 +1046,7 @@ public class OOXMLImportService {
         return Optional.of(new DocumentSeeder.DocumentSpecs(
                 identifier.trim(),
                 getStringCellOrNull(row, cols, "titre"),
-                conceptKeyFromColumnOrLabel(row, cols, TYPE_URI, TYPE_LABEL1, Document.TYPE_FIELD, institutionDbId),
+                type,
                 conceptKeyFromColumnOrLabel(row, cols, "categorie document uri", "categorie document label", Document.CATEGORY_FIELD, institutionDbId),
                 getStringCellOrNull(row, cols, DESCRIPTION),
                 natures,
@@ -1035,8 +1064,7 @@ public class OOXMLImportService {
 
     private ConceptSeeder.ConceptKey conceptKeyOfLabel(String label, String column, String fieldCode, Long institutionId) {
         try {
-            Concept concept = conceptService.resolveConceptByLabel(institutionId, fieldCode, label);
-            return new ConceptSeeder.ConceptKey(concept.getVocabulary().getExternalVocabularyId(), concept.getExternalId(), label);
+            return resolveLabel(institutionId, fieldCode, label);
         } catch (Exception e) {
             throw new VocabularyResolutionException(fieldCode, "[colonne '" + columnLabel(column) + "'] : " + e.getMessage(), e);
         }
@@ -1290,8 +1318,7 @@ public class OOXMLImportService {
             throw new IllegalStateException("[colonne '" + columnLabel(labelKey) + "'] : résolution par label indisponible hors contexte projet");
         }
         try {
-            Concept concept = conceptService.resolveConceptByLabel(institutionId, fieldCode, label);
-            return new ConceptSeeder.ConceptKey(concept.getVocabulary().getExternalVocabularyId(), concept.getExternalId(), label);
+            return resolveLabel(institutionId, fieldCode, label);
         } catch (Exception e) {
             throw new VocabularyResolutionException(fieldCode, "[colonne '" + columnLabel(labelKey) + "'] : " + e.getMessage(), e);
         }
@@ -1337,14 +1364,71 @@ public class OOXMLImportService {
         }
         for (String label : labels) {
             try {
-                Concept concept = conceptService.resolveConceptByLabel(institutionId, fieldCode, label);
-                result.add(new ConceptSeeder.ConceptKey(concept.getVocabulary().getExternalVocabularyId(), concept.getExternalId(), label));
+                result.add(resolveLabel(institutionId, fieldCode, label));
             } catch (Exception e) {
                 throw new VocabularyResolutionException(fieldCode, "[colonne '" + columnLabel(labelKey) + "'] : " + e.getMessage(), e);
             }
         }
 
         return result;
+    }
+
+    /** Every line starts without a known type. */
+    private void forEachDataRow(Sheet sheet, List<ImportError> errors, ImportProgress progress, Consumer<Row> consumer) {
+        forEachDataRow(sheet, errors, progress, row -> null, consumer);
+    }
+
+    private void forEachDataRow(Sheet sheet, List<ImportError> errors, ImportProgress progress,
+                                Function<Row, String> typeLabelOf, Consumer<Row> consumer) {
+        ExcelCellHelper.forEachDataRow(sheet, errors, progress, typeLabelOf, row -> {
+            lineType.remove();
+            consumer.accept(row);
+        });
+    }
+
+    /** The term in the list set up for the field: on the project and the line's type, else where its code is read. */
+    private ConceptSeeder.ConceptKey resolveLabel(Long institutionId, String fieldCode, String label) {
+        Long project = importedProject.get();
+        if (project == null) {
+            return keyOf(conceptService.resolveConceptByLabel(institutionId, fieldCode, label), label);
+        }
+        boolean isType = TYPE_FIELD_CODES.contains(fieldCode);
+        CustomFieldConcept field = isType ? null : VOCABULARY_FIELDS.get(fieldCode);
+        if (field != null && fieldConfigurationService != null) {
+            Optional<List<ConceptDTO>> offered =
+                    fieldConfigurationService.findOfferedByLabel(field, project, lineType.get(), label);
+            if (offered.isPresent()) {
+                if (offered.get().size() != 1) {
+                    throw new IllegalStateException(offered.get().isEmpty()
+                            ? "Concept '" + label + "' introuvable dans la liste du champ"
+                            : "Label '" + label + "' ambigu dans la liste du champ");
+                }
+                ConceptDTO found = offered.get().get(0);
+                return new ConceptSeeder.ConceptKey(found.getVocabulary().getExternalVocabularyId(), found.getExternalId(), label);
+            }
+        }
+        Concept concept = conceptService.resolveConceptByLabel(institutionId, project, fieldCode, label);
+        if (isType) {
+            lineType.set(concept.getId());
+        }
+        return keyOf(concept, label);
+    }
+
+    private static ConceptSeeder.ConceptKey keyOf(Concept concept, String label) {
+        return new ConceptSeeder.ConceptKey(concept.getVocabulary().getExternalVocabularyId(), concept.getExternalId(), label);
+    }
+
+    private static Map<String, CustomFieldConcept> vocabularyFields() {
+        Map<String, CustomFieldConcept> fields = new HashMap<>();
+        for (ConfigurableTable table : ConfigurableTable.projectScopedTables()) {
+            SystemFieldCatalog.specsOf(table).stream()
+                    .map(spec -> spec.field())
+                    .filter(CustomFieldConceptFromFieldCode.class::isInstance)
+                    .map(CustomFieldConceptFromFieldCode.class::cast)
+                    .filter(field -> field.getFieldCode() != null)
+                    .forEach(field -> fields.putIfAbsent(field.getFieldCode(), field));
+        }
+        return Map.copyOf(fields);
     }
 
 }

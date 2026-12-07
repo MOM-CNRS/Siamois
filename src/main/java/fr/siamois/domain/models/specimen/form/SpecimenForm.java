@@ -425,6 +425,8 @@ public abstract class SpecimenForm {
                     1000.0,
                     false
             ))
+            .allowedUnits(new java.util.LinkedHashSet<>(java.util.Set.of(new UnitDefinition(
+                    null, null, "Gramme", "g", UnitDefinition.Dimension.MASS, 1.0, true))))
             .valueBinding("weight")
             .concept(weightConcept)
             .build();

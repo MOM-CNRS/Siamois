@@ -112,7 +112,7 @@ public class ImportFieldValuesWriter {
             try {
                 Object answer = placeAnswer(field, value.getValue(), userInfo);
                 if (answer == null) {
-                    answer = answerOf(field, value.getValue(), project.getId());
+                    answer = answerOf(field, value.getValue(), project.getId(), target.typeId());
                 }
                 additional.putAll(fieldAnswerPatchService.apply(target.dto(), form,
                         Map.of(String.valueOf(field.getId()), answer), project.getId()));
@@ -159,7 +159,7 @@ public class ImportFieldValuesWriter {
     }
 
     /** The cell as the record's page would send it. */
-    private Object answerOf(CustomField field, String raw, Long projectId) throws Exception {
+    private Object answerOf(CustomField field, String raw, Long projectId, Long typeId) throws Exception {
         Object type = Hibernate.unproxy(field);
         if (type instanceof CustomFieldText || type instanceof CustomFieldInteger || type instanceof CustomFieldDecimal
                 || type instanceof CustomFieldDateTime) {
@@ -169,7 +169,7 @@ public class ImportFieldValuesWriter {
             return booleanOf(raw);
         }
         if (type instanceof CustomFieldMeasurement) {
-            return Map.of("numericValue", raw);
+            return measureOf(raw);
         }
         if (type instanceof CustomFieldRelation) {
             throw new IllegalStateException("ce type de champ n'est pas encore importé");
@@ -177,14 +177,25 @@ public class ImportFieldValuesWriter {
         if (type instanceof CustomFieldSelectMultiple || type instanceof CustomFieldSelectMultipleFromFieldCode) {
             List<Long> ids = new ArrayList<>();
             for (String label : raw.split("[&;]")) {
-                if (!label.isBlank()) ids.add(conceptId((CustomFieldConcept) type, label.trim(), projectId));
+                if (!label.isBlank()) ids.add(conceptId((CustomFieldConcept) type, label.trim(), projectId, typeId));
             }
             return ids;
         }
         if (type instanceof CustomFieldConcept concept) {
-            return conceptId(concept, raw, projectId);
+            return conceptId(concept, raw, projectId, typeId);
         }
         throw new IllegalStateException("ce type de champ n'est pas encore importé");
+    }
+
+    /** A number, followed by its unit when the mapping or the cell gives one: {@code 0,8 g}. */
+    static Map<String, String> measureOf(String raw) {
+        String text = raw.trim();
+        int cut = text.length();
+        while (cut > 0 && !Character.isDigit(text.charAt(cut - 1))) cut--;
+        String symbol = text.substring(cut).trim();
+        return symbol.isEmpty() || cut == 0
+                ? Map.of("numericValue", text)
+                : Map.of("numericValue", text.substring(0, cut).trim(), "symbol", symbol);
     }
 
     static boolean booleanOf(String raw) {
@@ -196,8 +207,8 @@ public class ImportFieldValuesWriter {
     }
 
     /** The term of the field's list written exactly so, whatever the case. */
-    private Long conceptId(CustomFieldConcept field, String label, Long projectId) throws Exception {
-        return fieldConfigurationService.fetchAutocomplete(field, label, projectId).stream()
+    private Long conceptId(CustomFieldConcept field, String label, Long projectId, Long lineTypeId) throws Exception {
+        return fieldConfigurationService.fetchAutocomplete(field, label, projectId, lineTypeId).stream()
                 .filter(c -> label.equalsIgnoreCase(c.getOriginalPrefLabel())
                         || label.equalsIgnoreCase(c.getConceptLabelToDisplay().getLabel()))
                 .map(ConceptAutocompleteDTO::getConceptLabelToDisplay)

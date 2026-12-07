@@ -73,7 +73,13 @@ public class ConceptService {
      */
     @NonNull
     public Concept resolveConceptByLabel(@NonNull Long institutionId, @NonNull String fieldCode, @NonNull String label) {
-        ConceptFieldConfig config = fieldCodeResolver.find(institutionId, null, fieldCode)
+        return resolveConceptByLabel(institutionId, null, fieldCode, label);
+    }
+
+    /** Same, in the list the project reads the field in, when it has chosen one. */
+    public Concept resolveConceptByLabel(@NonNull Long institutionId, @Nullable Long actionUnitId,
+                                         @NonNull String fieldCode, @NonNull String label) {
+        ConceptFieldConfig config = fieldCodeResolver.find(institutionId, actionUnitId, fieldCode)
                 .orElseThrow(() -> new IllegalStateException("Aucun thésaurus configuré pour ce champ"));
 
         List<Concept> matches = conceptRepository.findAllByFieldContextAndExactLabel(

@@ -122,10 +122,16 @@ public record ExportTemplateDefinition(
             FieldRef field,
             List<String> path,
             @Nullable ListOptions list,
-            @Nullable SplitOptions split) implements Rule {
+            @Nullable SplitOptions split,
+            @Nullable String unit) implements Rule {
+
+        public DirectRule(List<Integer> sources, FieldRef field, List<String> path, @Nullable ListOptions list,
+                          @Nullable SplitOptions split) {
+            this(sources, field, path, list, split, null);
+        }
 
         public DirectRule(List<Integer> sources, FieldRef field, List<String> path, @Nullable ListOptions list) {
-            this(sources, field, path, list, null);
+            this(sources, field, path, list, null, null);
         }
     }
 

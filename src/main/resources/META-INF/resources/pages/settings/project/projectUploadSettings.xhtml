@@ -534,6 +534,14 @@
                                                                                itemLabel="#{f.label()}" itemValue="#{f.key()}"/>
                                                                 <p:ajax event="change" process="@this" listener="#{projectUploadSettingsBean.onMappingMenuChange()}" update="@(.mapping-panel) @(.mapping-actions) @(.import-bar)"/>
                                                             </p:selectOneMenu>
+                                                            <h:panelGroup rendered="#{not empty projectUploadSettingsBean.unitChoices(c.editKey)}">
+                                                                <span style="font-size:0.75rem;color:#666;margin-right:4px;">unité</span>
+                                                                <p:selectOneMenu value="#{projectUploadSettingsBean.ruleInputs[projectUploadSettingsBean.ruleKey('unit', c.editKey)]}" title="L'unité dans laquelle les nombres de la colonne sont écrits" style="min-width:7rem;">
+                                                                    <f:selectItem itemLabel="du champ" itemValue=""/>
+                                                                    <f:selectItems value="#{projectUploadSettingsBean.unitChoices(c.editKey)}" var="unit" itemLabel="#{unit}" itemValue="#{unit}"/>
+                                                                    <p:ajax event="change" process="@this" listener="#{projectUploadSettingsBean.onMappingMenuChange()}" update="@(.mapping-panel) @(.mapping-actions) @(.import-bar)"/>
+                                                                </p:selectOneMenu>
+                                                            </h:panelGroup>
                                                             <h:panelGroup rendered="#{projectUploadSettingsBean.takesList(c.editKey)}">
                                                                 <p:inputText value="#{projectUploadSettingsBean.ruleInputs[projectUploadSettingsBean.ruleKey('list', c.editKey)]}" placeholder="séparateur" title="#{projectUploadSettingsBean.separatorTitle(c.editKey)}" style="width:7rem;">
                                                                     <p:ajax event="change" process="@this" listener="#{projectUploadSettingsBean.onMappingMenuChange()}" update="@(.mapping-panel) @(.mapping-actions) @(.import-bar)"/>

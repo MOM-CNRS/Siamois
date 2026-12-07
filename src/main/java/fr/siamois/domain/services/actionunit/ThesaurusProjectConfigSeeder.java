@@ -1,6 +1,9 @@
 package fr.siamois.domain.services.actionunit;
 
 import fr.siamois.domain.models.UserInfo;
+import fr.siamois.domain.models.exceptions.api.InvalidEndpointException;
+import fr.siamois.dto.entity.vocabulary.ConceptDTO;
+import fr.siamois.dto.entity.vocabulary.VocabularyDTO;
 import fr.siamois.domain.models.form.config.FieldDefault;
 import fr.siamois.domain.models.form.config.FormConfig;
 import fr.siamois.domain.models.form.customfield.CustomField;
@@ -71,11 +74,49 @@ public class ThesaurusProjectConfigSeeder {
     private final RelationFieldSettingsService relationFieldSettingsService;
     private final PlatformTransactionManager transactionManager;
 
+    /**
+     * What a template changes to the default project: the fields read in another thesaurus, each as the subtree of a
+     * branch of it, and the types of the tables whose type list is one of those fields.
+     *
+     * @param thesaurus the URL of the other thesaurus, e.g. {@code https://thesaurus.mom.fr/?idt=th353}
+     * @param fields    field code to the identifier of its branch there
+     */
+    public record Overlay(String thesaurus, Map<String, String> fields, List<DefaultProjectDefinition.Table> tables) {
+
+        private static final String MARKER = "?idt=";
+
+        public static final Overlay NONE = new Overlay("", Map.of(), List.of());
+
+        public String vocabularyId() {
+            return thesaurus.substring(thesaurus.indexOf(MARKER) + MARKER.length());
+        }
+
+        ConceptDTO branchOf(String fieldCode) {
+            return ConceptDTO.builder()
+                    .externalId(fields.get(fieldCode))
+                    .vocabulary(VocabularyDTO.builder()
+                            .baseUri(thesaurus.substring(0, thesaurus.indexOf(MARKER)))
+                            .externalVocabularyId(vocabularyId())
+                            .build())
+                    .deleted(false)
+                    .build();
+        }
+
+        DefaultProjectDefinition.Table tableOr(DefaultProjectDefinition.Table fallback) {
+            return tables.stream().filter(t -> t.table() == fallback.table()).findFirst().orElse(fallback);
+        }
+    }
+
     public void seed(UserInfo info, Long projectId) {
+        seed(info, projectId, Overlay.NONE);
+    }
+
+    /** The default project, changed by the overlay. The overlay's branches are read from its server. */
+    public void seed(UserInfo info, Long projectId, Overlay overlay) {
         UserInfo previous = ExecutionContextHolder.get();
         ExecutionContextHolder.set(info);
         try {
-            seedAll(info, projectId);
+            seedAll(info, projectId, overlay);
         } catch (RuntimeException e) {
             log.warn("The default project {} could not be configured from {}", projectId, definition.thesaurusUrl(), e);
         } finally {
@@ -87,7 +128,7 @@ public class ThesaurusProjectConfigSeeder {
         }
     }
 
-    private void seedAll(UserInfo info, Long projectId) {
+    private void seedAll(UserInfo info, Long projectId, Overlay overlay) {
         Optional<Vocabulary> vocabulary = vocabularyRepository.findVocabularyByBaseUriAndVocabExternalId(
                 definition.baseUri(), definition.externalVocabularyId());
         if (vocabulary.isEmpty()) {
@@ -95,23 +136,44 @@ public class ThesaurusProjectConfigSeeder {
                     definition.thesaurusUrl(), projectId);
             return;
         }
+        overlay.fields().keySet().forEach(fieldCode -> useBranch(projectId, fieldCode, overlay));
         for (DefaultProjectDefinition.Table table : definition.tables()) {
-            seedTable(info, projectId, vocabulary.get(), table);
+            seedTable(info, projectId, vocabulary.get(), overlay.tableOr(table), overlay);
         }
     }
 
-    private void seedTable(UserInfo info, Long projectId, Vocabulary vocabulary, DefaultProjectDefinition.Table definitionTable) {
+    private void useBranch(Long projectId, String fieldCode, Overlay overlay) {
+        try {
+            inNewTransaction(() -> {
+                try {
+                    codeSourceService.useBranch(projectId, fieldCode, overlay.branchOf(fieldCode), null);
+                } catch (InvalidEndpointException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+        } catch (RuntimeException e) {
+            log.warn("The list of {} could not be read from {} for project {}", fieldCode, overlay.thesaurus(), projectId, e);
+        }
+    }
+
+    private void seedTable(UserInfo info, Long projectId, Vocabulary vocabulary, DefaultProjectDefinition.Table definitionTable,
+                           Overlay overlay) {
         ConfigurableTable table = definitionTable.table();
         if (fieldCodeResolver.findIn(vocabulary, definitionTable.typeCode()).isEmpty()) {
             log.warn("Thesaurus {} does not define {}: the {} table of project {} starts without types",
                     definition.thesaurusUrl(), definitionTable.typeCode(), table, projectId);
             return;
         }
-        inNewTransaction(() -> codeSourceService.useFieldCode(projectId, definitionTable.typeCode(), vocabulary, definitionTable.typeCode()));
+        // a type list the overlay replaces is already the project's source
+        boolean overlaidTypes = overlay.fields().containsKey(definitionTable.typeCode());
+        if (!overlaidTypes) {
+            inNewTransaction(() -> codeSourceService.useFieldCode(projectId, definitionTable.typeCode(), vocabulary, definitionTable.typeCode()));
+        }
+        String typeVocabulary = overlaidTypes ? overlay.vocabularyId() : vocabulary.getExternalVocabularyId();
         List<SeededField> vocabularyFields = seededFieldsOf(vocabulary, table);
         for (DefaultProjectDefinition.Type type : definitionTable.types()) {
             try {
-                inNewTransaction(() -> seedType(info, projectId, vocabulary, table, type, vocabularyFields));
+                inNewTransaction(() -> seedType(info, projectId, vocabulary, table, type, vocabularyFields, overlay, typeVocabulary));
             } catch (RuntimeException e) {
                 log.warn("Could not seed the default {} type '{}' for project {}", table, type.label(), projectId, e);
             }
@@ -119,8 +181,8 @@ public class ThesaurusProjectConfigSeeder {
     }
 
     private void seedType(UserInfo info, Long projectId, Vocabulary vocabulary, ConfigurableTable table, DefaultProjectDefinition.Type type,
-                          List<SeededField> vocabularyFields) {
-        Optional<Concept> concept = conceptRepository.findConceptByExternalIdIgnoreCase(vocabulary.getExternalVocabularyId(), type.concept());
+                          List<SeededField> vocabularyFields, Overlay overlay, String typeVocabulary) {
+        Optional<Concept> concept = conceptRepository.findConceptByExternalIdIgnoreCase(typeVocabulary, type.concept());
         if (concept.isEmpty()) {
             log.warn("Type '{}' ({}) of table {} is not in the local copy of {}: not seeded",
                     type.label(), type.concept(), table, definition.thesaurusUrl());
@@ -137,7 +199,9 @@ public class ThesaurusProjectConfigSeeder {
             return;
         }
         for (SeededField seeded : vocabularyFields) {
-            if (seeded.definedByThesaurus()) {
+            if (overlay.fields().containsKey(seeded.fieldCode())) {
+                formConfigService.addConceptConfigForLoadedBranch(formConfig.get(), seeded.field(), overlay.branchOf(seeded.fieldCode()));
+            } else if (seeded.definedByThesaurus()) {
                 formConfigService.addFieldCodeConfigFor(formConfig.get(), seeded.field(), vocabulary, seeded.fieldCode());
             }
         }

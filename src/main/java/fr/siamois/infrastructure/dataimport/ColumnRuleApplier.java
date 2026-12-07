@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 final class ColumnRuleApplier {
 
     /** A piece of a field: a whole column, or one part of it. */
-    private record Piece(int column, ColumnRules.Split split, int part, String listSeparator) {
+    private record Piece(int column, ColumnRules.Split split, int part, String listSeparator, String unit) {
     }
 
     private ColumnRuleApplier() {
@@ -79,7 +79,8 @@ final class ColumnRuleApplier {
                 if (!key.isEmpty() && !ImportSchema.IGNORED_COLUMN.equals(key)) {
                     String list = ColumnRules.takesList(key) ? rules.lists().get(column) : null;
                     whole.computeIfAbsent(key, k -> new ArrayList<>())
-                            .add(new Piece(cell.getColumnIndex(), null, 0, list));
+                            .add(new Piece(cell.getColumnIndex(), null, 0, list,
+                                    ProjectFieldKeys.isProjectField(key) ? rules.units().get(column) : null));
                 }
             }
         }
@@ -92,7 +93,7 @@ final class ColumnRuleApplier {
         for (int i = 0; i < split.fields().size(); i++) {
             String key = split.fields().get(i);
             if (!key.isEmpty()) {
-                parts.computeIfAbsent(key, k -> new ArrayList<>()).add(new Piece(column, split, i, null));
+                parts.computeIfAbsent(key, k -> new ArrayList<>()).add(new Piece(column, split, i, null, null));
             }
         }
     }
@@ -103,7 +104,7 @@ final class ColumnRuleApplier {
         Set<Integer> seen = new HashSet<>();
         fields.values().forEach(pieces -> pieces.forEach(piece -> {
             if (!seen.add(piece.column()) || pieces.size() > 1 || piece.split() != null
-                    || piece.listSeparator() != null) {
+                    || piece.listSeparator() != null || piece.unit() != null) {
                 touched.add(piece.column());
             }
         }));
@@ -128,7 +129,7 @@ final class ColumnRuleApplier {
                         Arrays.stream(value.split(Pattern.quote(piece.listSeparator())))
                                 .map(String::trim).filter(v -> !v.isEmpty()).toList());
             }
-            if (!value.isEmpty()) joined.add(value);
+            if (!value.isEmpty()) joined.add(piece.unit() == null ? value : value + " " + piece.unit());
         }
         return joined.toString();
     }

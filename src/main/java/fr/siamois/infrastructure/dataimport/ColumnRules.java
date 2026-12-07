@@ -12,9 +12,15 @@ import java.util.Set;
  * @param lists  normalized column name → the separator between its values
  * @param joins  field key → the text put between the columns feeding it
  * @param copies normalized column name → the other fields that receive the same value
+ * @param units  normalized column name → the unit its numbers are written in, for a measurement field
  */
 public record ColumnRules(Map<String, Split> splits, Map<String, String> lists, Map<String, String> joins,
-                          Map<String, List<String>> copies) {
+                          Map<String, List<String>> copies, Map<String, String> units) {
+
+    public ColumnRules(Map<String, Split> splits, Map<String, String> lists, Map<String, String> joins,
+                       Map<String, List<String>> copies) {
+        this(splits, lists, joins, copies, new java.util.HashMap<>());
+    }
 
     public ColumnRules(Map<String, Split> splits, Map<String, String> lists, Map<String, String> joins) {
         this(splits, lists, joins, new java.util.HashMap<>());
@@ -41,7 +47,7 @@ public record ColumnRules(Map<String, Split> splits, Map<String, String> lists, 
     }
 
     public boolean isEmpty() {
-        return splits.isEmpty() && lists.isEmpty() && joins.isEmpty() && copies.isEmpty();
+        return splits.isEmpty() && lists.isEmpty() && joins.isEmpty() && copies.isEmpty() && units.isEmpty();
     }
 
     /** Whether a field can receive several values; a field of the project may, its kind is not known here. */

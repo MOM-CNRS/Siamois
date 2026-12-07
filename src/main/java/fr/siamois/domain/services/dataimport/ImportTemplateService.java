@@ -19,13 +19,19 @@ import fr.siamois.infrastructure.dataimport.SheetMetadata;
 import fr.siamois.mapper.InstitutionMapper;
 import fr.siamois.mapper.PersonMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * Gestion des modèles d'import d'une institution : liste, création, copie, import/export du JSON, édition de la
@@ -37,6 +43,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ImportTemplateService {
 
+    private static final List<String> SHIPPED_RESOURCES = List.of("import-templates/inventaire-detaille-oa.json");
+
     private final ImportTemplateRepository importTemplateRepository;
     private final ProfilePermissionService profilePermissionService;
     private final InstitutionMapper institutionMapper;
@@ -44,11 +52,11 @@ public class ImportTemplateService {
 
     // ------------------------------------------------------------------ lecture
 
-    /** Liste des modèles de l'institution ; le modèle livré « SIAMOIS standard » y est ajouté, publié, s'il manque. */
+    /** Liste des modèles de l'institution ; les modèles livrés avec l'application y sont ajoutés, publiés, s'ils manquent. */
     @Transactional
     public List<ImportTemplateDTO> findAll(UserInfo userInfo) {
         assertCanView(userInfo);
-        provisionStandard(userInfo);
+        shippedTemplates().forEach(shipped -> provision(userInfo, shipped));
         return importTemplateRepository.findByInstitutionOrderByNameAsc(institutionOf(userInfo)).stream()
                 .map(ImportTemplateService::toDto)
                 .toList();
@@ -103,26 +111,39 @@ public class ImportTemplateService {
         return toDto(save(userInfo, ExportTemplateJson.parse(json), true));
     }
 
-    /** Ajoute à l'institution le modèle « SIAMOIS standard » s'il manque, ou le remet à jour s'il a changé dans l'application. */
-    private void provisionStandard(UserInfo userInfo) {
+    /** Les modèles livrés avec l'application : « SIAMOIS standard », puis ceux des ressources. */
+    static List<ExportTemplateDefinition> shippedTemplates() {
+        return Stream.concat(Stream.of(ImportTemplateMapper.standardTemplate()),
+                SHIPPED_RESOURCES.stream().map(ImportTemplateService::readResource)).toList();
+    }
+
+    private static ExportTemplateDefinition readResource(String path) {
+        try (InputStream in = new ClassPathResource(path).getInputStream()) {
+            return ExportTemplateJson.parse(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read the shipped import template " + path, e);
+        }
+    }
+
+    /** Ajoute à l'institution un modèle livré s'il manque, ou le remet à jour s'il a changé dans l'application. */
+    private void provision(UserInfo userInfo, ExportTemplateDefinition shipped) {
         Institution institution = institutionOf(userInfo);
-        ExportTemplateDefinition standard = ImportTemplateMapper.standardTemplate();
-        Optional<ImportTemplate> present = importTemplateRepository.findByInstitutionAndTemplateUuid(institution, standard.id());
+        Optional<ImportTemplate> present = importTemplateRepository.findByInstitutionAndTemplateUuid(institution, shipped.id());
         if (present.isPresent()) {
-            refreshStandard(present.get(), standard);
-        } else if (!importTemplateRepository.existsByInstitutionAndNameIgnoreCaseAndVersion(institution, standard.name(), standard.version())) {
-            ImportTemplate template = save(userInfo, standard, true);
+            refresh(present.get(), shipped);
+        } else if (!importTemplateRepository.existsByInstitutionAndNameIgnoreCaseAndVersion(institution, shipped.name(), shipped.version())) {
+            ImportTemplate template = save(userInfo, shipped, true);
             template.setPublished(true);
             importTemplateRepository.save(template);
         }
     }
 
-    private void refreshStandard(ImportTemplate template, ExportTemplateDefinition standard) {
-        String json = ExportTemplateJson.toJson(standard);
+    private void refresh(ImportTemplate template, ExportTemplateDefinition shipped) {
+        String json = ExportTemplateJson.toJson(shipped);
         if (!template.isPublished() || json.equals(ExportTemplateJson.toJson(ExportTemplateJson.parse(template.getDefinition())))) {
             return;
         }
-        apply(template, standard, json);
+        apply(template, shipped, json);
         importTemplateRepository.save(template);
     }
 

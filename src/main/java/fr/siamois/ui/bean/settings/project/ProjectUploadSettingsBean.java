@@ -167,6 +167,8 @@ public class ProjectUploadSettingsBean {
     private final transient Map<String, List<String>> typeLabels = new HashMap<>();
     /** Table → the fields of the project its columns can also go to. */
     private final transient Map<String, List<Choice>> projectFieldChoices = new HashMap<>();
+    /** Field key → the unit symbols of a measurement field, filled with the field choices. */
+    private final transient Map<String, List<String>> fieldUnits = new HashMap<>();
     private final ImportTemplateService importTemplateService;
     private final Map<String, ImportVocabularyLinkService.VocabularyLinks> vocabularyLinksCache = new HashMap<>();
 
@@ -618,9 +620,30 @@ public class ProjectUploadSettingsBean {
             if (!hidden.contains(key)) {
                 choices.add(new Choice(key,
                         option.system() ? langBean.msg(option.label()) : option.label()));
+                if (option.measurement()) {
+                    fieldUnits.put(key, unitsOf(subject, option.concept()));
+                }
             }
         }
         return choices;
+    }
+
+    private List<String> unitsOf(fr.siamois.domain.models.exporttemplate.ExportSubject subject,
+                                 fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.ConceptRef concept) {
+        return fieldResolver.resolve(subject, concept, project.getId(), List.of()).stream()
+                .map(org.hibernate.Hibernate::unproxy)
+                .filter(fr.siamois.domain.models.form.customfield.recordingunit.CustomFieldMeasurement.class::isInstance)
+                .flatMap(f -> ((fr.siamois.domain.models.form.customfield.recordingunit.CustomFieldMeasurement) f)
+                        .unitsToChooseFrom().stream())
+                .map(fr.siamois.domain.models.form.measurement.UnitDefinition::getSymbol)
+                .distinct()
+                .toList();
+    }
+
+    /** The units the column can be read in: none unless its field is a measurement. */
+    public List<String> unitChoices(String editKey) {
+        String field = columnFields.get(editKey);
+        return isSplit(editKey) || field == null ? List.of() : fieldUnits.getOrDefault(field, List.of());
     }
 
     /** True when the sheet was attached to another table in the menu, so its columns have to be read again first. */
@@ -704,6 +727,7 @@ public class ProjectUploadSettingsBean {
     private static final String RULE_JOIN = "join";
     private static final String DEFAULT_SPLIT_SEPARATOR = "&";
     private static final String RULE_COPIES = "copies";
+    private static final String RULE_UNIT = "unit";
 
     /** The numbers of the other fields a column also goes to, from 0. */
     public List<Integer> copyNumbers(String editKey) {
@@ -802,6 +826,9 @@ public class ProjectUploadSettingsBean {
             if (!copies.isEmpty()) {
                 sheetRules.copies().put(column, copies);
             }
+            if (!isSplit(editKey)) {
+                putIfFilled(sheetRules.units(), column, ruleInputs.get(ruleKey(RULE_UNIT, editKey)));
+            }
             if (isSplit(editKey)) {
                 String separator = ruleInputs.get(ruleKey(RULE_SPLIT, editKey));
                 sheetRules.splits().put(column, new fr.siamois.infrastructure.dataimport.ColumnRules.Split(
@@ -854,6 +881,7 @@ public class ProjectUploadSettingsBean {
                     }
                 }
                 putIfFilled(inputs, ruleKey(RULE_LIST, editKey), rules.lists().get(column));
+                putIfFilled(inputs, ruleKey(RULE_UNIT, editKey), rules.units().get(column));
                 String field = columnFields.getOrDefault(editKey, "");
                 putIfFilled(inputs, joinKey(editKey), rules.joins().get(field));
             }

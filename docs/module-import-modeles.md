@@ -101,7 +101,8 @@ Contenant, Document, Étude). Le champ est désigné par son concept, `@thesauru
 
 Les valeurs sont écrites après la création des fiches, par `ImportFieldValuesWriter`, via `FieldAnswerPatchService`
 (mêmes règles que la fiche). Pris en charge : texte, nombre, date, oui/non, termes (plusieurs : `&` ou `;`), mesure
-(dans l'unité du champ). Pas encore : personnes et liens vers d'autres fiches. Une valeur non écrite est signalée dans
+(dans l'unité choisie sur la colonne, à défaut celle du champ ; l'unité doit être proposée par le champ, et le
+modèle la garde sous `unit`). Pas encore : personnes et liens vers d'autres fiches. Une valeur non écrite est signalée dans
 le résumé de l'import sans l'interrompre.
 
 ### Fiche projet
@@ -176,8 +177,9 @@ Unicités : (institution, `template_uuid`) et (institution, nom, version).
 - Toute définition est vérifiée par `ImportTemplateMapper.check` avant d'être enregistrée ; la publication exige en
   plus un modèle complet (chaque table alimentée par une feuille, chaque colonne par une colonne du fichier).
 - Un JSON importé dont l'identifiant global existe déjà dans l'institution est enregistré sous un nouvel identifiant.
-- `findAll` ajoute à l'institution le modèle livré « SIAMOIS standard » s'il manque, publié, et le remet à jour s'il a
-  changé dans l'application.
+- `findAll` ajoute à l'institution les modèles livrés s'ils manquent, publiés, et les remet à jour s'ils ont changé
+  dans l'application : « SIAMOIS standard » et « Inventaire détaillé OA »
+  (`src/main/resources/import-templates/inventaire-detaille-oa.json`).
 
 ## 5. Dans l'écran d'import d'un projet
 
@@ -234,3 +236,9 @@ Points ouverts :
 - Colonnes `champ:` des champs additionnels, et import en portée institution (ALL), absents de l'écran de projet.
 - Règles de valeur (table de correspondance vers le thésaurus) : un chantier à part, comme pour l'export.
 - Le nom de la feuille dans les alias est sensible à la casse (voir §5).
+
+### Où un terme est cherché
+
+Dans la liste réglée sur le champ, comme sur la fiche : celle du type de la ligne dans le projet, sinon celle du champ
+dans le projet. Sans réglage, là où son code de champ est lu (projet, puis organisation).
+
