@@ -34,6 +34,9 @@ class ProjectDataSeederTest {
     @Mock private SpatialUnitSeeder spatialUnitSeeder;
     @Mock private SpatialUnitRelSeeder spatialUnitRelSeeder;
     @Mock private PhaseSeeder phaseSeeder;
+    @Mock private ContainerSeeder containerSeeder;
+    @Mock private DocumentSeeder documentSeeder;
+    @Mock private StudySeeder studySeeder;
     @Mock private ActionUnitRepository actionUnitRepository;
     @Mock private fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
     @InjectMocks private ProjectDataSeeder seeder;

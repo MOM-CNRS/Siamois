@@ -184,6 +184,9 @@ public class ProjectUploadSettingsBean {
     Map<String, String> columnFields = new HashMap<>();
     /** The two maps above as the loaded analysis has them, to tell what was picked since. */
     Map<String, String> analysedSheetTables = new HashMap<>();
+    /** Sheet name → type given to its rows that have none. */
+    Map<String, String> sheetTypes = new HashMap<>();
+    Map<String, String> analysedSheetTypes = new HashMap<>();
     Map<String, String> analysedColumnFields = new HashMap<>();
     // Interface state, kept here rather than in the page so that refreshing the panels folds and opens nothing.
     Boolean mappingOpenChoice;
@@ -486,6 +489,11 @@ public class ProjectUploadSettingsBean {
         columnFields = fields;
         analysedSheetTables = new HashMap<>(tables);
         analysedColumnFields = new HashMap<>(fields);
+        Map<String, String> types = new HashMap<>();
+        importResult.allSheetColumns().keySet().forEach(sheet ->
+                types.put(sheet, meta.sheetTypes().getOrDefault(sheet, "")));
+        sheetTypes = types;
+        analysedSheetTypes = new HashMap<>(types);
     }
 
     private void clearMapping() {
@@ -498,6 +506,8 @@ public class ProjectUploadSettingsBean {
         columnFields = new HashMap<>();
         analysedSheetTables = new HashMap<>();
         analysedColumnFields = new HashMap<>();
+        sheetTypes = new HashMap<>();
+        analysedSheetTypes = new HashMap<>();
         mappingOpenChoice = null;
         sheetOpenChoices = new HashMap<>();
         validationTab = 0;
@@ -562,16 +572,24 @@ public class ProjectUploadSettingsBean {
 
     /** True when something picked in the mapping menus has not been applied yet. */
     public boolean isHasPendingEdits() {
-        return !sheetTables.equals(analysedSheetTables) || !columnFields.equals(analysedColumnFields);
+        return !sheetTables.equals(analysedSheetTables) || !columnFields.equals(analysedColumnFields)
+                || !sheetTypes.equals(analysedSheetTypes);
     }
 
     /** Drops what was picked in the menus since the last reading. */
     public void discardPendingEdits() {
         sheetTables = new HashMap<>(analysedSheetTables);
         columnFields = new HashMap<>(analysedColumnFields);
+        sheetTypes = new HashMap<>(analysedSheetTypes);
     }
 
     /** The mapping the menus show, complete: it is read as is. */
+    /** Whether the table chosen for the sheet has a type, so one can be given to the whole sheet. */
+    public boolean hasType(String sheetName) {
+        String table = sheetTables.get(sheetName);
+        return table != null && ImportSchema.typeKeyOf(table) != null;
+    }
+
     private SheetMetadata editedMeta() {
         Set<String> retabled = new java.util.HashSet<>();
         sheetTables.keySet().forEach(sheet -> {
@@ -584,7 +602,7 @@ public class ProjectUploadSettingsBean {
                 columns.computeIfAbsent(editKey.substring(0, cut), k -> new HashMap<>()).put(editKey.substring(cut + 1), field);
             }
         });
-        return ImportTemplateMapper.exactMapping(sheetTables, columns, importResult.allSheetColumns(), retabled);
+        return ImportTemplateMapper.exactMapping(sheetTables, columns, importResult.allSheetColumns(), retabled, sheetTypes);
     }
 
     /** Reads the loaded file again with the mapping the menus show. */
@@ -764,6 +782,9 @@ public class ProjectUploadSettingsBean {
             case "relations lieu", "spatialunitrel", "spatialUnitRel" -> LIEU_REL;
             case "specimen", "mobilier"                          -> "mob";
             case PHASE -> PHASE;
+            case ImportSchema.CONTAINER, "contenants" -> ImportSchema.CONTAINER;
+            case ImportSchema.DOCUMENT, "documents" -> ImportSchema.DOCUMENT;
+            case ImportSchema.STUDY, "etudes" -> ImportSchema.STUDY;
             default                                              -> tableId;
         };
     }
@@ -779,6 +800,9 @@ public class ProjectUploadSettingsBean {
             case LIEU_REL -> specs.spatialUnitRelSpecs().size();
             case "mob"    -> specs.specimenSpecs().size();
             case PHASE -> specs.phaseSpecs().size();
+            case ImportSchema.CONTAINER -> specs.containerSpecs().size();
+            case ImportSchema.DOCUMENT -> specs.documentSpecs().size();
+            case ImportSchema.STUDY -> specs.studySpecs().size();
             default       -> 0;
         };
     }
@@ -792,7 +816,10 @@ public class ProjectUploadSettingsBean {
              + s.recordingUnitStratiRelSpecs().size()
              + s.spatialUnitRelSpecs().size()
              + s.specimenSpecs().size()
-             + s.phaseSpecs().size();
+             + s.phaseSpecs().size()
+             + s.containerSpecs().size()
+             + s.documentSpecs().size()
+             + s.studySpecs().size();
     }
 
     public String getSummaryText() {
@@ -819,6 +846,9 @@ public class ProjectUploadSettingsBean {
         addSummaryRow(rows, "Stratigraphie", getSpecCountForKey(STRATI));
         addUpsertSummaryRow(rows, "Mobilier", ImportSchema.SPECIMEN);
         addUpsertSummaryRow(rows, "Phase", ImportSchema.PHASE);
+        addUpsertSummaryRow(rows, "Contenant", ImportSchema.CONTAINER);
+        addUpsertSummaryRow(rows, "Document", ImportSchema.DOCUMENT);
+        addUpsertSummaryRow(rows, "Étude", ImportSchema.STUDY);
         return rows;
     }
 
@@ -903,6 +933,9 @@ public class ProjectUploadSettingsBean {
     public ValidationTabView getStratiTab()  { return buildTabForKey(STRATI, "Stratigraphie"); }
     public ValidationTabView getMobTab()     { return buildTabForKey("mob",    "Mobilier"); }
     public ValidationTabView getPhaseTab()   { return buildTabForKey(PHASE,  "Phase"); }
+    public ValidationTabView getDocumentTab() { return buildTabForKey(ImportSchema.DOCUMENT, "Documents"); }
+    public ValidationTabView getStudyTab() { return buildTabForKey(ImportSchema.STUDY, "Études"); }
+    public ValidationTabView getContainerTab() { return buildTabForKey(ImportSchema.CONTAINER, "Contenants"); }
 
     private ValidationTabView buildTabForKey(String key, String label) {
         Map<String, String> sheetToKey = buildSheetToKeyMap();
@@ -942,7 +975,9 @@ public class ProjectUploadSettingsBean {
     }
 
     private static final List<String> UPSERT_TABLE_IDS = List.of(
-            ImportSchema.SPATIAL_UNIT, ImportSchema.RECORDING_UNIT, ImportSchema.SPECIMEN, ImportSchema.PHASE);
+            ImportSchema.SPATIAL_UNIT, ImportSchema.RECORDING_UNIT, ImportSchema.SPECIMEN, ImportSchema.PHASE,
+            ImportSchema.CONTAINER, ImportSchema.DOCUMENT,
+            ImportSchema.STUDY);
 
     /** Sums created/updated/skipped-duplicate counts across the 4 upsert-aware entity types. */
     private SeedCounts.Counts sumUpsertCounts() {

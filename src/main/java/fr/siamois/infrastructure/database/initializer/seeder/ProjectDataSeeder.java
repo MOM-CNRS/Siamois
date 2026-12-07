@@ -26,6 +26,9 @@ public class ProjectDataSeeder {
     private final SpatialUnitSeeder spatialUnitSeeder;
     private final SpatialUnitRelSeeder spatialUnitRelSeeder;
     private final PhaseSeeder phaseSeeder;
+    private final ContainerSeeder containerSeeder;
+    private final DocumentSeeder documentSeeder;
+    private final StudySeeder studySeeder;
     private final ActionUnitRepository actionUnitRepository;
     private final fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
 
@@ -34,7 +37,8 @@ public class ProjectDataSeeder {
     public void seedAll(ImportSpecs spec, ActionUnitDTO project, ImportProgress progress, SeedCounts seedCounts) {
         int total = spec.spatialUnits().size() + spec.phaseSpecs().size() + spec.recordingUnits().size()
                 + spec.specimenSpecs().size() + spec.recordingUnitStratiRelSpecs().size() + spec.recordingUnitRelSpecs().size()
-                + spec.spatialUnitRelSpecs().size();
+                + spec.spatialUnitRelSpecs().size() + spec.containerSpecs().size()
+                + spec.documentSpecs().size() + spec.studySpecs().size();
         progress.start(ImportProgress.Phase.PERSISTING, total);
 
         // RecordingUnitSeeder, SpecimenSeeder, PhaseSeeder, and RecordingUnitStratiRelSeeder all
@@ -51,12 +55,23 @@ public class ProjectDataSeeder {
         progress.advance(spec.spatialUnitRelSpecs().size());
         seedStep(ImportSchema.PHASE, () -> phaseSeeder.seed(spec.phaseSpecs(), progress, seedCounts));
         seedStep(ImportSchema.RECORDING_UNIT, () -> recordingUnitSeeder.seed(spec.recordingUnits(), progress, seedCounts));
+        // before the finds, which are put into them
+        seedStep(ImportSchema.CONTAINER, () -> containerSeeder.seed(spec.containerSpecs(),
+                java.util.stream.Stream.concat(
+                                spec.specimenSpecs().stream().flatMap(s -> s.containers().stream()),
+                                spec.documentSpecs().stream().flatMap(d -> d.containers().stream()))
+                        .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new)),
+                project.getId(), seedCounts));
+        progress.advance(spec.containerSpecs().size());
         seedStep(ImportSchema.SPECIMEN, () -> specimenSeeder.seed(spec.specimenSpecs(), project.getCreatedByInstitution().getId(), progress, seedCounts));
         seedStep(ImportSchema.STRATI_REL, () -> recordingUnitStratiRelSeeder.seed(spec.recordingUnitStratiRelSpecs(),
                 project.getCreatedByInstitution().getId(), project.getFullIdentifier(), progress));
         seedStep(ImportSchema.RECORDING_REL, () -> recordingUnitRelSeeder.seed(spec.recordingUnitRelSpecs(),
                 project.getCreatedByInstitution().getId(), project.getFullIdentifier()));
         progress.advance(spec.recordingUnitRelSpecs().size());
+        seedStep(ImportSchema.STUDY, () -> studySeeder.seed(spec.studySpecs(), project.getId(), progress, seedCounts));
+        // last: a document may name any of the records above
+        seedStep(ImportSchema.DOCUMENT, () -> documentSeeder.seed(spec.documentSpecs(), project.getId(), progress, seedCounts));
     }
 
     /** Every place of the Lieu sheet becomes part of the project's "localisation précise" (its spatial context). */

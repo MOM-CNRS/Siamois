@@ -1,6 +1,7 @@
 package fr.siamois.infrastructure.database.initializer.seeder;
 
 import fr.siamois.domain.models.auth.Person;
+import fr.siamois.domain.models.container.Container;
 import fr.siamois.domain.models.institution.Institution;
 import fr.siamois.domain.models.misc.ImportProgress;
 import fr.siamois.domain.models.misc.SeedCounts;
@@ -11,6 +12,7 @@ import fr.siamois.infrastructure.database.repositories.institution.InstitutionRe
 import fr.siamois.infrastructure.database.repositories.specimen.SpecimenRepository;
 import fr.siamois.infrastructure.database.repositories.vocabulary.ConceptRepository;
 import fr.siamois.infrastructure.dataimport.ImportSchema;
+import java.util.stream.Stream;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +34,8 @@ public class SpecimenSeeder {
     private final RecordingUnitSeeder recordingUnitSeeder;
     private final SpecimenRepository specimenRepository;
     private final fr.siamois.domain.services.SpecimenOriginLinks originLinks;
+    private final fr.siamois.domain.services.ContainerSpecimenLinks containerSpecimenLinks;
+    private final fr.siamois.infrastructure.database.repositories.ContainerRepository containerRepository;
     private final PersonSeeder personSeeder;
     private final ConceptRepository conceptRepository;
     private final ConceptSeeder conceptSeeder;
@@ -60,8 +64,35 @@ public class SpecimenSeeder {
                                      OffsetDateTime collectionDate,
                                      ConceptSeeder.ConceptKey sanitaryState,
                                      ConceptSeeder.ConceptKey materialClass,
-                                     Integer excelRowNumber) {
-
+                                     Integer excelRowNumber,
+                                     List<String> containers) {
+        /** A find naming no container. */
+        public SpecimenSpecs(String fullIdentifier,
+                             Integer identifier,
+                             ConceptSeeder.ConceptKey material,
+                             ConceptSeeder.ConceptKey type,
+                             ConceptSeeder.ConceptKey interpretation,
+                             String authorEmail,
+                             String institutionIdentifier,
+                             List<String> authors,
+                             List<String> collectors,
+                             OffsetDateTime creationTime,
+                             RecordingUnitSeeder.RecordingUnitKey recordingUnitKey,
+                             String description,
+                             String comments,
+                             String isolationNumber,
+                             Integer taq,
+                             Integer tpq,
+                             String otherIdentifier,
+                             ConceptSeeder.ConceptKey chronologicalAttribution,
+                             Integer numberOfElements,
+                             OffsetDateTime collectionDate,
+                             ConceptSeeder.ConceptKey sanitaryState,
+                             ConceptSeeder.ConceptKey materialClass,
+                             Integer excelRowNumber) {
+            this(fullIdentifier, identifier, material, type, interpretation, authorEmail, institutionIdentifier, authors, collectors, creationTime, recordingUnitKey, description, comments, isolationNumber, taq, tpq, otherIdentifier, chronologicalAttribution, numberOfElements, collectionDate, sanitaryState, materialClass, excelRowNumber,
+                    List.of());
+        }
     }
 
     private List<Person> buildPersonList(Map<String, Person> personCache, List<String> emails, String fieldPrefix, Institution institution) {
@@ -130,6 +161,7 @@ public class SpecimenSeeder {
 
         flushInBatches(toInsert, progress);
         flushInBatches(toUpdate, progress);
+        linkContainers(specs, built, toInsert, toUpdate);
         // specs skipped as in-batch duplicates never went into toInsert/toUpdate,
         // so they'd otherwise never be accounted for in the running total.
         progress.advance(specs.size() - toInsert.size() - toUpdate.size());
@@ -258,6 +290,35 @@ public class SpecimenSeeder {
             originLinks.relation().setParentsUnchecked(sp.getId(), Set.of(sp.getRecordingUnit().getId()),
                     sp.getCreatedByInstitution().getId(), projectId);
         }
+    }
+
+    /**
+     * The containers the lines name, for the finds just saved; a find on several lines is in all of their containers.
+     * A find whose lines name none keeps the ones it has.
+     */
+    private void linkContainers(List<SpecimenSpecs> specs, List<Specimen> built, List<Specimen> inserted,
+                                List<Specimen> updated) {
+        Map<String, Set<String>> namedByFind = new HashMap<>();
+        for (int i = 0; i < built.size(); i++) {
+            List<String> named = specs.get(i).containers();
+            if (!named.isEmpty()) {
+                namedByFind.computeIfAbsent(dedupKey(built.get(i)), k -> new LinkedHashSet<>()).addAll(named);
+            }
+        }
+        if (namedByFind.isEmpty()) return;
+
+        Map<Long, Map<String, Long>> containersByProject = new HashMap<>();
+        Stream.concat(inserted.stream(), updated.stream()).forEach(sp -> {
+            Set<String> named = namedByFind.get(dedupKey(sp));
+            if (named == null || sp.getId() == null) return;
+            Long projectId = sp.getRecordingUnit().getActionUnit().getId();
+            Map<String, Long> ids = containersByProject.computeIfAbsent(projectId, id -> containerRepository
+                    .findAllByActionUnitId(id).stream()
+                    .collect(Collectors.toMap(Container::getIdentifier, Container::getId, (a, b) -> a)));
+            Set<Long> parents = named.stream().map(ids::get).filter(Objects::nonNull).collect(Collectors.toSet());
+            containerSpecimenLinks.relation().setParentsUnchecked(sp.getId(), parents,
+                    sp.getCreatedByInstitution().getId(), projectId);
+        });
     }
 
     private String dedupKey(Specimen sp) {

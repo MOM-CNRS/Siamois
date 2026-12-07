@@ -29,6 +29,9 @@ Les noms ci-dessous sont ceux que SIAMOIS reconnaît tout seul. Les majuscules e
 | **Stratigraphie** | Les relations stratigraphiques entre UE | Unité 1 et Unité 2 |
 | **Mobilier** | Le mobilier (objets, lots, prélèvements) | Identifiant |
 | **Phase** | Les phases | Identifiant |
+| **Contenants** | Les contenants | Identifiant |
+| **Documents** | La documentation | Identifiant |
+| **Etudes** | Les études et traitements | Identifiant ou Éléments associés |
 
 Une feuille absente est simplement ignorée. Les anciens noms (`Unité spatiale`, `UE`, `Prelev`, `UE_rel`, `Strati_Rel`, `Lieu_rel`) fonctionnent toujours.
 
@@ -115,6 +118,46 @@ Une ligne est importée si **Identifiant** est renseigné.
 | TAQ, TPQ | Terminus ante quem, terminus post quem |
 | Institution | Ignorée dans un projet |
 
+### Contenants
+
+| Colonne | Contenu |
+|---|---|
+| Identifiant | Identifiant du contenant, unique dans le projet |
+| Type | Libellé du type de contenant |
+
+La colonne **Contenants** de la feuille Mobilier cite un ou plusieurs identifiants séparés par `&` ou `;`. Un contenant
+cité sans ligne dans cette feuille est créé avec son seul identifiant.
+
+### Documents
+
+| Colonne | Contenu |
+|---|---|
+| Identifiant | Unique dans le projet |
+| Titre, Description, Format, Éditeur, Informations complémentaires | Texte libre |
+| Type, Catégorie | Libellés du vocabulaire |
+| Nature du support | Un ou plusieurs libellés séparés par `&` ou `;` |
+| Auteurs, Contributeurs | `Nom & Prénom` ou `Prénom Nom`, plusieurs personnes séparées par `\|` ou `;`. Les inconnues sont créées |
+| Date de réalisation | `AAAA-MM-JJ` ou année seule |
+| Nombre d'éléments | Entier |
+| Éléments associés | Identifiants d'UE, de mobiliers ou de phases séparés par `&` ou `;` ; le code d'opération en préfixe est toléré |
+| Contenants | Identifiants de contenants ; les inconnus sont créés |
+
+Un élément associé introuvable ne bloque pas l'import : il est noté dans les informations complémentaires du document.
+
+### Études et traitements
+
+| Colonne | Contenu |
+|---|---|
+| Identifiant | Unique dans le projet. Vide, il est formé à partir du premier élément associé (`ETU-<élément>`) |
+| Type | Libellé du vocabulaire |
+| Date de l'étude | `AAAA-MM-JJ` ou année |
+| Code du rapport, Lieu du traitement, Identifiant lié au traitement, Informations complémentaires | Texte libre |
+| Période du traitement | Une date, ou `début & fin` |
+| Responsable du traitement | `Nom & Prénom` ou `Prénom Nom` (une personne ; créée si inconnue) |
+| Éléments associés | Identifiants d'UE ou de mobiliers séparés par `&` ou `;` ; le code d'opération en préfixe est toléré |
+
+Le classeur d'exemple ne contient pas cette feuille.
+
 ### Phase
 
 Une ligne est importée si **Identifiant** est renseigné.
@@ -141,7 +184,7 @@ Elle sert à **dire à SIAMOIS comment lire un fichier dont les noms sont diffé
 
 | Colonne | Ce qu'on y met |
 |---|---|
-| **Table dans SIAMOIS** | La table concernée : Lieu, Unité d'enregistrement, Mobilier, Phase, Relations entre lieux, Relations entre UE ou Stratigraphie |
+| **Table dans SIAMOIS** | La table concernée : Lieu, Unité d'enregistrement, Mobilier, Phase, Contenant, Document, Étude, Relations entre lieux, Relations entre UE ou Stratigraphie |
 | **Nom de la feuille dans votre fichier** | Le nom de la feuille telle qu'elle s'appelle dans votre classeur |
 | **Colonne dans votre fichier** | L'en-tête de colonne tel que vous l'avez écrit. Laisser vide pour déclarer seulement la feuille |
 | **Champ dans SIAMOIS** | Le champ de SIAMOIS que cette colonne alimente (un nom de la liste ci-dessus) |

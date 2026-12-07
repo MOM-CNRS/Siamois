@@ -11,12 +11,19 @@ import java.util.Map;
  *              d'import) : aucune feuille ni colonne n'est alors reconnue en plus par son nom habituel, une table sans
  *              feuille n'est pas cherchée sous son nom par défaut, et une colonne marquée
  *              {@link ImportSchema#IGNORED_COLUMN} n'est pas lue
+ * @param sheetTypes nom de feuille → libellé du type donné aux lignes de la feuille qui n'en portent pas
  */
 public record SheetMetadata(
         Map<String, List<String>> tableToSheets,
         Map<String, Map<String, String>> columnAliases,
-        boolean exact
+        boolean exact,
+        Map<String, String> sheetTypes
 ) {
+    public SheetMetadata(Map<String, List<String>> tableToSheets, Map<String, Map<String, String>> columnAliases,
+                         boolean exact) {
+        this(tableToSheets, columnAliases, exact, Map.of());
+    }
+
     public SheetMetadata(Map<String, List<String>> tableToSheets, Map<String, Map<String, String>> columnAliases) {
         this(tableToSheets, columnAliases, false);
     }

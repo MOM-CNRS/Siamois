@@ -72,6 +72,16 @@ public class PersonSeeder {
         return resolved;
     }
 
+    /** Same as {@link #findOrCreatePerson} when the first and last names are already told apart. */
+    public Person findOrCreateByName(String firstname, String lastname, Institution institution) {
+        Person resolved = getOrCreatePerson(null, firstname, lastname,
+                firstname.replaceAll("\\s+", "") + "." + lastname.replaceAll("\\s+", ""));
+        if (institution != null) {
+            ensureMemberOfInstitution(resolved, institution);
+        }
+        return resolved;
+    }
+
     private Person findOrCreatePersonFromEmail(String email) {
         Person existing = findPersonOrReturnNull(email);
         if (existing != null) {

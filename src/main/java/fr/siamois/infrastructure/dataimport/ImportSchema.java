@@ -35,6 +35,11 @@ public final class ImportSchema {
     public static final String RECORDING_UNIT = "recording_unit";
     public static final String SPECIMEN = "specimen";
     public static final String PHASE = "phase";
+    public static final String CONTAINER = "container";
+    public static final String DOCUMENT = "document";
+    public static final String STUDY = "study";
+    /** Column of a find naming its containers. */
+    public static final String KEY_CONTAINERS = "contenants";
     public static final String RECORDING_REL = "recordingRel";
     public static final String STRATI_REL = "stratiRel";
     public static final String SPATIAL_UNIT_REL = "spatialUnitRel";
@@ -54,6 +59,9 @@ public final class ImportSchema {
             Map.entry(RECORDING_UNIT, HEADER_RECORDING_UNIT),
             Map.entry(SPECIMEN,       "Mobilier"),
             Map.entry(PHASE,          "Phase"),
+            Map.entry(CONTAINER,      "Contenants"),
+            Map.entry(DOCUMENT,       "Documents"),
+            Map.entry(STUDY,          "Etudes"),
             Map.entry(RECORDING_REL,   "Relations entre UE"),
             Map.entry(STRATI_REL,      "Stratigraphie"),
             Map.entry(SPATIAL_UNIT_REL, "Relations entre lieux")
@@ -85,12 +93,30 @@ public final class ImportSchema {
             Map.entry(RECORDING_UNIT, HEADER_RECORDING_UNIT),
             Map.entry(SPECIMEN,       "Mobilier"),
             Map.entry(PHASE,          "Phase"),
+            Map.entry(CONTAINER,      "Contenant"),
+            Map.entry(DOCUMENT,       "Document"),
+            Map.entry(STUDY,          "Étude"),
             Map.entry(RECORDING_REL,   "Relations entre UE"),
             Map.entry(STRATI_REL,      "Stratigraphie"),
             Map.entry(SPATIAL_UNIT_REL, "Relations entre lieux")
     );
 
     public static final String TYPE_LABEL = "type label";
+    /** Header, in the {@code _meta} sheet, of the value a sheet gives to a field its rows leave empty. */
+    public static final String META_VALUE = "Valeur fixe";
+
+    /** Target of an import template giving every row of a sheet a type, when the row has none. */
+    public static final String DEFAULT_TYPE_HEADER = "Type par défaut";
+
+    /** Internal key of the column holding the type label of a table's rows; null for a table without a type. */
+    public static String typeKeyOf(String tableId) {
+        if (SPECIMEN.equals(tableId)) {
+            return "categorie label";
+        }
+        return SPATIAL_UNIT.equals(tableId) || RECORDING_UNIT.equals(tableId) || PHASE.equals(tableId)
+                || CONTAINER.equals(tableId) || DOCUMENT.equals(tableId) || STUDY.equals(tableId) ? TYPE_LABEL : null;
+    }
+
     /** Maps technical table ID → canonical column names expected for that entity. */
     public static final Map<String, List<String>> EXPECTED_COLUMNS = Map.ofEntries(
             Map.entry(INSTITUTION,      List.of("nom", DESCRIPTION, IDENTIFIANT, "email admins", "thesaurus")),
@@ -125,7 +151,15 @@ public final class ImportSchema {
                                                 "nombre d'elements", "date de collecte",
                                                 "methode de collecte uri", "methode de collecte label",
                                                 "etat sanitaire uri", "etat sanitaire label",
-                                                "classe matiere uri", "classe matiere label")),
+                                                "classe matiere uri", "classe matiere label", KEY_CONTAINERS)),
+            Map.entry(CONTAINER,      List.of(IDENTIFIANT, TYPE_URI, TYPE_LABEL)),
+            Map.entry(STUDY,          List.of(IDENTIFIANT, TYPE_URI, TYPE_LABEL, "date etude", "code rapport",
+                                                "periode traitement", "lieu traitement", "responsable traitement",
+                                                "identifiant traitement", "elements associes", KEY_COMMENT)),
+            Map.entry(DOCUMENT,       List.of(IDENTIFIANT, "titre", TYPE_URI, TYPE_LABEL, "categorie document uri", "categorie document label",
+                                                DESCRIPTION, "nature support", "format", "auteurs", "contributeurs",
+                                                "editeur", "date de realisation", "nombre d'elements",
+                                                "elements associes", KEY_CONTAINERS, KEY_COMMENT)),
             Map.entry(PHASE,          List.of(IDENTIFIANT, "titre", TYPE_URI, TYPE_LABEL, DESCRIPTION,
                                                 "ordre", "borne inferieure", "borne superieure",
                                                 "auteur", "projet", INSTITUTION,
@@ -189,7 +223,19 @@ public final class ImportSchema {
                     "taq", "TAQ", "tpq", "TPQ", "autre identifiant", "Autre identifiant",
                     KEY_CHRONOLOGY_LABEL, "Attribution chronologique", "nombre d'elements", "Nombre d'éléments",
                     "date de collecte", "Date de collecte", "methode de collecte label", "Nature du prélèvement",
-                    "etat sanitaire label", "État sanitaire"),
+                    "etat sanitaire label", "État sanitaire", KEY_CONTAINERS, "Contenants"),
+            CONTAINER, ordered(IDENTIFIANT, HEADER_IDENTIFIER, TYPE_LABEL, "Type"),
+            STUDY, ordered(IDENTIFIANT, HEADER_IDENTIFIER, TYPE_LABEL, "Type", "date etude", "Date de l'étude",
+                    "code rapport", "Code du rapport", "periode traitement", "Période du traitement",
+                    "lieu traitement", "Lieu du traitement", "responsable traitement", "Responsable du traitement",
+                    "identifiant traitement", "Identifiant lié au traitement", "elements associes", "Éléments associés",
+                    KEY_COMMENT, "Informations complémentaires"),
+            DOCUMENT, ordered(IDENTIFIANT, HEADER_IDENTIFIER, "titre", "Titre", TYPE_LABEL, "Type",
+                    "categorie document label", "Catégorie", DESCRIPTION, HEADER_DESCRIPTION, "nature support", "Nature du support",
+                    "format", "Format", "auteurs", "Auteurs", "contributeurs", "Contributeurs", "editeur", "Éditeur",
+                    "date de realisation", "Date de réalisation", "nombre d'elements", "Nombre d'éléments",
+                    "elements associes", "Éléments associés", KEY_CONTAINERS, "Contenants",
+                    KEY_COMMENT, "Informations complémentaires"),
             PHASE, ordered(
                     IDENTIFIANT, HEADER_IDENTIFIER, "titre", "Titre", TYPE_LABEL, "Type", DESCRIPTION, HEADER_DESCRIPTION,
                     "ordre", "Numéro d'ordre", "borne inferieure", "Borne inférieure", "borne superieure", "Borne supérieure",

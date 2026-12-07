@@ -494,6 +494,14 @@
                                                                            itemLabel="#{t.label()}" itemValue="#{t.key()}"/>
                                                             <p:ajax event="change" process="@this" listener="#{projectUploadSettingsBean.onMappingMenuChange()}" update="@(.mapping-panel) @(.mapping-actions) @(.import-bar)"/>
                                                         </p:selectOneMenu>
+                                                        <h:panelGroup rendered="#{projectUploadSettingsBean.hasType(m.sheetName)}">
+                                                            <span style="margin-right:10px;">Type par défaut</span>
+                                                            <p:inputText value="#{projectUploadSettingsBean.sheetTypes[m.sheetName]}"
+                                                                         placeholder="lu dans le fichier" style="width:14rem;"
+                                                                         title="Donné aux lignes de la feuille qui n'ont pas de type">
+                                                                <p:ajax event="change" process="@this" listener="#{projectUploadSettingsBean.onMappingMenuChange()}" update="@(.mapping-panel) @(.mapping-actions) @(.import-bar)"/>
+                                                            </p:inputText>
+                                                        </h:panelGroup>
                                                         <h:panelGroup rendered="#{projectUploadSettingsBean.isSheetRetabled(m.sheetName)}">
                                                             <span style="font-size:0.75rem;color:#8a6d1e;">Appliquez pour choisir les champs de cette table.</span>
                                                         </h:panelGroup>
@@ -795,6 +803,114 @@
                                                 </h:panelGroup>
                                             </h:panelGroup>
                                             <h:panelGroup rendered="#{!projectUploadSettingsBean.phaseTab.hasErrors()}">
+                                                <div class="success-row"><span
+                                                        style="font-size:1.125rem;">✓</span> Aucune erreur sur cette feuille.
+                                                </div>
+                                            </h:panelGroup>
+                                        </p:tab>
+
+                                        <p:tab>
+                                            <f:facet name="title">
+                                                <span style="display:flex;align-items:center;gap:7px;padding:2px 0;">
+                                                    <span>Contenants</span>
+                                                    <span style="font-size:0.6875rem;border-radius:20px;padding:1px 8px;font-weight:600;color:#3a5a3c;background:#eaf3ea;border:1px solid #cfe3cf;">#{projectUploadSettingsBean.containerTab.totalCount}</span>
+                                                    <h:panelGroup
+                                                            rendered="#{projectUploadSettingsBean.containerTab.hasErrors()}"><span
+                                                            style="font-size:0.6875rem;border-radius:20px;padding:1px 8px;font-weight:700;color:#fff;background:#c2554c;">#{projectUploadSettingsBean.containerTab.errorCount}</span></h:panelGroup>
+                                                    <h:panelGroup
+                                                            rendered="#{!projectUploadSettingsBean.containerTab.hasErrors()}"><span
+                                                            style="font-size:0.6875rem;border-radius:20px;padding:1px 7px;font-weight:600;color:#3a5a3c;background:#eaf3ea;border:1px solid #cfe3cf;">✓</span></h:panelGroup>
+                                                </span>
+                                            </f:facet>
+                                            <h:panelGroup rendered="#{projectUploadSettingsBean.containerTab.hasErrors()}">
+                                                <div class="err-table-head">
+                                                    <span>Feuille</span><span>Ligne</span><span>Colonne</span><span>Description</span>
+                                                </div>
+                                                <ui:repeat value="#{projectUploadSettingsBean.containerTab.errors}" var="e">
+                                                    <div class="err-row"><b>#{projectUploadSettingsBean.getErrorSheetLabel(e)}</b><span
+                                                            style="color:#666;">#{e.row()}</span><span
+                                                            style="color:#666;">#{e.column()}</span><span
+                                                            style="color:#555;">#{e.message()}<ui:include
+                                                            src="vocabularyErrorLinks.xhtml"><ui:param name="err"
+                                                            value="#{e}"/></ui:include></span></div>
+                                                </ui:repeat>
+                                                <h:panelGroup rendered="#{projectUploadSettingsBean.containerTab.errorsCapped}">
+                                                    <div class="err-row" style="color:#b5403a;font-style:italic;">Affichage limité aux 200 premières erreurs — corrigez-les puis relancez l'import pour voir la suite.</div>
+                                                </h:panelGroup>
+                                            </h:panelGroup>
+                                            <h:panelGroup rendered="#{!projectUploadSettingsBean.containerTab.hasErrors()}">
+                                                <div class="success-row"><span
+                                                        style="font-size:1.125rem;">✓</span> Aucune erreur sur cette feuille.
+                                                </div>
+                                            </h:panelGroup>
+                                        </p:tab>
+
+                                        <p:tab>
+                                            <f:facet name="title">
+                                                <span style="display:flex;align-items:center;gap:7px;padding:2px 0;">
+                                                    <span>Documents</span>
+                                                    <span style="font-size:0.6875rem;border-radius:20px;padding:1px 8px;font-weight:600;color:#3a5a3c;background:#eaf3ea;border:1px solid #cfe3cf;">#{projectUploadSettingsBean.documentTab.totalCount}</span>
+                                                    <h:panelGroup
+                                                            rendered="#{projectUploadSettingsBean.documentTab.hasErrors()}"><span
+                                                            style="font-size:0.6875rem;border-radius:20px;padding:1px 8px;font-weight:700;color:#fff;background:#c2554c;">#{projectUploadSettingsBean.documentTab.errorCount}</span></h:panelGroup>
+                                                    <h:panelGroup
+                                                            rendered="#{!projectUploadSettingsBean.documentTab.hasErrors()}"><span
+                                                            style="font-size:0.6875rem;border-radius:20px;padding:1px 7px;font-weight:600;color:#3a5a3c;background:#eaf3ea;border:1px solid #cfe3cf;">✓</span></h:panelGroup>
+                                                </span>
+                                            </f:facet>
+                                            <h:panelGroup rendered="#{projectUploadSettingsBean.documentTab.hasErrors()}">
+                                                <div class="err-table-head">
+                                                    <span>Feuille</span><span>Ligne</span><span>Colonne</span><span>Description</span>
+                                                </div>
+                                                <ui:repeat value="#{projectUploadSettingsBean.documentTab.errors}" var="e">
+                                                    <div class="err-row"><b>#{projectUploadSettingsBean.getErrorSheetLabel(e)}</b><span
+                                                            style="color:#666;">#{e.row()}</span><span
+                                                            style="color:#666;">#{e.column()}</span><span
+                                                            style="color:#555;">#{e.message()}<ui:include
+                                                            src="vocabularyErrorLinks.xhtml"><ui:param name="err"
+                                                            value="#{e}"/></ui:include></span></div>
+                                                </ui:repeat>
+                                                <h:panelGroup rendered="#{projectUploadSettingsBean.documentTab.errorsCapped}">
+                                                    <div class="err-row" style="color:#b5403a;font-style:italic;">Affichage limité aux 200 premières erreurs — corrigez-les puis relancez l'import pour voir la suite.</div>
+                                                </h:panelGroup>
+                                            </h:panelGroup>
+                                            <h:panelGroup rendered="#{!projectUploadSettingsBean.documentTab.hasErrors()}">
+                                                <div class="success-row"><span
+                                                        style="font-size:1.125rem;">✓</span> Aucune erreur sur cette feuille.
+                                                </div>
+                                            </h:panelGroup>
+                                        </p:tab>
+
+                                        <p:tab>
+                                            <f:facet name="title">
+                                                <span style="display:flex;align-items:center;gap:7px;padding:2px 0;">
+                                                    <span>Études</span>
+                                                    <span style="font-size:0.6875rem;border-radius:20px;padding:1px 8px;font-weight:600;color:#3a5a3c;background:#eaf3ea;border:1px solid #cfe3cf;">#{projectUploadSettingsBean.studyTab.totalCount}</span>
+                                                    <h:panelGroup
+                                                            rendered="#{projectUploadSettingsBean.studyTab.hasErrors()}"><span
+                                                            style="font-size:0.6875rem;border-radius:20px;padding:1px 8px;font-weight:700;color:#fff;background:#c2554c;">#{projectUploadSettingsBean.studyTab.errorCount}</span></h:panelGroup>
+                                                    <h:panelGroup
+                                                            rendered="#{!projectUploadSettingsBean.studyTab.hasErrors()}"><span
+                                                            style="font-size:0.6875rem;border-radius:20px;padding:1px 7px;font-weight:600;color:#3a5a3c;background:#eaf3ea;border:1px solid #cfe3cf;">✓</span></h:panelGroup>
+                                                </span>
+                                            </f:facet>
+                                            <h:panelGroup rendered="#{projectUploadSettingsBean.studyTab.hasErrors()}">
+                                                <div class="err-table-head">
+                                                    <span>Feuille</span><span>Ligne</span><span>Colonne</span><span>Description</span>
+                                                </div>
+                                                <ui:repeat value="#{projectUploadSettingsBean.studyTab.errors}" var="e">
+                                                    <div class="err-row"><b>#{projectUploadSettingsBean.getErrorSheetLabel(e)}</b><span
+                                                            style="color:#666;">#{e.row()}</span><span
+                                                            style="color:#666;">#{e.column()}</span><span
+                                                            style="color:#555;">#{e.message()}<ui:include
+                                                            src="vocabularyErrorLinks.xhtml"><ui:param name="err"
+                                                            value="#{e}"/></ui:include></span></div>
+                                                </ui:repeat>
+                                                <h:panelGroup rendered="#{projectUploadSettingsBean.studyTab.errorsCapped}">
+                                                    <div class="err-row" style="color:#b5403a;font-style:italic;">Affichage limité aux 200 premières erreurs — corrigez-les puis relancez l'import pour voir la suite.</div>
+                                                </h:panelGroup>
+                                            </h:panelGroup>
+                                            <h:panelGroup rendered="#{!projectUploadSettingsBean.studyTab.hasErrors()}">
                                                 <div class="success-row"><span
                                                         style="font-size:1.125rem;">✓</span> Aucune erreur sur cette feuille.
                                                 </div>

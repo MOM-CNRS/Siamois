@@ -57,7 +57,7 @@ personne, et la cible est le format d'import de SIAMOIS.
 Règles :
 
 - Les tables acceptées sont celles d'un import de projet : Lieu, Relations entre lieux, Unité d'enregistrement,
-  Relations entre UE, Stratigraphie, Mobilier, Phase. Les noms de table et de colonne sont tolérants sur la casse et
+  Relations entre UE, Stratigraphie, Mobilier, Phase, Contenant, Document, Étude. Les noms de table et de colonne sont tolérants sur la casse et
   les accents (`ImportSchema.tableIdOf`, `columnKey`).
 - Les colonnes cibles sont celles de `ImportSchema.EXPECTED_COLUMNS` pour la table. Les colonnes Institution et Projet
   ne sont pas proposées : elles sont ignorées dans un import de projet.
@@ -67,12 +67,31 @@ Règles :
 - Une règle peut viser une source précise, quand le nom de colonne diffère d'une feuille du fichier à l'autre.
 - Sont rejetés, comme dans toute la grammaire, les clés inconnues ; et, par le contrôle propre à l'import, les sources
   qui ne sont pas des feuilles de fichier, les tables et colonnes inconnues, et tout ce qui n'est pas un mapping direct
-  (`constant`, `concat`, `list`, jointure, chemin).
+  (`constant` hors type par défaut, `concat`, `list`, jointure, chemin).
 - La direction ne s'écrit pas dans le JSON : un modèle d'import est un modèle dont toutes les sources sont des
   feuilles de fichier. Un JSON d'export est donc refusé à l'import d'un modèle, et inversement par le contrôle de
   l'export (`ExportTemplateChecker` rejette les sources `TABLE`).
 
 Le même fichier peut servir à ShareQ3, qui lit les sources `TABLE` et les champs nommés (cœur commun du langage).
+
+### Type par défaut d'une feuille
+
+Une feuille peut donner un type à ses lignes qui n'en ont pas (par exemple une feuille `prelevement` lue dans Mobilier).
+Tables concernées : Lieu, Unité d'enregistrement, Mobilier, Phase. Une ligne qui porte son propre type le garde.
+
+- Écran d'import : champ « Type par défaut » à côté de la table de la feuille.
+- Modèle JSON : cible `"<Table>.Type par défaut"` avec `"constant": "Prélèvement"` ; c'est la seule valeur fixe acceptée.
+- Feuille `_meta` : une ligne avec la table, la feuille, `Champ dans SIAMOIS` = `Type` et la colonne `Valeur fixe`.
+
+La valeur est le libellé du concept ; `SheetTypeFiller` l'écrit dans le classeur en mémoire avant les parseurs.
+
+### Contenants
+
+- Table **Contenants** (feuille `Contenants`) : `Identifiant` (obligatoire) et `Type`.
+- Colonne **Contenants** du Mobilier : un ou plusieurs identifiants séparés par `&` ou `;`.
+- Un contenant cité sans ligne dans la feuille Contenants est créé avec son seul identifiant.
+- Un mobilier présent sur plusieurs lignes est rattaché à tous les contenants cités. Une cellule vide ne détache rien ;
+  une cellule remplie remplace les contenants du mobilier.
 
 ## 3. Code
 
