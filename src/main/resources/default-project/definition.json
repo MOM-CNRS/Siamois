@@ -153,6 +153,7 @@
         {
           "label": "Céramique",
           "concept": "1425",
+          "fields": [{"name": "Détermination libre", "description": "Détermination en texte libre, en complément de la détermination du thésaurus.", "fieldType": "TEXT", "alignedOn": "specimen.freedetermination"}],
           "identifierFormat": "CER{NUM_MOBILIER:000}",
           "defaults": {
             "SIAS.MATIERE": "1436",
@@ -162,6 +163,7 @@
         {
           "label": "Métal",
           "concept": "1426",
+          "fields": [{"name": "Détermination libre", "description": "Détermination en texte libre, en complément de la détermination du thésaurus.", "fieldType": "TEXT", "alignedOn": "specimen.freedetermination"}],
           "identifierFormat": "MET{NUM_MOBILIER:000}",
           "defaults": {
             "SIAS.MATIERE": "1437"
@@ -170,6 +172,7 @@
         {
           "label": "Industrie lithique",
           "concept": "1427",
+          "fields": [{"name": "Détermination libre", "description": "Détermination en texte libre, en complément de la détermination du thésaurus.", "fieldType": "TEXT", "alignedOn": "specimen.freedetermination"}],
           "identifierFormat": "LIT{NUM_MOBILIER:000}",
           "defaults": {
             "SIAS.MATIERE": "1434"
@@ -178,6 +181,7 @@
         {
           "label": "Verre",
           "concept": "1428",
+          "fields": [{"name": "Détermination libre", "description": "Détermination en texte libre, en complément de la détermination du thésaurus.", "fieldType": "TEXT", "alignedOn": "specimen.freedetermination"}],
           "identifierFormat": "VER{NUM_MOBILIER:000}",
           "defaults": {
             "SIAS.MATIERE": "1438"
@@ -186,6 +190,7 @@
         {
           "label": "Faune",
           "concept": "1429",
+          "fields": [{"name": "Détermination libre", "description": "Détermination en texte libre, en complément de la détermination du thésaurus.", "fieldType": "TEXT", "alignedOn": "specimen.freedetermination"}],
           "identifierFormat": "FAU{NUM_MOBILIER:000}",
           "defaults": {
             "SIAS.MATIERE": "1433"
@@ -194,6 +199,7 @@
         {
           "label": "Terre cuite architecturale",
           "concept": "1430",
+          "fields": [{"name": "Détermination libre", "description": "Détermination en texte libre, en complément de la détermination du thésaurus.", "fieldType": "TEXT", "alignedOn": "specimen.freedetermination"}],
           "identifierFormat": "TCA{NUM_MOBILIER:000}",
           "defaults": {
             "SIAS.MATIERE": "1436"
@@ -202,6 +208,7 @@
         {
           "label": "Vestige anthropobiologique (VAB)",
           "concept": "1431",
+          "fields": [{"name": "Détermination libre", "description": "Détermination en texte libre, en complément de la détermination du thésaurus.", "fieldType": "TEXT", "alignedOn": "specimen.freedetermination"}],
           "identifierFormat": "VAB{NUM_MOBILIER:000}",
           "defaults": {
             "SIAS.MATIERE": "1433",

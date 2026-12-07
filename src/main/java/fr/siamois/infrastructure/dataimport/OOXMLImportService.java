@@ -1388,6 +1388,16 @@ public class OOXMLImportService {
 
     /** The term in the list set up for the field: on the project and the line's type, else where its code is read. */
     private ConceptSeeder.ConceptKey resolveLabel(Long institutionId, String fieldCode, String label) {
+        try {
+            return resolveExactLabel(institutionId, fieldCode, label);
+        } catch (IllegalStateException e) {
+            // a cell written as a sentence, whose term has no full stop
+            if (!label.endsWith(".")) throw e;
+            return resolveExactLabel(institutionId, fieldCode, label.substring(0, label.length() - 1).trim());
+        }
+    }
+
+    private ConceptSeeder.ConceptKey resolveExactLabel(Long institutionId, String fieldCode, String label) {
         Long project = importedProject.get();
         if (project == null) {
             return keyOf(conceptService.resolveConceptByLabel(institutionId, fieldCode, label), label);

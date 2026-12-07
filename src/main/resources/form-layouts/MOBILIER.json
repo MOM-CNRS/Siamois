@@ -161,6 +161,7 @@
     } ]
   }, {
     "label" : "specimen.header.anthropobiology",
+    "onlyForTypes" : [ { "vocabularyExtId" : "th338", "conceptExtId" : "1431" } ],
     "fields" : [ {
       "fieldId" : -430,
       "binding" : "studyPotential",
@@ -172,6 +173,7 @@
     } ]
   }, {
     "label" : "specimen.header.sampling",
+    "onlyForTypes" : [ { "vocabularyExtId" : "th338", "conceptExtId" : "1432" } ],
     "fields" : [ {
       "fieldId" : -437,
       "binding" : "samplingNature",

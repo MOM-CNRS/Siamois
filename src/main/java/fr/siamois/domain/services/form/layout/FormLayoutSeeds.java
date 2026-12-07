@@ -95,6 +95,27 @@ public class FormLayoutSeeds {
         return ids;
     }
 
+    /**
+     * The fields of the sections the initial layout keeps for some types only ({@code "onlyForTypes"}), when the type
+     * given is not one of them: what a type configured by a project template does not show.
+     */
+    public Set<Long> fieldIdsNotForType(ConfigurableTable table, String vocabularyExtId, String conceptExtId) {
+        Set<Long> ids = new HashSet<>();
+        for (JsonNode group : rawOf(table).get(GROUPS)) {
+            JsonNode types = group.get("onlyForTypes");
+            if (types == null) continue;
+            boolean own = false;
+            for (JsonNode type : types) {
+                own |= type.get("vocabularyExtId").asText().equalsIgnoreCase(vocabularyExtId)
+                        && type.get("conceptExtId").asText().equalsIgnoreCase(conceptExtId);
+            }
+            if (!own) {
+                group.get(FIELDS).forEach(field -> ids.add(field.get(FIELD_ID).asLong()));
+            }
+        }
+        return ids;
+    }
+
     /** The rules the initial layout gives a field, {@link FieldRules#NONE} when it has none. */
     public FieldRules rulesOf(ConfigurableTable table, long fieldId) {
         for (JsonNode group : rawOf(table).get(GROUPS)) {

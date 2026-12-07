@@ -36,7 +36,7 @@ class ImportFieldListTest {
         type.setVocabulary(vocabulary);
         Mockito.when(concepts.resolveConceptByLabel(eq(1L), eq(2L), anyString(), eq("Métal"))).thenReturn(type);
         ConceptDTO material = ConceptDTO.builder().externalId("99")
-                .vocabulary(VocabularyDTO.builder().externalVocabularyId("th353").build()).build();
+                .vocabulary(VocabularyDTO.builder().externalVocabularyId("th354").build()).build();
         Mockito.when(lists.findOfferedByLabel(any(), eq(2L), eq(7L), eq("fer"))).thenReturn(Optional.of(List.of(material)));
         OOXMLImportService service = new OOXMLImportService(concepts);
         ReflectionTestUtils.setField(service, "fieldConfigurationService", lists);

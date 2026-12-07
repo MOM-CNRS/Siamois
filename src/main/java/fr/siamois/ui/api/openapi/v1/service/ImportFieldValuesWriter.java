@@ -267,15 +267,24 @@ public class ImportFieldValuesWriter {
         if (known != null) {
             return known;
         }
-        Long found = fieldConfigurationService.fetchAutocomplete(field, label, projectId, lineTypeId).stream()
+        // a cell written as a sentence, whose term has no full stop
+        Optional<Long> match = findTerm(field, label, projectId, lineTypeId);
+        if (match.isEmpty() && label.endsWith(".")) {
+            match = findTerm(field, label.substring(0, label.length() - 1).trim(), projectId, lineTypeId);
+        }
+        Long found = match.orElseThrow(() -> new IllegalStateException("terme absent du vocabulaire"));
+        terms.put(key, found);
+        return found;
+    }
+
+    private Optional<Long> findTerm(CustomFieldConcept field, String label, Long projectId, Long lineTypeId)
+            throws Exception {
+        return fieldConfigurationService.fetchAutocomplete(field, label, projectId, lineTypeId).stream()
                 .filter(c -> label.equalsIgnoreCase(c.getOriginalPrefLabel())
                         || label.equalsIgnoreCase(c.getConceptLabelToDisplay().getLabel()))
                 .map(ConceptAutocompleteDTO::getConceptLabelToDisplay)
                 .map(l -> l.getConcept().getId())
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("terme absent du vocabulaire"));
-        terms.put(key, found);
-        return found;
+                .findFirst();
     }
 
     private Map<String, List<Long>> idsOf(String tableId, Long projectId) {

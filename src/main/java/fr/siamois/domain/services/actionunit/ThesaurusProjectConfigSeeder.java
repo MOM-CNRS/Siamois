@@ -72,13 +72,14 @@ public class ThesaurusProjectConfigSeeder {
     private final FormConfigService formConfigService;
     private final FormLayoutService formLayoutService;
     private final RelationFieldSettingsService relationFieldSettingsService;
+    private final fr.siamois.domain.services.form.layout.FormLayoutSeeds formLayoutSeeds;
     private final PlatformTransactionManager transactionManager;
 
     /**
      * What a template changes to the default project: the fields read in another thesaurus, each as the subtree of a
      * branch of it, and the types of the tables whose type list is one of those fields.
      *
-     * @param thesaurus the URL of the other thesaurus, e.g. {@code https://thesaurus.mom.fr/?idt=th353}
+     * @param thesaurus the URL of the other thesaurus, e.g. {@code https://thesaurus.mom.fr/?idt=th354}
      * @param fields    field code to the identifier of its branch there
      */
     public record Overlay(String thesaurus, Map<String, String> fields, List<DefaultProjectDefinition.Table> tables) {
@@ -207,14 +208,40 @@ public class ThesaurusProjectConfigSeeder {
             }
         }
         seedDefaults(projectId, vocabulary, table, typeConceptId, type, vocabularyFields);
-        seedAdditionalFields(info, projectId, table, typeConceptId, type);
+        seedAdditionalFields(info, projectId, vocabulary, table, typeConceptId, type);
+        hideSectionsOfOtherTypes(projectId, table, typeConceptId,
+                type.vocabulary() != null ? type.vocabulary() : typeVocabulary, type);
+    }
+
+    /** The concept, created without a label when the thesaurus does not define it yet. */
+    private Concept conceptOf(Vocabulary vocabulary, String externalId) {
+        return conceptRepository.findConceptByExternalIdIgnoreCase(vocabulary.getExternalVocabularyId(), externalId)
+                .orElseGet(() -> {
+                    Concept concept = new Concept();
+                    concept.setVocabulary(vocabulary);
+                    concept.setExternalId(externalId);
+                    return conceptRepository.save(concept);
+                });
+    }
+
+    /** The sections of the form that belong to other types (samples, human remains) are switched off. */
+    private void hideSectionsOfOtherTypes(Long projectId, ConfigurableTable table, Long typeConceptId,
+                                          String typeVocabulary, DefaultProjectDefinition.Type type) {
+        java.util.Set<Long> fieldIds = formLayoutSeeds.fieldIdsNotForType(table, typeVocabulary, type.concept());
+        if (fieldIds.isEmpty()) {
+            return;
+        }
+        tableFieldConfigService.typeNameOf(projectId, table, typeConceptId).ifPresentOrElse(
+                typeName -> formLayoutService.deactivateFields(projectId, table, typeName, fieldIds),
+                () -> log.warn("Type '{}' of table {} is not configured in project {}: its form is not trimmed",
+                        type.label(), table, projectId));
     }
 
     /**
      * The additional fields and relation fields of the type. One that cannot be created is logged and left out: it never
      * fails the type.
      */
-    private void seedAdditionalFields(UserInfo info, Long projectId, ConfigurableTable table, Long typeConceptId,
+    private void seedAdditionalFields(UserInfo info, Long projectId, Vocabulary vocabulary, ConfigurableTable table, Long typeConceptId,
                                       DefaultProjectDefinition.Type type) {
         if (type.fields().isEmpty() && type.relations().isEmpty()) {
             return;
@@ -227,6 +254,10 @@ public class ThesaurusProjectConfigSeeder {
         for (DefaultProjectDefinition.ExtraField field : type.fields()) {
             try {
                 tableFieldConfigService.createField(projectId, table, typeName.get(), field.name(), field.fieldType(), field.description());
+                if (field.alignedOn() != null) {
+                    tableFieldConfigService.alignField(projectId, table, typeName.get(), field.name(),
+                            conceptOf(vocabulary, field.alignedOn()));
+                }
             } catch (RuntimeException e) {
                 log.warn("Could not add the field '{}' to type '{}' of project {}", field.name(), type.label(), projectId, e);
             }

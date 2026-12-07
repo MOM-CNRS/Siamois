@@ -445,6 +445,19 @@ public class TableFieldConfigServiceImpl implements TableFieldConfigService {
         return toDto(linkField(result.savedReplacement, result.owner, true, false));
     }
 
+    @Override
+    @Transactional
+    public void alignField(Long projectId, ConfigurableTable table, String typeName, String fieldName, Concept concept) {
+        effectiveFields(projectId, table, typeName).values().stream()
+                .map(EffectiveField::field)
+                .filter(field -> fieldName.equals(field.getLabel()) && !isSystemField(field))
+                .findFirst()
+                .ifPresentOrElse(field -> {
+                    field.setConcept(concept);
+                    customFieldRepository.save(field);
+                }, () -> warnNoFieldOnType(projectId, table, typeName, fieldName));
+    }
+
     /**
      * Adds an already-defined custom field, picked from the catalog by its name, to a type. No-op
      * (returns the field as already configured) when a field with that name is present on the type.

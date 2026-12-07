@@ -348,6 +348,18 @@ public class FormLayoutService {
         }
     }
 
+    /** Takes these fields off the form of a type: they keep their place, switched off. */
+    @Transactional
+    public void deactivateFields(Long projectId, ConfigurableTable table, String typeName, Set<Long> fieldIds) {
+        FormConfig config = ensureOwnLayoutInternal(projectId, table, typeName);
+        fieldFormConfigRepository.findAllByFormConfigId(config.getId()).stream()
+                .filter(row -> fieldIds.contains(row.getField().getId()))
+                .forEach(row -> {
+                    row.setActive(false);
+                    fieldFormConfigRepository.save(row);
+                });
+    }
+
     @Transactional
     public void setFieldWidth(Long projectId, ConfigurableTable table, String typeName, String fieldName, FieldWidth width) {
         FormConfig config = ensureOwnLayoutInternal(projectId, table, typeName);

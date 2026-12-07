@@ -59,11 +59,12 @@ class ThesaurusProjectConfigSeederTest {
     private final FormConfig usFormConfig = new FormConfig();
     @Mock private RelationFieldSettingsService relationFieldSettingsService;
     private ThesaurusProjectConfigSeeder seeder;
+    @Mock private fr.siamois.domain.services.form.layout.FormLayoutSeeds formLayoutSeeds;
 
     @BeforeEach
     void setUp() {
         seeder = new ThesaurusProjectConfigSeeder(definition, vocabularyRepository, conceptRepository,
-                fieldCodeResolver, codeSourceService, tableFieldConfigService, formConfigService, formLayoutService, relationFieldSettingsService, transactionManager);
+                fieldCodeResolver, codeSourceService, tableFieldConfigService, formConfigService, formLayoutService, relationFieldSettingsService, formLayoutSeeds, transactionManager);
         vocabulary.setExternalVocabularyId(definition.externalVocabularyId());
         when(vocabularyRepository.findVocabularyByBaseUriAndVocabExternalId(definition.baseUri(), definition.externalVocabularyId()))
                 .thenReturn(Optional.of(vocabulary));
@@ -229,6 +230,27 @@ class ThesaurusProjectConfigSeederTest {
         verify(relationFieldSettingsService).createRelationField(eq(PROJECT_ID), eq(ConfigurableTable.STUDY), eq("Mouvement"),
                 eq("Lieu d'origine"), anyString(), argThat(draft -> draft.otherKinds().equals(
                         java.util.List.of(fr.siamois.domain.models.relation.RelationEndKind.SPATIAL_UNIT))), eq(person));
+    }
+
+    @Test
+    void seed_givesAnAlignedFieldItsConcept() {
+        var type = definition.tables().stream().filter(table -> table.table() == ConfigurableTable.MOBILIER)
+                .findFirst().orElseThrow().types().get(0);
+        ConceptFieldConfig typeCode = new ConceptFieldConfig();
+        typeCode.setFieldCode("SIAS.CAT");
+        when(fieldCodeResolver.findIn(vocabulary, "SIAS.CAT")).thenReturn(Optional.of(typeCode));
+        when(conceptRepository.findConceptByExternalIdIgnoreCase(definition.externalVocabularyId(), type.concept()))
+                .thenReturn(Optional.of(conceptOf(88L)));
+        when(tableFieldConfigService.createOrGetFormConfig(eq(PROJECT_ID), eq(ConfigurableTable.MOBILIER), anyLong()))
+                .thenReturn(Optional.of(new FormConfig()));
+        when(tableFieldConfigService.typeNameOf(PROJECT_ID, ConfigurableTable.MOBILIER, 88L)).thenReturn(Optional.of("Céramique"));
+        var concept = conceptOf(89L);
+        when(conceptRepository.findConceptByExternalIdIgnoreCase(vocabulary.getExternalVocabularyId(), "specimen.freedetermination"))
+                .thenReturn(Optional.of(concept));
+
+        seeder.seed(mock(UserInfo.class), PROJECT_ID);
+
+        verify(tableFieldConfigService).alignField(PROJECT_ID, ConfigurableTable.MOBILIER, "Céramique", "Détermination libre", concept);
     }
 
     @Test

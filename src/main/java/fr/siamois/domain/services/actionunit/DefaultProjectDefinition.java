@@ -30,9 +30,11 @@ public class DefaultProjectDefinition {
      * A field added to a type, besides the thesaurus' vocabulary fields: an additional field (no column in the database).
      *
      * @param concept the identifier of the field's concept in the thesaurus, only to make the definition traceable
+     * @param alignedOn the concept of the default thesaurus the created field is given, by which import and export
+     *                  templates name it (null for none)
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ExtraField(String name, String description, FieldType fieldType, String concept) {
+    public record ExtraField(String name, String description, FieldType fieldType, String concept, String alignedOn) {
         public ExtraField {
             fieldType = fieldType == null ? FieldType.TEXT : fieldType;
         }

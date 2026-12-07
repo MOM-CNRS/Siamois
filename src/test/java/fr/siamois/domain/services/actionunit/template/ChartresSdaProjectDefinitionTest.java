@@ -11,8 +11,8 @@ class ChartresSdaProjectDefinitionTest {
     void theDefinition_namesItsThesaurusItsListsAndItsTypes() {
         var overlay = new ChartresSdaProjectDefinition().overlay();
 
-        assertThat(overlay.vocabularyId()).isEqualTo("th353");
-        assertThat(overlay.fields()).hasSize(13).containsKeys("SIARU.TYPE", "SIAS.CAT", "SIAD.TYPE", "SIAST.TYPE");
+        assertThat(overlay.vocabularyId()).isEqualTo("th354");
+        assertThat(overlay.fields()).hasSize(14).containsKeys("SIARU.TYPE", "SIAS.CAT", "SIAD.TYPE", "SIAST.TYPE");
         assertThat(overlay.tables()).extracting(table -> table.table())
                 .containsExactly(ConfigurableTable.UE, ConfigurableTable.MOBILIER, ConfigurableTable.DOCUMENT,
                         ConfigurableTable.STUDY);
