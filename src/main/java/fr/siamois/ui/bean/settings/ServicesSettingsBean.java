@@ -41,8 +41,10 @@ public class ServicesSettingsBean implements Serializable {
             return null;
         });
         OptionElement importService = new OptionElement("bi bi-box-arrow-in-down",
-                langBean.msg("services.import.title"), langBean.msg("services.import.description"), () -> null,
-                true, langBean.msg("services.import.soon"));
+                langBean.msg("services.import.title"), langBean.msg("services.import.description"), () -> {
+            redirectBean.redirectTo("/settings/import-templates");
+            return null;
+        });
         return List.of(export, importService);
     }
 }

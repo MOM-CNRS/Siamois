@@ -2,7 +2,7 @@
 
 SIAMOIS importe un fichier Excel (`.xlsx`) de plusieurs feuilles dans un projet existant : lieux, unités d'enregistrement (UE), mobilier, phases et leurs relations. Un modèle prêt à remplir est téléchargeable depuis l'écran d'import.
 
-Le principe est simple : **chaque feuille et chaque colonne porte le nom de la table ou du champ correspondant dans SIAMOIS**. Si vous gardez ces noms, il n'y a rien à configurer. Si votre fichier utilise d'autres noms, la feuille facultative `_meta` explique à SIAMOIS comment les relier.
+Le principe est simple : **chaque feuille et chaque colonne porte le nom de la table ou du champ correspondant dans SIAMOIS**. Si vous gardez ces noms, il n'y a rien à configurer. Si votre fichier utilise d'autres noms, vous pouvez dire à SIAMOIS comment les relier de trois façons : la feuille facultative `_meta` dans le fichier, un **modèle d'import** choisi à l'écran, ou des corrections faites à l'écran une fois le fichier chargé (voir [Choisir ou corriger le mapping](#choisir-ou-corriger-le-mapping-à-lécran-dimport)).
 
 ---
 
@@ -136,7 +136,8 @@ Une ligne est importée si **Identifiant** est renseigné.
 
 ## La feuille `_meta` (facultative)
 
-Elle sert à **dire à SIAMOIS comment lire un fichier dont les noms sont différents**. Le modèle téléchargeable en contient une, **déjà remplie avec toutes les correspondances, y compris celles qui sont exactes** : copiez-la et adaptez-la.
+Elle sert à **dire à SIAMOIS comment lire un fichier dont les noms sont différents**. Si vous choisissez un modèle d'import
+à l'écran, la `_meta` du fichier est ignorée. Le modèle téléchargeable en contient une, **déjà remplie avec toutes les correspondances, y compris celles qui sont exactes** : copiez-la et adaptez-la.
 
 | Colonne | Ce qu'on y met |
 |---|---|
@@ -159,6 +160,48 @@ Quelques règles :
 |---|---|---|---|
 | Unité d'enregistrement | Contextes | | |
 | Unité d'enregistrement | Contextes | Couche | Identifiant |
+
+---
+
+## Choisir ou corriger le mapping à l'écran d'import
+
+Le panneau « Correspondances » apparaît une fois le fichier chargé. Il est ouvert par défaut, ses feuilles repliées ; ensuite, ce que vous ouvrez ou refermez (le panneau, une feuille, un onglet de validation) ne bouge plus, même
+quand vous changez de mapping.
+
+### Choisir le mapping
+
+En haut du panneau, la liste « Mapping utilisé » propose :
+
+- **Mapping du fichier (feuille _meta)** quand le fichier en a une, sinon **Détection automatique** (noms habituels). C'est le
+  choix par défaut.
+- **Modèle : …** : un modèle d'import de votre organisation. Son mapping remplace celui du fichier. Les tables que le modèle
+  ne cite pas restent reconnues par leurs noms habituels.
+
+Changer de mapping relit le fichier et met l'analyse à jour. Si des modifications ne sont pas enregistrées, l'écran demande d'abord s'il faut les perdre ou rester pour les sauvegarder ; quitter la page déclenche de même l'avertissement du navigateur.
+
+### Corriger le mapping
+
+Le mapping reste toujours modifiable, feuille par feuille et colonne par colonne :
+
+- chaque feuille propose la table qu'elle alimente (ou aucune : elle n'est alors pas lue) ;
+- chaque colonne propose le champ qu'elle alimente (ou « non lue »).
+
+Les choix s'**appliquent** d'un coup (le fichier est relu). Quand on change la table d'une feuille, ses colonnes sont d'abord
+reconnues par leurs noms habituels : on applique, puis on les affine.
+
+### Enregistrer le mapping
+
+Dès la première modification, un encart propose de l'enregistrer, selon le mapping de départ :
+
+- **mapping du fichier** : un nouveau modèle (nom, version, `1.0.0` par défaut) ;
+- **modèle publié** (donc non modifiable) : une nouvelle version, le nom est conservé et la version proposée est la suivante ;
+- **modèle en brouillon** : mise à jour du brouillon, avec nom et version modifiables.
+
+Le modèle enregistré est ensuite sélectionné. Il est géré dans *Paramètres → Services → Modèles d'import* (renommer,
+publier, dupliquer, supprimer, télécharger ou importer le JSON). Les colonnes mises sur « non lue » ne s'écrivent pas dans un
+modèle : un modèle ne fait que nommer les colonnes lues.
+
+Le fonctionnement détaillé est dans [module-import-modeles.md](module-import-modeles.md).
 
 ---
 

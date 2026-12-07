@@ -21,6 +21,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.function.UnaryOperator;
 import java.util.*;
 
 import static fr.siamois.infrastructure.dataimport.ExcelCellHelper.*;
@@ -43,10 +44,27 @@ public class OOXMLImportService {
     // -------------------------------------------------------------------------
 
     public SheetMetadata readSheetMetadata(Workbook workbook) {
+        return readSheetMetadata(workbook, null);
+    }
+
+    /**
+     * @param imposed the mapping of an import template, which then replaces the {@code _meta} sheet of the
+     *                workbook; null to read the workbook's own ({@code _meta}, else the default names)
+     */
+    public SheetMetadata readSheetMetadata(Workbook workbook, @Nullable SheetMetadata imposed) {
+        if (imposed != null && imposed.exact()) {
+            return imposed;
+        }
         Sheet metaSheet = workbook.getSheet(META_SHEET);
-        SheetMetadata base = metaSheet == null
-                ? fallbackSheetMapping(workbook)
-                : readMetadataSheet(metaSheet);
+        SheetMetadata declared;
+        if (imposed != null) {
+            declared = imposed;
+        } else if (metaSheet == null) {
+            declared = fallbackSheetMapping(workbook);
+        } else {
+            declared = readMetadataSheet(metaSheet);
+        }
+        SheetMetadata base = withWorkbookSheetNames(workbook, declared);
 
         Map<String, List<String>> enriched = new LinkedHashMap<>(base.tableToSheets());
         DEFAULT_SHEET_NAMES.keySet().forEach(tableId -> {
@@ -63,6 +81,23 @@ public class OOXMLImportService {
                 .forEach(sheetName -> enrichAliasesForSheet(workbook, sheetName, sheetToTableId, base, enrichedAliases));
 
         return new SheetMetadata(enriched, enrichedAliases);
+    }
+
+    /**
+     * The mapping with each sheet named as the workbook names it: a sheet is found whatever the case it is written in,
+     * and the aliases and the import screen look it up by its exact name.
+     */
+    private SheetMetadata withWorkbookSheetNames(Workbook workbook, SheetMetadata meta) {
+        UnaryOperator<String> actual = name -> {
+            Sheet sheet = workbook.getSheet(name);
+            return sheet == null || sheet.getSheetName() == null ? name : sheet.getSheetName();
+        };
+        Map<String, List<String>> tableToSheets = new LinkedHashMap<>();
+        meta.tableToSheets().forEach((table, names) -> tableToSheets.put(table, names.stream().map(actual).distinct().toList()));
+        Map<String, Map<String, String>> aliases = new LinkedHashMap<>();
+        meta.columnAliases().forEach((name, columns) ->
+                aliases.computeIfAbsent(actual.apply(name), k -> new LinkedHashMap<>()).putAll(columns));
+        return new SheetMetadata(tableToSheets, aliases);
     }
 
     private void enrichAliasesForSheet(Workbook workbook, String sheetName, Map<String, String> sheetToTableId,
@@ -178,10 +213,16 @@ public class OOXMLImportService {
     }
 
     public ImportResult importFromExcel(InputStream is, ImportScope scope, ActionUnitDTO actionUnitDTO, ImportProgress progress) throws IOException {
+        return importFromExcel(is, scope, actionUnitDTO, progress, null);
+    }
+
+    /** @param imposedMeta the mapping of an import template, replacing the workbook's {@code _meta}; null to read it from the workbook */
+    public ImportResult importFromExcel(InputStream is, ImportScope scope, ActionUnitDTO actionUnitDTO, ImportProgress progress,
+                                        @Nullable SheetMetadata imposedMeta) throws IOException {
         progress.start(ImportProgress.Phase.OPENING, 0);
         try (Workbook workbook = WorkbookFactory.create(is)) {
 
-            SheetMetadata meta = readSheetMetadata(workbook);
+            SheetMetadata meta = readSheetMetadata(workbook, imposedMeta);
             List<ImportError> errors = new ArrayList<>();
 
             List<Sheet> institutionSheets  = scope == ImportScope.ALL ? getSheetsForTable(workbook, meta, INSTITUTION) : List.of();
@@ -234,7 +275,7 @@ public class OOXMLImportService {
 
             Map<String, List<String>> allSheetColumns = collectAllSheetColumns(workbook);
 
-            return new ImportResult(specs, errors, meta, allSheetColumns);
+            return new ImportResult(specs, errors, meta, allSheetColumns, workbook.getSheet(META_SHEET) != null);
         }
     }
 
@@ -276,7 +317,8 @@ public class OOXMLImportService {
 
     private List<Sheet> getSheetsForTable(Workbook workbook, SheetMetadata meta, String tableId) {
         List<String> names = meta.tableToSheets().get(tableId);
-        if (names != null && !names.isEmpty()) {
+        // a table mapped to no sheet at all (empty list) is a table the person left out: it is not looked up by name
+        if (names != null) {
             return names.stream()
                     .map(workbook::getSheet)
                     .filter(Objects::nonNull)

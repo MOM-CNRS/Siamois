@@ -17,6 +17,21 @@
     <ui:define name="head">
         <h:outputStylesheet library="css" name="settings.css"/>
         <style>
+            /* ── one screen high: fixed toolbars, scrolling sections ── */
+            .content.settings-scroll:has(> main.import-page) { overflow: hidden; }
+            main.import-page { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+            main.import-page .import-form { flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; }
+            .import-shell { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #fff; border: 1px solid #e7e7e3;
+                border-radius: 14px; overflow: hidden; margin-bottom: 12px; }
+            .import-fixed { flex: none; display: flex; flex-direction: column; gap: 12px; padding: 14px 24px; border-bottom: 1px solid #e7e7e3; }
+            .import-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+            .import-fixed .mapping-actions { display: flex; flex-direction: column; gap: 10px; }
+            .import-file { display: flex; align-items: center; gap: 10px; min-width: 0; }
+            .import-file-type { flex: none; border-radius: 7px; background: #eef3ee; color: #5e8c61; padding: 6px 7px; font-size: 0.6875rem; font-weight: 700; }
+            .import-overview { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+            .import-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px; }
+            .import-scroll .import-card { margin-bottom: 1rem; }
+
             /* ── generic card ───────────────────────────────────── */
             .import-card {
                 border: 1px solid #e7e7e3;
@@ -215,40 +230,33 @@
     </ui:define>
 
     <ui:define name="content">
-        <main class="container-lg">
-            <div class="settings-header">
-            <form:csrfform formId="breadCrumbForm"
-                           styleClass="breadCrumpForm"
-                           style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-                <p:breadCrumb homeDisplay="false"
-                              style="flex-grow: 1; border: none; background: transparent; padding: 0;">
-                    <p:menuitem value="Projets" action="#{projectDetailsBean.goToProjectList()}"/>
-                    <p:menuitem value="#{projectDetailsBean.project.name}"
-                                action="#{projectDetailsBean.backToProjectSettings()}"/>
-                    <p:menuitem value="Importer des données"/>
-                </p:breadCrumb>
-            </form:csrfform>
+        <!-- one screen high: header and toolbars stay put, only the sections below them scroll -->
+        <main class="container-lg import-page">
+            <div class="settings-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
+                <form:csrfform formId="breadCrumbForm" styleClass="breadCrumpForm" style="flex-grow:1;">
+                    <p:breadCrumb homeDisplay="false" style="border: none; background: transparent; padding: 0;">
+                        <p:menuitem value="Projets" action="#{projectDetailsBean.goToProjectList()}"/>
+                        <p:menuitem value="#{projectDetailsBean.project.name}"
+                                    action="#{projectDetailsBean.backToProjectSettings()}"/>
+                        <p:menuitem value="Importer des données"/>
+                    </p:breadCrumb>
+                </form:csrfform>
+                <form:csrfform formId="linkToActionForm">
+                    <p:commandButton action="#{navBean.redirectToActionUnit()}"
+                                     icon="bi bi-database"
+                                     value="Ouvrir le projet dans l'application"
+                                     process="@this"
+                                     styleClass="ui-button-outlined">
+                        <f:param name="id" value="#{projectDetailsBean.project.id}"/>
+                    </p:commandButton>
+                </form:csrfform>
             </div>
 
-            <form:csrfform formId="linkToActionForm" style="margin-top: 1em;">
-                <p:commandButton action="#{navBean.redirectToActionUnit()}"
-                                 icon="bi bi-database"
-                                 value="Ouvrir le projet dans l'application"
-                                 process="@this"
-                                 styleClass="ui-button-outlined">
-                    <f:param name="id" value="#{projectDetailsBean.project.id}"/>
-                </p:commandButton>
-            </form:csrfform>
-
-            <form:csrfform formId="projectImportForm" styleClass="sia-settings-form">
-                <!-- Main white card -->
-                <div style="background:#fff;border:1px solid #e7e7e3;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,0.04);overflow:hidden;">
-
-
-                    <div style="padding:18px 24px 26px;display:flex;flex-direction:column;gap:16px;">
-
-                        <!-- Template download + documentation -->
-                        <div style="display:flex;gap:10px;align-self:flex-start;">
+            <form:csrfform formId="projectImportForm" styleClass="sia-settings-form import-form">
+                <div class="import-shell">
+                    <!-- ===== FIXED ZONE ===== -->
+                    <div class="import-fixed">
+                        <div class="import-row">
                             <p:commandButton value="Télécharger un exemple" icon="pi pi-arrow-down"
                                              styleClass="ui-button-outlined"
                                              style="background-color: white;">
@@ -259,6 +267,55 @@
                                       target="_blank"
                                       styleClass="ui-button-outlined"
                                       style="background-color: white;"/>
+                            <p:outputPanel class="field-value-save import-bar" id="stickyBar" style="align-items:center;flex:1;min-width:0;">
+                                <h:panelGroup layout="block" styleClass="import-file" rendered="#{projectUploadSettingsBean.importResult != null}">
+                                    <span class="import-file-type">XLSX</span>
+                                    <div style="min-width:0;line-height:1.25;">
+                                        <div style="font-size:0.8438rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                                            <b>#{projectUploadSettingsBean.uploadedFileName}</b>
+                                            <span style="color:#a3a3a0;"> · #{projectUploadSettingsBean.uploadedFileSizeLabel}</span>
+                                        </div>
+                                        <div style="font-size:0.75rem;color:#999;">#{projectUploadSettingsBean.uploadedFileDetail}</div>
+                                    </div>
+                                    <p:commandButton value="✕ Retirer"
+                                                     action="#{projectUploadSettingsBean.resetForNewFile()}"
+                                                     process="@this"
+                                                     update="projectImportForm:uploadPhase, projectImportForm:uploadOverview, projectImportForm:stickyBar"
+                                                     styleClass="ui-button-flat"
+                                                     style="color:#b5403a;"/>
+                                </h:panelGroup>
+                                <span style="flex:1;"/>
+                    <h:panelGroup rendered="#{projectUploadSettingsBean.importBlocked}">
+                            <span style="font-size:0.8125rem;color:#b5403a;">
+                                #{projectUploadSettingsBean.blockedMessage}
+                            </span>
+                    </h:panelGroup>
+                    <h:panelGroup rendered="#{projectUploadSettingsBean.importDone}">
+                            <span style="font-size:0.8438rem;color:#666;">
+                                #{projectUploadSettingsBean.importDoneSummaryText}
+                            </span>
+                    </h:panelGroup>
+                    <p:commandButton action="#{projectDetailsBean.backToProjectSettings()}"
+                                     value="Retour"
+                                     styleClass="ui-button-flat"
+                                     style="background-color:white;"/>
+                    <p:commandButton
+                            rendered="#{projectUploadSettingsBean.importResult != null and projectUploadSettingsBean.totalImportRows > 0}"
+                            value="#{projectUploadSettingsBean.importButtonLabel}"
+                            disabled="#{projectUploadSettingsBean.importBlocked or projectUploadSettingsBean.progress.running or projectUploadSettingsBean.hasPendingEdits}"
+                            action="#{projectUploadSettingsBean.uploadSpec()}"
+                            update="projectImportForm:uploadOverview, projectImportForm:stickyBar, projectImportForm:uploadPhase"/>
+                    <p:commandButton
+                            rendered="#{projectUploadSettingsBean.importResult != null and projectUploadSettingsBean.totalImportRows == 0}"
+                            value="Rien à importer"
+                            disabled="true"
+                            styleClass="ui-button-secondary"/>
+                    <p:commandButton
+                            rendered="#{projectUploadSettingsBean.importDone}"
+                            value="Faire un nouvel import"
+                            action="#{projectUploadSettingsBean.startNewImport()}"
+                            update="projectImportForm:uploadPhase, projectImportForm:uploadOverview, projectImportForm:stickyBar"/>
+                            </p:outputPanel>
                         </div>
 
                         <!-- ===== UPLOAD / PROGRESS — one umbrella panel so toggling between dropzone and
@@ -302,74 +359,145 @@
                                                        style="height:10px;"/>
                                     </h:panelGroup>
                                 </div>
-                                <p:poll interval="1"
+                                <!-- process="@this": a poll must not post the mapping menus back over the analysis being read -->
+                                <p:poll interval="1" process="@this"
                                         listener="#{projectUploadSettingsBean.pollProgress}"
                                         update="projectImportForm:uploadPhase, projectImportForm:uploadOverview, projectImportForm:stickyBar"/>
                             </h:panelGroup>
                         </p:outputPanel>
 
-                        <!-- ===== POST-UPLOAD SECTIONS ===== -->
-                        <p:outputPanel id="uploadOverview" style="display: flex; flex-direction: column; gap:1rem">
-                            <h:panelGroup rendered="#{projectUploadSettingsBean.importResult != null}">
+                    </div>
 
-                                <!-- ===== FICHIER CHARGÉ ===== -->
-                                <div style="display:flex;align-items:center;gap:14px;border:1px solid #e7e7e3;border-radius:11px;background:#fff;padding:13px 16px;">
-                                    <span style="width:42px;height:42px;flex:none;border-radius:9px;background:#eef3ee;color:#5e8c61;display:flex;align-items:center;justify-content:center;font-size:0.6875rem;font-weight:700;">XLSX</span>
-                                    <div style="flex:1;min-width:0;">
-                                        <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;">
-                                            <span style="font-weight:600;font-size:0.9062rem;">#{projectUploadSettingsBean.uploadedFileName}</span>
-                                            <span style="font-size:0.75rem;color:#a3a3a0;">#{projectUploadSettingsBean.uploadedFileSizeLabel}</span>
-                                            <span style="font-size:0.7188rem;color:#5e8c61;border:1px solid rgba(94,140,97,0.4);border-radius:5px;padding:1px 7px;background:rgba(94,140,97,0.10);">chargé</span>
-                                        </div>
-                                        <div style="font-size:0.7812rem;color:#999;margin-top:3px;">#{projectUploadSettingsBean.uploadedFileDetail}</div>
+                    <!-- ===== FILE, TOOLBARS AND SECTIONS ===== -->
+                    <p:outputPanel id="uploadOverview" styleClass="import-overview">
+                        <h:panelGroup layout="block" styleClass="import-fixed" rendered="#{projectUploadSettingsBean.importResult != null}">
+                                <p:outputPanel id="mappingActions" styleClass="mapping-actions">
+                                    <h:panelGroup rendered="#{projectUploadSettingsBean.dirty}"><span class="mapping-dirty" style="display:none;"/></h:panelGroup>
+                                    <!-- which mapping the file is read with, and saving it -->
+                                    <div class="import-row">
+                                        <label for="projectImportForm:templateChoice" style="font-weight:600;font-size:0.8125rem;color:#666;">Mapping utilisé</label>
+                                        <p:selectOneMenu id="templateChoice" value="#{projectUploadSettingsBean.selectedTemplateKey}"
+                                                         style="min-width:18rem;"
+                                                         disabled="#{projectUploadSettingsBean.progress.running}">
+                                            <f:selectItem itemLabel="#{projectUploadSettingsBean.fileMappingLabel}" itemValue=""/>
+                                            <f:selectItems value="#{projectUploadSettingsBean.templateOptions}" var="o"
+                                                           itemLabel="Modèle : #{o.label()}" itemValue="#{o.key()}"/>
+                                            <p:ajax event="change" listener="#{projectUploadSettingsBean.onMappingSourceChange()}"
+                                                    process="@this" update="projectImportForm:uploadPhase, projectImportForm:uploadOverview, projectImportForm:stickyBar"/>
+                                        </p:selectOneMenu>
+                                        <span style="flex:1;"/>
+                                        <p:inputText value="#{projectUploadSettingsBean.saveName}" placeholder="Nom du modèle" style="width:13rem;"
+                                                     disabled="#{!projectUploadSettingsBean.showSave}"
+                                                     readonly="#{projectUploadSettingsBean.saveMode.name() eq 'NEW_VERSION'}">
+                                            <p:ajax event="change" process="@this" update="@none"/>
+                                        </p:inputText>
+                                        <p:inputText value="#{projectUploadSettingsBean.saveVersion}" placeholder="Version" style="width:6rem;"
+                                                     disabled="#{!projectUploadSettingsBean.showSave}">
+                                            <p:ajax event="change" process="@this" update="@none"/>
+                                        </p:inputText>
+                                        <h:panelGroup rendered="#{projectUploadSettingsBean.saveMode.name() ne 'UPDATE'}">
+                                            <p:commandButton value="#{projectUploadSettingsBean.saveMode.name() eq 'NEW_VERSION' ? 'Enregistrer la nouvelle version' : 'Enregistrer'}"
+                                                             icon="pi pi-save"
+                                                             process="projectImportForm:mappingActions"
+                                                             action="#{projectUploadSettingsBean.saveMapping()}"
+                                                             disabled="#{!projectUploadSettingsBean.showSave}"
+                                                             update="projectImportForm:uploadPhase, projectImportForm:uploadOverview, projectImportForm:stickyBar"/>
+                                        </h:panelGroup>
+                                        <!-- a draft is updated in place, or kept as it is beside a new version -->
+                                        <h:panelGroup rendered="#{projectUploadSettingsBean.saveMode.name() eq 'UPDATE'}">
+                                            <p:splitButton value="Enregistrer" icon="pi pi-save"
+                                                           process="projectImportForm:mappingActions"
+                                                           action="#{projectUploadSettingsBean.saveMapping()}"
+                                                           disabled="#{!projectUploadSettingsBean.showSave}"
+                                                           update="projectImportForm:uploadPhase, projectImportForm:uploadOverview, projectImportForm:stickyBar">
+                                                <p:menuitem value="Enregistrer comme nouvelle version" icon="pi pi-copy"
+                                                            process="projectImportForm:mappingActions"
+                                                            action="#{projectUploadSettingsBean.saveAsNewVersion()}"
+                                                            update="projectImportForm:uploadPhase, projectImportForm:uploadOverview, projectImportForm:stickyBar"/>
+                                            </p:splitButton>
+                                        </h:panelGroup>
                                     </div>
-                                    <p:commandButton value="✕ Retirer"
-                                                     action="#{projectUploadSettingsBean.resetForNewFile()}"
-                                                     update="projectImportForm:uploadPhase, projectImportForm:uploadOverview, projectImportForm:stickyBar"
-                                                     styleClass="ui-button-flat"
-                                                     style="color:#b5403a;border:1px solid #eccfcf;border-radius:8px;background:#fff;"/>
-                                </div>
-
-                                <!-- ===== MAPPING ===== -->
-                                <div class="import-card">
-                                    <div class="mapping-head"
-                                         style="background:#{projectUploadSettingsBean.mappingHeadBg};border-left:4px solid #{projectUploadSettingsBean.mappingOk ? '#5e8c61' : '#e0b64a'};"
-                                         onclick="var b=document.getElementById('mappingBody'); b.style.display=b.style.display==='none'?'block':'none'; this.querySelector('.map-arrow').textContent=b.style.display==='none'?'▸':'▾';">
-                                        <span class="map-arrow" style="color:#bbb;font-size:0.8125rem;width:13px;">▸</span>
-                                        <span>Correspondances</span>
-                                        <span style="font-size:0.8125rem;color:#999;">#{projectUploadSettingsBean.mappingSummary}</span>
-                                        <span class="mapping-status-pill"
-                                              style="#{projectUploadSettingsBean.mappingStatusStyle}">
-                                            #{projectUploadSettingsBean.mappingStatusLabel}
+                                    <!-- applying the picked corrections -->
+                                    <div class="import-row">
+                                        <span style="font-size:0.8125rem;color:#{projectUploadSettingsBean.dirty ? '#8a6d1e' : '#999'};">
+                                            #{projectUploadSettingsBean.hasPendingEdits ? 'Modifications non appliquées' : (projectUploadSettingsBean.dirty ? 'Modifications non enregistrées' : 'Aucune modification')}
                                         </span>
+                                        <h:panelGroup rendered="#{not empty projectUploadSettingsBean.saveMessage}">
+                                            <span style="font-size:0.8125rem;color:#{projectUploadSettingsBean.saveFailed ? '#b5403a' : '#3a5a3c'};">#{projectUploadSettingsBean.saveMessage}</span>
+                                        </h:panelGroup>
+                                        <span style="flex:1;"/>
+                                        <p:commandButton value="Annuler" styleClass="ui-button-flat"
+                                                         action="#{projectUploadSettingsBean.discardPendingEdits()}"
+                                                         disabled="#{!projectUploadSettingsBean.hasPendingEdits}"
+                                                         process="@this" update="projectImportForm:uploadOverview, projectImportForm:stickyBar"/>
+                                        <p:commandButton value="Appliquer" icon="pi pi-refresh"
+                                                         action="#{projectUploadSettingsBean.applyMappingEdits()}"
+                                                         process="@this"
+                                                         update="projectImportForm:uploadPhase, projectImportForm:uploadOverview, projectImportForm:stickyBar"
+                                                         disabled="#{!projectUploadSettingsBean.hasPendingEdits or projectUploadSettingsBean.progress.running}"/>
                                     </div>
-                                    <div id="mappingBody"
-                                         style="display:none;border-top:1px solid #ececec;padding:12px 16px;">
-                                        <div style="font-size:0.7812rem;color:#999;margin-bottom:10px;">
-                                            Le mapping est défini dans le fichier (feuille dédiée ou conventions de nommage) et n'est pas modifiable ici.
+                                </p:outputPanel>
+                        </h:panelGroup>
+
+                        <div class="import-scroll">
+                            <h:panelGroup layout="block" rendered="#{projectUploadSettingsBean.importResult != null}">
+                                <!-- ===== MAPPING — its folded/open state lives in the bean, so refreshing the panel keeps it ===== -->
+                                <p:outputPanel id="mappingPanel" styleClass="mapping-panel">
+                                <div class="import-card">
+                                    <p:commandLink action="#{projectUploadSettingsBean.toggleMapping()}"
+                                                   process="@this" update="projectImportForm:mappingPanel"
+                                                   style="display:block;color:inherit;text-decoration:none;">
+                                        <div class="mapping-head"
+                                             style="background:#{projectUploadSettingsBean.mappingHeadBg};border-left:4px solid #{projectUploadSettingsBean.mappingOk ? '#5e8c61' : '#e0b64a'};">
+                                            <span class="map-arrow" style="color:#bbb;font-size:0.8125rem;width:13px;">#{projectUploadSettingsBean.mappingOpen ? '▾' : '▸'}</span>
+                                            <span>Correspondances</span>
+                                            <span style="font-size:0.8125rem;color:#999;">#{projectUploadSettingsBean.mappingSummary}</span>
+                                            <span class="mapping-status-pill"
+                                                  style="#{projectUploadSettingsBean.mappingStatusStyle}">
+                                                #{projectUploadSettingsBean.mappingStatusLabel}
+                                            </span>
                                         </div>
+                                    </p:commandLink>
+                                    <div style="border-top:1px solid #ececec;padding:12px 16px;display:#{projectUploadSettingsBean.mappingOpen ? 'block' : 'none'};">
                                         <ui:repeat value="#{projectUploadSettingsBean.sheetMappings}" var="m">
                                             <div class="mapping-sheet-row">
-                                                <!-- sheet header — yellow bg if unmapped, or mapped with unmapped columns -->
-                                                <div class="mapping-sheet-header"
-                                                     style="#{m.unmapped or m.hasUnmappedColumns ? 'background:#fffdf4;' : ''}"
-                                                     onclick="var b=this.nextElementSibling; b.style.display=b.style.display==='none'?'block':'none'; this.querySelector('.sheet-arrow').textContent=b.style.display==='none'?'▸':'▾';">
-                                                    <span class="sheet-arrow"
-                                                          style="color:#bbb;font-size:0.75rem;width:12px;">▸</span>
-                                                    <span style="font-weight:600;">#{m.sheetName}</span>
-                                                    <!-- mapped → table badge (+ warning badge if some columns are unmapped) ; unmapped → warning badge -->
-                                                    <h:panelGroup rendered="#{!m.unmapped}">
-                                                        <span style="margin-left:auto;color:#a3a3a0;font-size:0.8125rem;">→</span>
-                                                        <span class="table-badge">#{m.tableLabel}</span>
-                                                        <h:panelGroup rendered="#{m.hasUnmappedColumns}">
-                                                            <span style="font-size:0.7812rem;font-weight:600;color:#8a6d1e;background:#fdf6e3;border:1px solid #ecdca0;border-radius:7px;padding:4px 11px;">⚠ #{m.unmappedColumnCount} colonne#{m.unmappedColumnCount > 1 ? 's' : ''} non mappée#{m.unmappedColumnCount > 1 ? 's' : ''}</span>
+                                                <p:commandLink action="#{projectUploadSettingsBean.toggleSheet(m.sheetName)}"
+                                                               process="@this" update="@(.mapping-panel)"
+                                                               style="display:block;color:inherit;text-decoration:none;">
+                                                    <div class="mapping-sheet-header"
+                                                         style="#{m.unmapped or m.hasUnmappedColumns ? 'background:#fffdf4;' : ''}">
+                                                        <span class="sheet-arrow"
+                                                              style="color:#bbb;font-size:0.75rem;width:12px;">#{projectUploadSettingsBean.isSheetOpen(m.sheetName) ? '▾' : '▸'}</span>
+                                                        <span style="font-weight:600;">#{m.sheetName}</span>
+                                                        <span style="margin-left:auto;font-size:0.7812rem;color:#3a5a3c;">#{projectUploadSettingsBean.mappedCount(m)} champ#{projectUploadSettingsBean.mappedCount(m) > 1 ? 's' : ''} mappé#{projectUploadSettingsBean.mappedCount(m) > 1 ? 's' : ''}</span>
+                                                        <h:panelGroup rendered="#{projectUploadSettingsBean.toMapCount(m) > 0}">
+                                                            <span style="font-size:0.7812rem;font-weight:600;color:#8a6d1e;background:#fdf6e3;border:1px solid #ecdca0;border-radius:7px;padding:4px 11px;">⚠ #{projectUploadSettingsBean.toMapCount(m)} à mapper</span>
                                                         </h:panelGroup>
-                                                    </h:panelGroup>
-                                                    <h:panelGroup rendered="#{m.unmapped}">
-                                                        <span style="margin-left:auto;font-size:0.7812rem;font-weight:600;color:#8a6d1e;background:#fdf6e3;border:1px solid #ecdca0;border-radius:7px;padding:4px 11px;">⚠ feuille non mappée</span>
-                                                    </h:panelGroup>
-                                                </div>
-                                                <div style="display:none;">
+                                                        <h:panelGroup rendered="#{projectUploadSettingsBean.notReadCount(m) > 0}">
+                                                            <span style="font-size:0.7812rem;color:#999;">#{projectUploadSettingsBean.notReadCount(m)} non lu#{projectUploadSettingsBean.notReadCount(m) > 1 ? 's' : ''}</span>
+                                                        </h:panelGroup>
+                                                        <h:panelGroup rendered="#{!m.unmapped}">
+                                                            <span style="color:#a3a3a0;font-size:0.8125rem;">→</span>
+                                                            <span class="table-badge">#{m.tableLabel}</span>
+                                                        </h:panelGroup>
+                                                        <h:panelGroup rendered="#{m.unmapped}">
+                                                            <span style="font-size:0.7812rem;font-weight:600;color:#8a6d1e;background:#fdf6e3;border:1px solid #ecdca0;border-radius:7px;padding:4px 11px;">⚠ feuille non mappée</span>
+                                                        </h:panelGroup>
+                                                    </div>
+                                                </p:commandLink>
+                                                <div style="display:#{projectUploadSettingsBean.isSheetOpen(m.sheetName) ? 'block' : 'none'};">
+                                                    <div style="display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:0.8125rem;color:#666;">
+                                                        <span>Cette feuille alimente la table</span>
+                                                        <p:selectOneMenu value="#{projectUploadSettingsBean.sheetTables[m.sheetName]}" style="min-width:14rem;">
+                                                            <f:selectItem itemLabel="— aucune (feuille non lue) —" itemValue=""/>
+                                                            <f:selectItems value="#{projectUploadSettingsBean.tableChoices}" var="t"
+                                                                           itemLabel="#{t.label()}" itemValue="#{t.key()}"/>
+                                                            <p:ajax event="change" process="@this" listener="#{projectUploadSettingsBean.onMappingMenuChange()}" update="@(.mapping-panel) @(.mapping-actions) @(.import-bar)"/>
+                                                        </p:selectOneMenu>
+                                                        <h:panelGroup rendered="#{projectUploadSettingsBean.isSheetRetabled(m.sheetName)}">
+                                                            <span style="font-size:0.75rem;color:#8a6d1e;">Appliquez pour choisir les champs de cette table.</span>
+                                                        </h:panelGroup>
+                                                    </div>
                                                     <div class="mapping-col-grid mapping-col-grid-header"
                                                          style="display:grid;">
                                                         <span>Colonne Excel</span>
@@ -377,24 +505,26 @@
                                                         <span>Champ</span>
                                                     </div>
                                                     <ui:repeat value="#{m.columnAliases}" var="c">
-                                                        <!-- unmapped column → yellow bg + warning ; alias ≠ canonical → light orange ; normal → plain -->
                                                         <div class="mapping-col-grid"
                                                              style="#{c.columnUnmapped ? 'background:#fffdf4;' : ''}">
                                                             <span style="font-weight:#{c.columnUnmapped or (c.alias ne c.canonical) ? '600' : '400'};">#{c.alias}</span>
                                                             <span style="color:#c4c4c0;text-align:center;">→</span>
-                                                            <h:panelGroup rendered="#{!c.columnUnmapped}">
-                                                                <span style="color:#{c.alias ne c.canonical ? '#3a5a3c' : 'inherit'};">#{c.canonical}</span>
-                                                            </h:panelGroup>
-                                                            <h:panelGroup rendered="#{c.columnUnmapped}">
-                                                                <span style="font-size:0.7188rem;font-weight:600;color:#8a6d1e;background:#fdf6e3;border:1px solid #ecdca0;border-radius:5px;padding:1px 7px;">⚠ non mappée</span>
-                                                            </h:panelGroup>
+                                                            <p:selectOneMenu value="#{projectUploadSettingsBean.columnFields[c.editKey]}" style="min-width:14rem;"
+                                                                             disabled="#{empty projectUploadSettingsBean.sheetTables[m.sheetName] or projectUploadSettingsBean.isSheetRetabled(m.sheetName)}">
+                                                                <f:selectItem itemLabel="#{empty projectUploadSettingsBean.sheetTables[m.sheetName] ? 'Choisir d\'abord une table cible' : (c.columnUnmapped ? '⚠ non mappée' : '— non lue —')}" itemValue=""/>
+                                                                <f:selectItems value="#{projectUploadSettingsBean.fieldChoices(m.sheetName)}" var="f"
+                                                                               itemLabel="#{f.label()}" itemValue="#{f.key()}"/>
+                                                                <p:ajax event="change" process="@this" listener="#{projectUploadSettingsBean.onMappingMenuChange()}" update="@(.mapping-panel) @(.mapping-actions) @(.import-bar)"/>
+                                                            </p:selectOneMenu>
                                                         </div>
                                                     </ui:repeat>
                                                 </div>
                                             </div>
                                         </ui:repeat>
+
                                     </div>
                                 </div>
+                                </p:outputPanel>
 
                                 <!-- ===== 2. VALIDATION ERRORS (tabbed by entity) ===== -->
                                 <div class="val-section">
@@ -407,7 +537,8 @@
                                         </span>
                                     </div>
 
-                                    <p:tabView style="border:none;">
+                                    <p:tabView style="border:none;" activeIndex="#{projectUploadSettingsBean.validationTab}">
+                                        <p:ajax event="tabChange" process="@this" update="@none"/>
 
                                         <!-- ── Lieu ── -->
                                         <p:tab>
@@ -693,46 +824,46 @@
                                     </ui:repeat>
                                 </div>
                             </h:panelGroup>
-                        </p:outputPanel>
-
-                    </div>
+                        </div>
+                    </p:outputPanel>
                 </div>
 
-                <!-- ===== ACTION BAR ===== -->
-                <p:outputPanel class="field-value-save" style="margin-top: 1rem;" id="stickyBar">
-                    <h:panelGroup rendered="#{projectUploadSettingsBean.importBlocked}">
-                            <span style="font-size:0.8125rem;color:#b5403a;">
-                                #{projectUploadSettingsBean.blockedMessage}
-                            </span>
-                    </h:panelGroup>
-                    <h:panelGroup rendered="#{projectUploadSettingsBean.importDone}">
-                            <span style="font-size:0.8438rem;color:#666;">
-                                #{projectUploadSettingsBean.importDoneSummaryText}
-                            </span>
-                    </h:panelGroup>
-                    <p:commandButton action="#{projectDetailsBean.backToProjectSettings()}"
-                                     value="Retour"
-                                     styleClass="ui-button-flat"
-                                     style="background-color:white;"/>
-                    <p:commandButton
-                            rendered="#{projectUploadSettingsBean.importResult != null and projectUploadSettingsBean.totalImportRows > 0}"
-                            value="#{projectUploadSettingsBean.importButtonLabel}"
-                            disabled="#{projectUploadSettingsBean.importBlocked or projectUploadSettingsBean.progress.running}"
-                            action="#{projectUploadSettingsBean.uploadSpec()}"
-                            update="projectImportForm:uploadOverview, projectImportForm:stickyBar, projectImportForm:uploadPhase"/>
-                    <p:commandButton
-                            rendered="#{projectUploadSettingsBean.importResult != null and projectUploadSettingsBean.totalImportRows == 0}"
-                            value="Rien à importer"
-                            disabled="true"
-                            styleClass="ui-button-secondary"/>
-                    <p:commandButton
-                            rendered="#{projectUploadSettingsBean.importDone}"
-                            value="Faire un nouvel import"
-                            action="#{projectUploadSettingsBean.startNewImport()}"
-                            update="projectImportForm:uploadPhase, projectImportForm:uploadOverview, projectImportForm:stickyBar"/>
+                                <!-- unsaved corrections: asked before another mapping replaces them -->
+                                <p:dialog widgetVar="mappingLeaveDialog" modal="true" resizable="false" draggable="false"
+                                          header="Modifications non enregistrées" closable="false" width="440">
+                                    <p style="margin:0 0 14px 0;">Le mapping a été modifié et n'est pas enregistré. Souhaitez-vous
+                                        quitter et perdre ces modifications, ou rester pour les sauvegarder comme modèle ?</p>
+                                    <div style="display:flex;justify-content:flex-end;gap:10px;">
+                                        <p:commandButton value="Rester et sauvegarder" icon="pi pi-save"
+                                                         action="#{projectUploadSettingsBean.keepCurrentMapping()}"
+                                                         process="@this" update="projectImportForm:uploadOverview"
+                                                         oncomplete="PF('mappingLeaveDialog').hide()"/>
+                                        <p:commandButton value="Quitter et perdre les modifications" styleClass="ui-button-danger ui-button-outlined"
+                                                         action="#{projectUploadSettingsBean.confirmMappingSourceChange()}"
+                                                         process="@this"
+                                                         update="projectImportForm:uploadPhase, projectImportForm:uploadOverview, projectImportForm:stickyBar"
+                                                         oncomplete="PF('mappingLeaveDialog').hide()"/>
+                                    </div>
+                                </p:dialog>
 
-                </p:outputPanel>
-
+                <script type="text/javascript">
+                    //<![CDATA[
+                    window.onbeforeunload = function (e) {
+                        if (document.querySelector('.mapping-dirty')) { e.preventDefault(); e.returnValue = ''; return ''; }
+                    };
+                    // refreshing the panels must not send the sections back to their top
+                    (function () {
+                        var top = 0;
+                        document.addEventListener('scroll', function (e) {
+                            if (e.target.classList && e.target.classList.contains('import-scroll')) { top = e.target.scrollTop; }
+                        }, true);
+                        $(document).on('pfAjaxComplete', function () {
+                            var zone = document.querySelector('.import-scroll');
+                            if (zone) { zone.scrollTop = top; }
+                        });
+                    })();
+                    //]]>
+                </script>
             </form:csrfform>
         </main>
     </ui:define>

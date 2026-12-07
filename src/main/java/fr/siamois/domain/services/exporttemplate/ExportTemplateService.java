@@ -10,8 +10,8 @@ import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.Sheet;
 import fr.siamois.domain.models.exporttemplate.ExportTemplateJson;
 import fr.siamois.domain.models.exporttemplate.InvalidExportTemplateException;
 import fr.siamois.domain.models.institution.Institution;
-import fr.siamois.domain.models.permissions.PermissionConstants;
 import fr.siamois.domain.services.permissions.ProfilePermissionService;
+import fr.siamois.domain.services.permissions.TemplateAccess;
 import fr.siamois.dto.entity.ExportTemplateDTO;
 import fr.siamois.infrastructure.database.repositories.actionunit.ActionUnitRepository;
 import fr.siamois.infrastructure.database.repositories.exporttemplate.ExportTemplateRepository;
@@ -180,7 +180,7 @@ public class ExportTemplateService {
     }
 
     /** Étiquette suivante : le dernier nombre est incrémenté (1.0.0 → 1.0.1, v2 → v3), sinon « .1 » est ajouté. */
-    static String nextVersion(String version) {
+    public static String nextVersion(String version) {
         if (version == null || version.isBlank()) {
             return "1.0.0";
         }
@@ -313,27 +313,11 @@ public class ExportTemplateService {
     }
 
     private void assertCanView(UserInfo userInfo) {
-        requireUser(userInfo);
-        if (!profilePermissionService.canViewInstitutionData(userInfo.getUser(), userInfo.getInstitution())) {
-            throw new ForbiddenOperationException("Cannot view the export templates of this institution");
-        }
-    }
-
-    private static void requireUser(UserInfo userInfo) {
-        if (userInfo == null) {
-            throw new ForbiddenOperationException("No user in the session");
-        }
+        TemplateAccess.assertCanView(profilePermissionService, userInfo, "export templates");
     }
 
     private void assertCanManage(UserInfo userInfo) {
-        requireUser(userInfo);
-        boolean allowed = profilePermissionService.hasInstancePermission(
-                userInfo.getUser(), PermissionConstants.INSTANCE_MANAGE_SETTINGS)
-                || profilePermissionService.hasOrganizationPermission(
-                userInfo, PermissionConstants.ORGANIZATION_MANAGE_SETTINGS);
-        if (!allowed) {
-            throw new ForbiddenOperationException("Cannot manage the export templates of this institution");
-        }
+        TemplateAccess.assertCanManage(profilePermissionService, userInfo, "export templates");
     }
 
     private static ExportTemplateDTO toDto(ExportTemplate t) {

@@ -1,6 +1,10 @@
 package fr.siamois.ui.bean.settings.project;
 
+import static org.mockito.Mockito.mock;
+import fr.siamois.ui.bean.SessionSettingsBean;
+import fr.siamois.domain.services.dataimport.ImportTemplateService;
 import fr.siamois.domain.services.dataimport.ImportAsyncRunner;
+import fr.siamois.domain.services.dataimport.ImportTemplateCatalog;
 import fr.siamois.domain.services.dataimport.ImportVocabularyLinkService;
 import fr.siamois.dto.entity.ActionUnitDTO;
 import fr.siamois.infrastructure.database.initializer.seeder.ProjectDataSeeder;
@@ -34,7 +38,7 @@ class ProjectUploadSettingsBeanVocabularyLinksTest {
 
     @BeforeEach
     void setUp() {
-        bean = new ProjectUploadSettingsBean(importService, seeder, asyncRunner, linkService);
+        bean = new ProjectUploadSettingsBean(importService, seeder, asyncRunner, linkService, mock(ImportTemplateCatalog.class), mock(SessionSettingsBean.class), mock(ImportTemplateService.class));
         project = new ActionUnitDTO();
         project.setId(5L);
         bean.setProject(project);
