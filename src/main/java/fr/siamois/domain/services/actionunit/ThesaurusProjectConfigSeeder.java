@@ -182,7 +182,8 @@ public class ThesaurusProjectConfigSeeder {
 
     private void seedType(UserInfo info, Long projectId, Vocabulary vocabulary, ConfigurableTable table, DefaultProjectDefinition.Type type,
                           List<SeededField> vocabularyFields, Overlay overlay, String typeVocabulary) {
-        Optional<Concept> concept = conceptRepository.findConceptByExternalIdIgnoreCase(typeVocabulary, type.concept());
+        Optional<Concept> concept = conceptRepository.findConceptByExternalIdIgnoreCase(
+                type.vocabulary() != null ? type.vocabulary() : typeVocabulary, type.concept());
         if (concept.isEmpty()) {
             log.warn("Type '{}' ({}) of table {} is not in the local copy of {}: not seeded",
                     type.label(), type.concept(), table, definition.thesaurusUrl());

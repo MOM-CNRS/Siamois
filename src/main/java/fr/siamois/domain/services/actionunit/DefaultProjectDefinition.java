@@ -53,6 +53,7 @@ public class DefaultProjectDefinition {
     }
 
     /**
+     * @param vocabulary       the thesaurus holding the type's concept (th338…) when it is not the one of the table's types
      * @param label            the type's name in the thesaurus, only to make the definition readable
      * @param concept          the identifier of the type's concept in the thesaurus
      * @param identifierFormat the format of the identifiers of this type's records, null for the table's default
@@ -63,7 +64,7 @@ public class DefaultProjectDefinition {
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Type(String label, String concept, String identifierFormat, Map<String, String> defaults,
-                       List<ExtraField> fields, List<RelationField> relations) {
+                       List<ExtraField> fields, List<RelationField> relations, String vocabulary) {
         public Type {
             defaults = defaults == null ? Map.of() : defaults;
             fields = fields == null ? List.of() : fields;
@@ -71,7 +72,7 @@ public class DefaultProjectDefinition {
         }
 
         public Type(String label, String concept, String identifierFormat, Map<String, String> defaults) {
-            this(label, concept, identifierFormat, defaults, List.of(), List.of());
+            this(label, concept, identifierFormat, defaults, List.of(), List.of(), null);
         }
     }
 

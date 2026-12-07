@@ -49,6 +49,8 @@ class UnitAndProjectQueriesPostgresTest {
     private RecordingUnitRepository units;
     @Autowired
     private ActionUnitRepository projects;
+    @Autowired
+    private fr.siamois.infrastructure.database.repositories.vocabulary.ConceptRepository concepts;
 
     @Test
     void unitsAndProjectsAreReadWithTheirPlace() {
@@ -77,6 +79,9 @@ class UnitAndProjectQueriesPostgresTest {
         assertThat(units.findByFullIdentifierAndInstitutionIdentifier("UE-1", identifier)).isPresent();
         assertThat(units.findFirstByFullIdentifierAndInstitutionIdIn("UE-1", Set.of(institution))).isPresent();
         assertThat(units.findAllWithoutArkOfInstitution(institution)).hasSize(1);
+
+        // runs against the real schema; this project has no configured type
+        assertThat(concepts.findProjectTypesByExactLabel(project, "MOBILIER", "fr", "Prélèvement")).isEmpty();
 
         assertThat(projects.findFirst(institution)).get().extracting(p -> p.getId()).isEqualTo(project);
         assertThat(projects.findLast(institution)).isPresent();

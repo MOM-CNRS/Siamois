@@ -73,6 +73,16 @@
         {
           "label": "verrerie",
           "concept": "4291595"
+        },
+        {
+          "label": "Vestige anthropobiologique (VAB)",
+          "concept": "1431",
+          "vocabulary": "th338"
+        },
+        {
+          "label": "Prélèvement",
+          "concept": "1432",
+          "vocabulary": "th338"
         }
       ]
     },

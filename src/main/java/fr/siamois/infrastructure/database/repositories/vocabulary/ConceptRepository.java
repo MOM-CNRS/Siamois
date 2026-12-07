@@ -138,4 +138,15 @@ public interface ConceptRepository extends CrudRepository<Concept, Long>, Revisi
                     "WHERE fk_concept_id = :conceptId AND fk_related_concept_id = :relatedConceptId)"
     )
     boolean isRelated(@Param("conceptId") Long conceptId, @Param("relatedConceptId") Long relatedConceptId);
+
+    /** The types configured on a table of a project that bear this label, whatever thesaurus each comes from. */
+    @Query(nativeQuery = true, value = """
+            SELECT c.* FROM concept c
+            WHERE c.concept_id IN (SELECT f.fk_value_concept_id FROM form_config f
+                                   JOIN concept_label l ON l.fk_concept_id = f.fk_value_concept_id
+                                   WHERE f.fk_action_unit_id = :actionUnitId AND f.configured_table = :table
+                                     AND l.lang_code = :lang AND l.label = :label)
+            """)
+    List<Concept> findProjectTypesByExactLabel(@Param("actionUnitId") Long actionUnitId, @Param("table") String table,
+                                               @Param("lang") String lang, @Param("label") String label);
 }
