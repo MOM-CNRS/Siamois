@@ -173,7 +173,7 @@ public final class ImportTemplateMapper {
             for (String raw : sheetColumns.getOrDefault(fileSheets.get(i), List.of())) {
                 String key = aliases.get(ExcelCellHelper.normalize(raw));
                 boolean read = key != null && !ImportSchema.IGNORED_COLUMN.equals(key);
-                String header = !read ? null : ImportSchema.COLUMN_LABELS.getOrDefault(tableId, Map.of()).getOrDefault(key, key);
+                String header = read ? ImportSchema.COLUMN_LABELS.getOrDefault(tableId, Map.of()).getOrDefault(key, key) : null;
                 if (header != null && usedHere.add(header)) {
                     rules.computeIfAbsent(header, k -> new ArrayList<>())
                             .add(new DirectRule(List.of(i), new NameField(raw), List.of(), null));
@@ -237,10 +237,10 @@ public final class ImportTemplateMapper {
 
     private static void checkSource(Sheet sheet, int index, List<String> problems) {
         String where = sheet.name() + " / source " + (index + 1);
-        if (!(sheet.sources().get(index) instanceof TableSource table)) {
+        if (!(sheet.sources().get(index) instanceof TableSource(String name))) {
             problems.add(where + " : an import template reads sheets of a file (kind TABLE) only");
-        } else if (table.name().isBlank() || META_SHEET.equalsIgnoreCase(table.name().trim())) {
-            problems.add(where + " : invalid sheet name '" + table.name() + "'");
+        } else if (name.isBlank() || META_SHEET.equalsIgnoreCase(name.trim())) {
+            problems.add(where + " : invalid sheet name '" + name + "'");
         }
     }
 

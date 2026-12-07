@@ -117,11 +117,12 @@ class ImportTemplateMapperTest {
 
         List<String> problems = ImportTemplateMapper.check(parse(json));
 
-        assertThat(problems).anySatisfy(p -> assertThat(p).contains(UE).contains("kind TABLE"));
-        assertThat(problems).anySatisfy(p -> assertThat(p).contains("Inconnue").contains("unknown SIAMOIS table"));
-        assertThat(problems).anySatisfy(p -> assertThat(p).contains("Colonne inventée").contains("unknown column"));
-        assertThat(problems).anySatisfy(p -> assertThat(p).contains("Lieu / Intitulé").contains("direct mapping"));
-        assertThat(problems).anySatisfy(p -> assertThat(p).contains("Lieu / Type").contains("no column of the file"));
+        assertThat(problems)
+                .anySatisfy(p -> assertThat(p).contains(UE).contains("kind TABLE"))
+                .anySatisfy(p -> assertThat(p).contains("Inconnue").contains("unknown SIAMOIS table"))
+                .anySatisfy(p -> assertThat(p).contains("Colonne inventée").contains("unknown column"))
+                .anySatisfy(p -> assertThat(p).contains("Lieu / Intitulé").contains("direct mapping"))
+                .anySatisfy(p -> assertThat(p).contains("Lieu / Type").contains("no column of the file"));
     }
 
     @Test
@@ -243,8 +244,9 @@ class ImportTemplateMapperTest {
                 Map.of("Lieux", Map.of("Nom", "nature label")),
                 cols, java.util.Set.of("Lieux"));
 
-        assertThat(meta.columnAliases().get("Lieux").get("nom")).isEqualTo("nom");
-        assertThat(meta.columnAliases().get("Lieux").get("zorglub")).isEqualTo(ImportSchema.IGNORED_COLUMN);
+        assertThat(meta.columnAliases().get("Lieux"))
+                .containsEntry("nom", "nom")
+                .containsEntry("zorglub", ImportSchema.IGNORED_COLUMN);
     }
 
     @Test

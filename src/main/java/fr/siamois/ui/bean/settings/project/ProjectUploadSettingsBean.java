@@ -59,6 +59,7 @@ public class ProjectUploadSettingsBean {
 
     public static final String TEMPLATE_FORM_CC_TEMPLATE_FORM_TEMPLATE_GROWL = "templateFormCC:templateForm:templateGrowl";
     public static final String FEUILLE = " feuille";
+    private static final String FIRST_VERSION = "1.0.0";
     public static final String ERREUR = " erreur";
     private static final String SEVERITY_ERROR = "error";
     private static final String SEVERITY_WARN = "warn";
@@ -158,7 +159,7 @@ public class ProjectUploadSettingsBean {
     private final ImportAsyncRunner asyncRunner;
     private final ImportVocabularyLinkService vocabularyLinkService;
     private final ImportTemplateCatalog templateCatalog;
-    private final transient SessionSettingsBean sessionSettingsBean;
+    private final SessionSettingsBean sessionSettingsBean;
     private final ImportTemplateService importTemplateService;
     private final Map<String, ImportVocabularyLinkService.VocabularyLinks> vocabularyLinksCache = new HashMap<>();
 
@@ -614,15 +615,15 @@ public class ProjectUploadSettingsBean {
         switch (getSaveMode()) {
             case NEW -> {
                 saveName = "";
-                saveVersion = "1.0.0";
+                saveVersion = FIRST_VERSION;
             }
             case NEW_VERSION -> {
                 saveName = option.map(ImportTemplateCatalog.Option::name).orElse("");
-                saveVersion = ExportTemplateService.nextVersion(option.map(ImportTemplateCatalog.Option::version).orElse("1.0.0"));
+                saveVersion = ExportTemplateService.nextVersion(option.map(ImportTemplateCatalog.Option::version).orElse(FIRST_VERSION));
             }
             default -> {
                 saveName = option.map(ImportTemplateCatalog.Option::name).orElse("");
-                saveVersion = option.map(ImportTemplateCatalog.Option::version).orElse("1.0.0");
+                saveVersion = option.map(ImportTemplateCatalog.Option::version).orElse(FIRST_VERSION);
             }
         }
     }

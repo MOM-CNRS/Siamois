@@ -1,5 +1,10 @@
 package fr.siamois.ui.bean.settings.exporttemplate;
 
+import fr.siamois.ui.bean.settings.TemplateScreens;
+import static fr.siamois.ui.bean.settings.TemplateScreens.normalize;
+import static fr.siamois.ui.bean.settings.TemplateScreens.blank;
+import static fr.siamois.ui.bean.settings.TemplateScreens.showDialog;
+import static fr.siamois.ui.bean.settings.TemplateScreens.hideDialog;
 import fr.siamois.domain.models.UserInfo;
 import fr.siamois.domain.models.events.LoginEvent;
 import fr.siamois.domain.models.exceptions.permission.ForbiddenOperationException;
@@ -17,8 +22,6 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
-import org.primefaces.PrimeFaces;
-import org.primefaces.model.DefaultStreamedContent;
 import org.primefaces.model.StreamedContent;
 import org.springframework.context.annotation.Scope;
 import org.springframework.context.annotation.ScopedProxyMode;
@@ -26,16 +29,10 @@ import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
-import java.io.ByteArrayInputStream;
 import java.io.Serializable;
-import java.nio.charset.StandardCharsets;
-import java.text.Normalizer;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.NoSuchElementException;
 
 /**
@@ -55,7 +52,6 @@ public class ExportTemplatesSettingsBean implements Serializable {
     private static final String CREATE_DIALOG = "exportTemplateCreateDialog";
     private static final String IMPORT_DIALOG = "exportTemplateImportDialog";
     private static final String DELETE_DIALOG = "exportTemplateDeleteDialog";
-    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ZoneId.systemDefault());
 
     private final transient ExportTemplateService exportTemplateService;
     private final transient ProfilePermissionService profilePermissionService;
@@ -115,15 +111,7 @@ public class ExportTemplatesSettingsBean implements Serializable {
     }
 
     public String formatDate(Instant instant) {
-        return instant == null ? "" : DATE_FORMAT.format(instant);
-    }
-
-    private static String normalize(String s) {
-        if (s == null) return "";
-        return Normalizer.normalize(s, Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "")
-                .toLowerCase(Locale.ROOT)
-                .trim();
+        return TemplateScreens.formatDate(instant);
     }
 
     // ------------------------------------------------------------------ création / import
@@ -221,31 +209,7 @@ public class ExportTemplatesSettingsBean implements Serializable {
     /** Téléchargement du JSON partageable d'un modèle. */
     public StreamedContent downloadJson(ExportTemplateDTO template) {
         String json = exportTemplateService.exportJson(userInfo(), template.id());
-        return DefaultStreamedContent.builder()
-                .name(fileName(template.name()) + ".json")
-                .contentType("application/json")
-                .stream(() -> new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)))
-                .build();
-    }
-
-    private static String fileName(String name) {
-        String ascii = normalize(name).replaceAll("[^a-z0-9]+", "-").replaceAll("^-", "").replaceAll("-$", "");
-        return ascii.isEmpty() ? "export-template" : ascii;
-    }
-
-    // ------------------------------------------------------------------ utilitaires
-
-    private static boolean blank(String s) {
-        return s == null || s.isBlank();
-    }
-
-    private static void showDialog(String widgetVar) {
-        PrimeFaces.current().ajax().update(widgetVar);
-        PrimeFaces.current().executeScript("PF('" + widgetVar + "').show();");
-    }
-
-    private static void hideDialog(String widgetVar) {
-        PrimeFaces.current().executeScript("PF('" + widgetVar + "').hide();");
+        return TemplateScreens.jsonDownload(json, template.name(), "export-template");
     }
 
     @EventListener(LoginEvent.class)

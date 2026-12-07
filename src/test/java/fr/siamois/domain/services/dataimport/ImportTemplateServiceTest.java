@@ -34,7 +34,6 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -129,7 +128,9 @@ class ImportTemplateServiceTest {
         when(permissions.hasInstancePermission(personDto, PermissionConstants.INSTANCE_MANAGE_SETTINGS)).thenReturn(false);
         when(permissions.hasOrganizationPermission(userInfo, PermissionConstants.ORGANIZATION_MANAGE_SETTINGS)).thenReturn(false);
 
-        assertThatThrownBy(() -> service.importJson(userInfo, contextesJson("u1", "A")))
+        String json = contextesJson("u1", "A");
+
+        assertThatThrownBy(() -> service.importJson(userInfo, json))
                 .isInstanceOf(ForbiddenOperationException.class);
         verifyNoInteractions(repository);
     }
@@ -177,7 +178,9 @@ class ImportTemplateServiceTest {
         allowManage();
         when(repository.existsByInstitutionAndNameIgnoreCaseAndVersion(institution, "Chartres", "1.0.0")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.importJson(userInfo, contextesJson("u1", "Chartres")))
+        String json = contextesJson("u1", "Chartres");
+
+        assertThatThrownBy(() -> service.importJson(userInfo, json))
                 .isInstanceOf(DuplicateImportTemplateException.class);
     }
 
@@ -198,7 +201,9 @@ class ImportTemplateServiceTest {
         published.setPublished(true);
         when(repository.findByIdAndInstitution(3L, institution)).thenReturn(Optional.of(published));
 
-        assertThatThrownBy(() -> service.updateDefinition(userInfo, 3L, ExportTemplateJson.parse(contextesJson("u1", "A"))))
+        ExportTemplateDefinition definition = ExportTemplateJson.parse(contextesJson("u1", "A"));
+
+        assertThatThrownBy(() -> service.updateDefinition(userInfo, 3L, definition))
                 .isInstanceOf(ForbiddenOperationException.class);
     }
 
@@ -208,7 +213,9 @@ class ImportTemplateServiceTest {
         when(repository.findByIdAndInstitution(3L, institution)).thenReturn(Optional.of(stored(3L, contextesJson("u1", "A"))));
         String badColumn = contextesJson("u1", "A").replace(".Identifiant", ".Colonne inventée");
 
-        assertThatThrownBy(() -> service.updateDefinition(userInfo, 3L, ExportTemplateJson.parse(badColumn)))
+        ExportTemplateDefinition definition = ExportTemplateJson.parse(badColumn);
+
+        assertThatThrownBy(() -> service.updateDefinition(userInfo, 3L, definition))
                 .isInstanceOf(InvalidExportTemplateException.class)
                 .hasMessageContaining("unknown column");
         verify(repository, never()).save(any());
@@ -219,7 +226,9 @@ class ImportTemplateServiceTest {
         allowManage();
         when(repository.findByIdAndInstitution(3L, institution)).thenReturn(Optional.of(stored(3L, contextesJson("u1", "A"))));
 
-        assertThatThrownBy(() -> service.updateDefinition(userInfo, 3L, ExportTemplateJson.parse(contextesJson("autre", "A"))))
+        ExportTemplateDefinition definition = ExportTemplateJson.parse(contextesJson("autre", "A"));
+
+        assertThatThrownBy(() -> service.updateDefinition(userInfo, 3L, definition))
                 .isInstanceOf(InvalidExportTemplateException.class);
     }
 

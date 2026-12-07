@@ -1,5 +1,8 @@
 package fr.siamois.ui.bean.settings.project;
 
+import static org.mockito.Mockito.mock;
+import fr.siamois.ui.bean.SessionSettingsBean;
+import fr.siamois.domain.services.dataimport.ImportTemplateService;
 import fr.siamois.domain.services.dataimport.ImportAsyncRunner;
 import fr.siamois.domain.services.dataimport.ImportTemplateCatalog;
 import fr.siamois.domain.services.dataimport.ImportVocabularyLinkService;
@@ -12,7 +15,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,7 +38,7 @@ class ProjectUploadSettingsBeanVocabularyLinksTest {
 
     @BeforeEach
     void setUp() {
-        bean = new ProjectUploadSettingsBean(importService, seeder, asyncRunner, linkService, Mockito.mock(ImportTemplateCatalog.class), Mockito.mock(fr.siamois.ui.bean.SessionSettingsBean.class), Mockito.mock(fr.siamois.domain.services.dataimport.ImportTemplateService.class));
+        bean = new ProjectUploadSettingsBean(importService, seeder, asyncRunner, linkService, mock(ImportTemplateCatalog.class), mock(SessionSettingsBean.class), mock(ImportTemplateService.class));
         project = new ActionUnitDTO();
         project.setId(5L);
         bean.setProject(project);

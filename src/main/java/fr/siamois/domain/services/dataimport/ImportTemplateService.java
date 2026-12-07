@@ -9,9 +9,9 @@ import fr.siamois.domain.models.exporttemplate.InvalidExportTemplateException;
 import fr.siamois.domain.models.importtemplate.DuplicateImportTemplateException;
 import fr.siamois.domain.models.importtemplate.ImportTemplate;
 import fr.siamois.domain.models.institution.Institution;
-import fr.siamois.domain.models.permissions.PermissionConstants;
 import fr.siamois.domain.services.exporttemplate.ExportTemplateService;
 import fr.siamois.domain.services.permissions.ProfilePermissionService;
+import fr.siamois.domain.services.permissions.TemplateAccess;
 import fr.siamois.dto.entity.ImportTemplateDTO;
 import fr.siamois.infrastructure.database.repositories.importtemplate.ImportTemplateRepository;
 import fr.siamois.infrastructure.dataimport.ImportTemplateMapper;
@@ -69,7 +69,8 @@ public class ImportTemplateService {
     /** Le mapping que décrit le modèle, au format que lisent les parseurs de l'import. */
     @Transactional(readOnly = true)
     public SheetMetadata getSheetMetadata(UserInfo userInfo, Long id) {
-        return ImportTemplateMapper.toSheetMetadata(getDefinition(userInfo, id));
+        assertCanView(userInfo);
+        return ImportTemplateMapper.toSheetMetadata(ExportTemplateJson.parse(load(userInfo, id).getDefinition()));
     }
 
     /** JSON partageable d'un modèle (sans aucune donnée locale). */
@@ -267,27 +268,11 @@ public class ImportTemplateService {
     }
 
     private void assertCanView(UserInfo userInfo) {
-        requireUser(userInfo);
-        if (!profilePermissionService.canViewInstitutionData(userInfo.getUser(), userInfo.getInstitution())) {
-            throw new ForbiddenOperationException("Cannot view the import templates of this institution");
-        }
-    }
-
-    private static void requireUser(UserInfo userInfo) {
-        if (userInfo == null) {
-            throw new ForbiddenOperationException("No user in the session");
-        }
+        TemplateAccess.assertCanView(profilePermissionService, userInfo, "import templates");
     }
 
     private void assertCanManage(UserInfo userInfo) {
-        requireUser(userInfo);
-        boolean allowed = profilePermissionService.hasInstancePermission(
-                userInfo.getUser(), PermissionConstants.INSTANCE_MANAGE_SETTINGS)
-                || profilePermissionService.hasOrganizationPermission(
-                userInfo, PermissionConstants.ORGANIZATION_MANAGE_SETTINGS);
-        if (!allowed) {
-            throw new ForbiddenOperationException("Cannot manage the import templates of this institution");
-        }
+        TemplateAccess.assertCanManage(profilePermissionService, userInfo, "import templates");
     }
 
     private static ImportTemplateDTO toDto(ImportTemplate t) {

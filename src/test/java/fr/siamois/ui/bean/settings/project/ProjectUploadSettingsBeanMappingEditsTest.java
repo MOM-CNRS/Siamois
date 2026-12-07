@@ -1,5 +1,7 @@
 package fr.siamois.ui.bean.settings.project;
 
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import fr.siamois.domain.models.UserInfo;
 import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition;
 import fr.siamois.domain.models.exporttemplate.ExportTemplateJson;
@@ -9,7 +11,6 @@ import fr.siamois.domain.services.dataimport.ImportTemplateCatalog;
 import fr.siamois.domain.services.dataimport.ImportTemplateService;
 import fr.siamois.domain.services.dataimport.ImportVocabularyLinkService;
 import fr.siamois.dto.entity.ImportTemplateDTO;
-import fr.siamois.infrastructure.database.initializer.seeder.ImportSpecs;
 import fr.siamois.infrastructure.database.initializer.seeder.ProjectDataSeeder;
 import fr.siamois.infrastructure.dataimport.ImportResult;
 import fr.siamois.infrastructure.dataimport.ImportSchema;
@@ -265,8 +266,8 @@ class ProjectUploadSettingsBeanMappingEditsTest {
         bean.getColumnFields().put(editKey("Matériau"), "nature label");
         bean.setSelectedTemplateKey("7");
 
-        try (var primeFaces = org.mockito.Mockito.mockStatic(org.primefaces.PrimeFaces.class)) {
-            org.primefaces.PrimeFaces current = org.mockito.Mockito.mock(org.primefaces.PrimeFaces.class);
+        try (var primeFaces = mockStatic(org.primefaces.PrimeFaces.class)) {
+            org.primefaces.PrimeFaces current = mock(org.primefaces.PrimeFaces.class);
             primeFaces.when(org.primefaces.PrimeFaces::current).thenReturn(current);
 
             bean.onMappingSourceChange();
