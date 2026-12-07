@@ -62,8 +62,8 @@ class UnitAndProjectQueriesPostgresTest {
                 + "identifier, name) VALUES (now(), " + person + ", " + institution
                 + ", 'INCOMPLETE', 'PRJ-' || " + institution + ", 'PRJ-' || " + institution + ", 'd') RETURNING action_unit_id");
         long unit = id("INSERT INTO recording_unit (sync_revision, fk_created_by, fk_institution_id, fk_action_unit_id, "
-                + "fk_author_id, validation_status, full_identifier) VALUES (0, " + person + ", " + institution + ", "
-                + project + ", " + person + ", 'INCOMPLETE', 'UE-1') RETURNING recording_unit_id");
+                + "validation_status, full_identifier) VALUES (0, " + person + ", " + institution + ", "
+                + project + ", 'INCOMPLETE', 'UE-1') RETURNING recording_unit_id");
         link(-304, "RECORDING_UNIT", unit, "SPATIAL_UNIT", place, institution);
         String projectIdentifier = "PRJ-" + institution;
 

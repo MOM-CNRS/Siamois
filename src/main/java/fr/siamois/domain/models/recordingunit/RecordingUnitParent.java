@@ -34,9 +34,8 @@ public abstract class RecordingUnitParent extends TraceableEntity {
     @JoinColumn(name = "fk_ark_id")
     protected Ark ark;
 
-    @NotNull
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "fk_author_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "fk_author_id")
     @JsonIgnore
     @Audited(targetAuditMode = NOT_AUDITED)
     protected Person author;
