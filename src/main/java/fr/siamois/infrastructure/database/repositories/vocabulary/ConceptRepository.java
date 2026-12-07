@@ -71,6 +71,21 @@ public interface ConceptRepository extends CrudRepository<Concept, Long>, Revisi
     List<Concept> findAllByFieldContextAndExactLabel(Long fieldConceptId, String lang, String label);
 
     /**
+     * Same match among the descendants of a branch read from another thesaurus: its labels are not tagged with a
+     * field, only the hierarchy says they belong to it.
+     */
+    @Query(
+            nativeQuery = true,
+            value = "SELECT DISTINCT c.* FROM concept c " +
+                    "JOIN concept_label cl ON cl.fk_concept_id = c.concept_id " +
+                    "WHERE c.concept_id = ANY(concept_branch_concept_ids(:topTermId)) " +
+                    "AND cl.lang_code = :lang " +
+                    "AND NOT c.is_deleted " +
+                    "AND cl.label ILIKE :label"
+    )
+    List<Concept> findAllInBranchByExactLabel(Long topTermId, String lang, String label);
+
+    /**
      * Idempotently records a {@code skos:related} link between two concepts. Thesaurus subtrees can
      * overlap across field configs and syncs, so the same pair may be processed more than once across
      * separate transactions — {@code ON CONFLICT DO NOTHING} avoids a {@code concept_related_pkey}

@@ -668,7 +668,18 @@ public class FieldConfigurationService {
     @ExecutionTimeLogger
     public List<ConceptAutocompleteDTO> fetchAutocomplete(@NonNull UserInfo info, @NonNull String fieldCode, @Nullable String input, @Nullable Long actionUnitId) throws NoConfigForFieldException {
         ConceptFieldConfig config = selfProvider.getObject().findConfigurationForFieldCode(info, fieldCode, actionUnitId);
-        return autocompleteRepository.findMatchingConceptsFor(config.getConcept(), info.getLang(), input, LIMIT_RESULTS);
+        return valuesOfFieldCode(config.getConcept(), info.getLang(), input, LIMIT_RESULTS);
+    }
+
+    /**
+     * The values of a field code's concept: the concepts imported in its context, else, for a branch taken from
+     * another thesaurus (whose labels carry no context), the concept's descendants.
+     */
+    private List<ConceptAutocompleteDTO> valuesOfFieldCode(Concept field, String lang, @Nullable String input, int limit) {
+        List<ConceptAutocompleteDTO> values = autocompleteRepository.findMatchingConceptsFor(field, lang, input, limit);
+        return values.isEmpty()
+                ? autocompleteRepository.findMatchingConceptsInBranchOf(field, lang, input, limit)
+                : values;
     }
 
     /**
@@ -678,7 +689,7 @@ public class FieldConfigurationService {
     @NonNull
     public List<ConceptAutocompleteDTO> fetchAllValues(@NonNull UserInfo info, @NonNull String fieldCode) throws NoConfigForFieldException {
         ConceptFieldConfig config = selfProvider.getObject().findConfigurationForFieldCode(info, fieldCode, (Long) null);
-        return autocompleteRepository.findMatchingConceptsFor(config.getConcept(), info.getLang(), null, FROZEN_SCAN_LIMIT);
+        return valuesOfFieldCode(config.getConcept(), info.getLang(), null, FROZEN_SCAN_LIMIT);
     }
 
     /**

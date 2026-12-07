@@ -84,6 +84,10 @@ public class ConceptService {
 
         List<Concept> matches = conceptRepository.findAllByFieldContextAndExactLabel(
                 config.getConcept().getId(), DEFAULT_LABEL_RESOLUTION_LANG, label);
+        if (matches.isEmpty()) {
+            matches = conceptRepository.findAllInBranchByExactLabel(
+                    config.getConcept().getId(), DEFAULT_LABEL_RESOLUTION_LANG, label);
+        }
 
         if (matches.isEmpty()) {
             throw new IllegalStateException("Concept '" + label + "' introuvable dans le thésaurus configuré");
