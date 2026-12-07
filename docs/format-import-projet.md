@@ -165,36 +165,41 @@ Quelques règles :
 
 ## Choisir ou corriger le mapping à l'écran d'import
 
-### Choisir un modèle d'import
+Le panneau « Correspondances » apparaît une fois le fichier chargé. Il est ouvert par défaut, ses feuilles repliées ; ensuite, ce que vous ouvrez ou refermez (le panneau, une feuille, un onglet de validation) ne bouge plus, même
+quand vous changez de mapping.
 
-Avant de charger le fichier, la liste « Mapping des feuilles et colonnes » propose :
+### Choisir le mapping
 
-- **Celui du fichier** (par défaut) : la feuille `_meta` si le fichier en a une, sinon les noms habituels.
-- **Modèle : …** : un modèle d'import de votre organisation. Son mapping remplace la feuille `_meta` du fichier (elle
-  est alors ignorée). Les tables que le modèle ne cite pas restent reconnues par leurs noms habituels.
+En haut du panneau, la liste « Mapping utilisé » propose :
 
-Un modèle d'import est l'équivalent d'une feuille `_meta` que l'on garde : il dit quelle feuille alimente quelle table et
-quelle colonne alimente quel champ. Un modèle livré, « SIAMOIS standard », décrit les noms par défaut ; il sert de point de
-départ à dupliquer.
+- **Mapping du fichier (feuille _meta)** quand le fichier en a une, sinon **Détection automatique** (noms habituels). C'est le
+  choix par défaut.
+- **Modèle : …** : un modèle d'import de votre organisation. Son mapping remplace celui du fichier. Les tables que le modèle
+  ne cite pas restent reconnues par leurs noms habituels.
 
-### Corriger le mapping une fois le fichier chargé
+Changer de mapping relit le fichier et met l'analyse à jour. Si des modifications ne sont pas enregistrées, l'écran demande d'abord s'il faut les perdre ou rester pour les sauvegarder ; quitter la page déclenche de même l'avertissement du navigateur.
 
-Le panneau « Correspondances » montre les feuilles et colonnes du fichier et ce que SIAMOIS en a compris. Il s'ouvre tout
-seul quand il reste quelque chose de non reconnu.
+### Corriger le mapping
 
-- Une **feuille non reconnue** propose « Cette feuille alimente la table… ».
-- Une **colonne non reconnue** d'une feuille reconnue propose un menu des champs de la table.
-- **Appliquer les corrections** relit le fichier avec ces choix. Une feuille non reconnue se règle en deux temps : on
-  choisit sa table et on applique, puis ses colonnes proposent des champs.
+Le mapping reste toujours modifiable, feuille par feuille et colonne par colonne :
 
-Seul ce qui n'est pas reconnu se corrige ici. Pour changer ce qui a été reconnu à tort, ou ignorer une colonne, passez par la
-feuille `_meta` ou par un modèle.
+- chaque feuille propose la table qu'elle alimente (ou aucune : elle n'est alors pas lue) ;
+- chaque colonne propose le champ qu'elle alimente (ou « non lue »).
 
-### Enregistrer le mapping comme modèle
+Les choix s'**appliquent** d'un coup (le fichier est relu). Quand on change la table d'une feuille, ses colonnes sont d'abord
+reconnues par leurs noms habituels : on applique, puis on les affine.
 
-Quand le mapping convient, **Enregistrer comme modèle** (avec un nom) le garde pour les fichiers suivants de même forme. Le
-modèle est ensuite proposé dans la liste, et géré dans *Paramètres → Services → Modèles d'import* (renommer, publier,
-dupliquer, supprimer, télécharger ou importer le JSON).
+### Enregistrer le mapping
+
+Dès la première modification, un encart propose de l'enregistrer, selon le mapping de départ :
+
+- **mapping du fichier** : un nouveau modèle (nom, version, `1.0.0` par défaut) ;
+- **modèle publié** (donc non modifiable) : une nouvelle version, le nom est conservé et la version proposée est la suivante ;
+- **modèle en brouillon** : mise à jour du brouillon, avec nom et version modifiables.
+
+Le modèle enregistré est ensuite sélectionné. Il est géré dans *Paramètres → Services → Modèles d'import* (renommer,
+publier, dupliquer, supprimer, télécharger ou importer le JSON). Les colonnes mises sur « non lue » ne s'écrivent pas dans un
+modèle : un modèle ne fait que nommer les colonnes lues.
 
 Le fonctionnement détaillé est dans [module-import-modeles.md](module-import-modeles.md).
 

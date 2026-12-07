@@ -183,21 +183,83 @@ class ImportTemplateMapperTest {
     }
 
     @Test
-    void withEdits_addsSheetsAndColumns_andACorrectionWinsOverTheMapping() {
-        SheetMetadata base = new SheetMetadata(
-                Map.of(ImportSchema.RECORDING_UNIT, List.of("Contextes")),
-                Map.of("Contextes", Map.of("couche", "identifiant", "matiere", "description")));
+    void metaSheetNamesWrittenInAnotherCase_areTheWorkbookOnes() {
+        Workbook wb = new XSSFWorkbook();
+        wb.createSheet("Contextes").createRow(0).createCell(0).setCellValue("Couche");
+        SheetMetadata imposed = new SheetMetadata(
+                Map.of(ImportSchema.RECORDING_UNIT, List.of("contextes")),
+                Map.of("contextes", Map.of("couche", "identifiant")));
 
-        SheetMetadata edited = ImportTemplateMapper.withEdits(base,
-                Map.of("Lieux 2024", ImportSchema.SPATIAL_UNIT),
-                Map.of("Contextes", Map.of("Matière", "nature label")));
+        SheetMetadata read = new OOXMLImportService(Mockito.mock(ConceptService.class)).readSheetMetadata(wb, imposed);
 
-        assertThat(edited.tableToSheets()).containsEntry(ImportSchema.SPATIAL_UNIT, List.of("Lieux 2024"))
-                .containsEntry(ImportSchema.RECORDING_UNIT, List.of("Contextes"));
-        assertThat(edited.columnAliases().get("Contextes"))
-                .containsEntry("couche", "identifiant").containsEntry("matiere", "nature label");
-        // la base n'est pas modifiée
-        assertThat(base.columnAliases().get("Contextes")).containsEntry("matiere", "description");
+        assertThat(read.tableToSheets().get(ImportSchema.RECORDING_UNIT)).containsExactly("Contextes");
+        assertThat(read.columnAliases().get("Contextes")).containsEntry("couche", "identifiant");
+    }
+
+    @Test
+    void exactMapping_isReadAsIs_aSheetNamedLikeATableIsNotPickedUpUnlessChosen() throws java.io.IOException {
+        Workbook wb = new XSSFWorkbook();
+        Sheet sheet = wb.createSheet("Unité d'enregistrement");
+        sheet.createRow(0).createCell(0).setCellValue("Identifiant");
+        sheet.createRow(1).createCell(0).setCellValue("UE-9");
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        wb.write(out);
+        OOXMLImportService service = new OOXMLImportService(Mockito.mock(ConceptService.class));
+        // the person left that sheet without a table
+        SheetMetadata exact = ImportTemplateMapper.exactMapping(
+                Map.of("Unité d'enregistrement", ""), Map.of(),
+                Map.of("Unité d'enregistrement", List.of("Identifiant")), java.util.Set.of());
+
+        ImportResult result = service.importFromExcel(new java.io.ByteArrayInputStream(out.toByteArray()),
+                OOXMLImportService.ImportScope.ALL, null, new ImportProgress(), exact);
+
+        assertThat(result.specs().recordingUnits()).isEmpty();
+        assertThat(result.fileHasMeta()).isFalse();
+    }
+
+    @Test
+    void exactMapping_isAuthoritative_andIgnoresTheColumnsNotChosen() {
+        Map<String, List<String>> cols = Map.of("Contextes", List.of("Couche", "Matériau", "Notes"));
+
+        SheetMetadata meta = ImportTemplateMapper.exactMapping(
+                Map.of("Contextes", ImportSchema.RECORDING_UNIT),
+                Map.of("Contextes", Map.of("Couche", "identifiant", "Matériau", "nature label")),
+                cols, java.util.Set.of());
+
+        assertThat(meta.exact()).isTrue();
+        assertThat(meta.tableToSheets().get(ImportSchema.RECORDING_UNIT)).containsExactly("Contextes");
+        assertThat(meta.tableToSheets().get(ImportSchema.SPATIAL_UNIT)).isEmpty();
+        assertThat(meta.columnAliases().get("Contextes"))
+                .containsEntry("couche", "identifiant").containsEntry("materiau", "nature label")
+                .containsEntry("notes", ImportSchema.IGNORED_COLUMN);
+    }
+
+    @Test
+    void exactMapping_aSheetPutOnAnotherTable_isReadAgainByTheUsualNames() {
+        Map<String, List<String>> cols = Map.of("Lieux", List.of("Nom", "Zorglub"));
+
+        SheetMetadata meta = ImportTemplateMapper.exactMapping(
+                Map.of("Lieux", ImportSchema.SPATIAL_UNIT),
+                Map.of("Lieux", Map.of("Nom", "nature label")),
+                cols, java.util.Set.of("Lieux"));
+
+        assertThat(meta.columnAliases().get("Lieux").get("nom")).isEqualTo("nom");
+        assertThat(meta.columnAliases().get("Lieux").get("zorglub")).isEqualTo(ImportSchema.IGNORED_COLUMN);
+    }
+
+    @Test
+    void exactMapping_aSheetWithNoTable_isLeftOut() {
+        SheetMetadata meta = ImportTemplateMapper.exactMapping(
+                Map.of("Notes", ""), Map.of(), Map.of("Notes", List.of("A")), java.util.Set.of());
+
+        assertThat(meta.tableToSheets().values()).allMatch(List::isEmpty);
+        assertThat(meta.columnAliases()).doesNotContainKey("Notes");
+    }
+
+    @Test
+    void autoRecognize_findsTheColumnsByTheirUsualName() {
+        assertThat(ImportTemplateMapper.autoRecognize(ImportSchema.RECORDING_UNIT, List.of("Identifiant", "Machin")))
+                .containsOnly(Map.entry("Identifiant", "identifiant"));
     }
 
     @Test
@@ -207,7 +269,7 @@ class ImportTemplateMapperTest {
                 Map.of("Contextes", Map.of("couche", "identifiant", "materiau", "nature label")));
         Map<String, List<String>> fileColumns = Map.of("Contextes", List.of("Couche", "Matériau", "Notes"));
 
-        ExportTemplateDefinition template = ImportTemplateMapper.fromSheetMetadata(meta, fileColumns, "id-1", "Chartres");
+        ExportTemplateDefinition template = ImportTemplateMapper.fromSheetMetadata(meta, fileColumns, "id-1", "Chartres", "1.0.0");
 
         assertThat(ImportTemplateMapper.check(template)).isEmpty();
         assertThat(template.sheets()).hasSize(1);
@@ -215,6 +277,20 @@ class ImportTemplateMapperTest {
         assertThat(back.tableToSheets()).containsOnly(Map.entry(ImportSchema.RECORDING_UNIT, List.of("Contextes")));
         assertThat(back.columnAliases().get("Contextes"))
                 .containsOnly(Map.entry("couche", "identifiant"), Map.entry("materiau", "nature label"));
+        assertThat(template.version()).isEqualTo("1.0.0");
+    }
+
+    @Test
+    void fromSheetMetadata_doesNotWriteTheIgnoredColumns() {
+        SheetMetadata meta = new SheetMetadata(
+                Map.of(ImportSchema.RECORDING_UNIT, List.of("Contextes")),
+                Map.of("Contextes", Map.of("couche", "identifiant", "notes", ImportSchema.IGNORED_COLUMN)), true);
+
+        ExportTemplateDefinition template = ImportTemplateMapper.fromSheetMetadata(
+                meta, Map.of("Contextes", List.of("Couche", "Notes")), "id", "N", "1.0.0");
+
+        assertThat(ImportTemplateMapper.toSheetMetadata(template).columnAliases().get("Contextes"))
+                .containsOnly(Map.entry("couche", "identifiant"));
     }
 
     @Test

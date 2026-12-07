@@ -72,43 +72,72 @@ public final class ImportTemplateMapper {
     }
 
     /**
-     * Les champs qu'une colonne du fichier peut alimenter dans une table : clé interne → en-tête par défaut,
-     * dans l'ordre du modèle. Sans les colonnes Institution et Projet, ignorées dans un import de projet.
+     * Les champs qu'une colonne du fichier peut alimenter dans une table : clé interne → libellé, les colonnes du
+     * modèle d'abord (en-tête par défaut, dans l'ordre du classeur), puis les anciennes colonnes d'adresse (URI) que
+     * l'import lit encore. Sans les colonnes Institution et Projet, ignorées dans un import de projet.
      */
     public static Map<String, String> assignableFields(String tableId) {
+        Map<String, String> labels = ImportSchema.COLUMN_LABELS.getOrDefault(tableId, Map.of());
         Map<String, String> fields = new LinkedHashMap<>();
-        ImportSchema.COLUMN_LABELS.getOrDefault(tableId, Map.of()).forEach((key, header) -> {
+        labels.forEach((key, header) -> {
             if (!isIgnoredInProject(header)) {
                 fields.put(key, header);
             }
         });
+        for (String key : EXPECTED_COLUMNS.getOrDefault(tableId, List.of())) {
+            if (!fields.containsKey(key) && !labels.containsKey(key)) {
+                fields.put(key, key + " (ancien format)");
+            }
+        }
         return fields;
     }
 
-    /**
-     * Le mapping {@code base} complété de corrections faites sur l'écran d'import : des feuilles rattachées à une
-     * table, des colonnes du fichier rattachées à un champ. Une correction l'emporte sur ce que {@code base} disait
-     * de la même colonne.
-     *
-     * @param sheetTables   nom de feuille → identifiant de table
-     * @param columnFields  nom de feuille → (en-tête dans le fichier → clé interne du champ)
-     */
-    public static SheetMetadata withEdits(SheetMetadata base, Map<String, String> sheetTables,
-                                          Map<String, Map<String, String>> columnFields) {
-        Map<String, List<String>> tableToSheets = new LinkedHashMap<>();
-        base.tableToSheets().forEach((table, sheets) -> tableToSheets.put(table, new ArrayList<>(sheets)));
-        Map<String, Map<String, String>> aliases = new HashMap<>();
-        base.columnAliases().forEach((sheet, columns) -> aliases.put(sheet, new HashMap<>(columns)));
-
-        sheetTables.forEach((sheet, table) -> {
-            List<String> sheets = tableToSheets.computeIfAbsent(table, k -> new ArrayList<>());
-            if (!sheets.contains(sheet)) {
-                sheets.add(sheet);
+    /** Les colonnes d'un fichier qu'un nom habituel de la table suffit à reconnaître : en-tête d'origine → clé interne. */
+    public static Map<String, String> autoRecognize(String tableId, List<String> headers) {
+        Map<String, String> recognized = new LinkedHashMap<>();
+        List<String> expected = EXPECTED_COLUMNS.getOrDefault(tableId, List.of());
+        for (String header : headers) {
+            String key = columnKey(tableId, header);
+            if (expected.contains(key)) {
+                recognized.put(header, key);
             }
+        }
+        return recognized;
+    }
+
+    /**
+     * Le mapping que la personne a composé à l'écran d'import : complet, il fait foi tel quel ({@link
+     * SheetMetadata#exact()}). Chaque table du projet reçoit ses feuilles (aucune, si la personne n'en a pas
+     * choisi : elle n'est alors pas cherchée sous son nom par défaut). Chaque colonne d'une feuille rattachée reçoit
+     * le champ choisi, ou {@link ImportSchema#IGNORED_COLUMN} si elle n'en a pas.
+     *
+     * @param sheetTables   nom de feuille → identifiant de table ; vide ou absent = feuille non rattachée
+     * @param columnFields  nom de feuille → (en-tête dans le fichier → clé interne du champ ; vide = colonne non lue)
+     * @param sheetColumns  en-têtes d'origine de chaque feuille du fichier
+     * @param retabled      feuilles dont la table a changé : leurs colonnes, choisies pour l'ancienne table, sont
+     *                      reconnues de nouveau par leur nom habituel
+     */
+    public static SheetMetadata exactMapping(Map<String, String> sheetTables, Map<String, Map<String, String>> columnFields,
+                                             Map<String, List<String>> sheetColumns, java.util.Set<String> retabled) {
+        Map<String, List<String>> tableToSheets = new LinkedHashMap<>();
+        PROJECT_TABLES.forEach(table -> tableToSheets.put(table, new ArrayList<>()));
+        Map<String, Map<String, String>> aliases = new HashMap<>();
+        sheetColumns.forEach((sheet, headers) -> {
+            String table = sheetTables.get(sheet);
+            if (table == null || table.isBlank()) {
+                return;
+            }
+            tableToSheets.computeIfAbsent(table, k -> new ArrayList<>()).add(sheet);
+            Map<String, String> chosen = retabled.contains(sheet) ? autoRecognize(table, headers)
+                    : columnFields.getOrDefault(sheet, Map.of());
+            Map<String, String> sheetAliases = new HashMap<>();
+            for (String header : headers) {
+                String key = chosen.get(header);
+                sheetAliases.put(ExcelCellHelper.normalize(header), key == null || key.isBlank() ? ImportSchema.IGNORED_COLUMN : key);
+            }
+            aliases.put(sheet, sheetAliases);
         });
-        columnFields.forEach((sheet, columns) -> columns.forEach((header, key) ->
-                aliases.computeIfAbsent(sheet, k -> new HashMap<>()).put(ExcelCellHelper.normalize(header), key)));
-        return new SheetMetadata(tableToSheets, aliases);
+        return new SheetMetadata(tableToSheets, aliases, true);
     }
 
     /**
@@ -119,7 +148,7 @@ public final class ImportTemplateMapper {
      * @param sheetColumns en-têtes d'origine de chaque feuille du fichier ({@link ImportResult#allSheetColumns()})
      */
     public static ExportTemplateDefinition fromSheetMetadata(SheetMetadata meta, Map<String, List<String>> sheetColumns,
-                                                             String id, String name) {
+                                                             String id, String name, String version) {
         List<Sheet> sheets = new ArrayList<>();
         for (String tableId : PROJECT_TABLES) {
             List<String> present = meta.tableToSheets().getOrDefault(tableId, List.of()).stream()
@@ -131,7 +160,7 @@ public final class ImportTemplateMapper {
                 sheets.add(sheetOf(tableId, present, meta, sheetColumns));
             }
         }
-        return new ExportTemplateDefinition(ExportTemplateDefinition.CURRENT_SCHEMA_VERSION, id, "1.0.0", name, null, sheets);
+        return new ExportTemplateDefinition(ExportTemplateDefinition.CURRENT_SCHEMA_VERSION, id, version, name, null, sheets);
     }
 
     private static Sheet sheetOf(String tableId, List<String> fileSheets, SheetMetadata meta,
@@ -143,7 +172,8 @@ public final class ImportTemplateMapper {
             java.util.Set<String> usedHere = new java.util.HashSet<>();
             for (String raw : sheetColumns.getOrDefault(fileSheets.get(i), List.of())) {
                 String key = aliases.get(ExcelCellHelper.normalize(raw));
-                String header = key == null ? null : ImportSchema.COLUMN_LABELS.getOrDefault(tableId, Map.of()).getOrDefault(key, key);
+                boolean read = key != null && !ImportSchema.IGNORED_COLUMN.equals(key);
+                String header = !read ? null : ImportSchema.COLUMN_LABELS.getOrDefault(tableId, Map.of()).getOrDefault(key, key);
                 if (header != null && usedHere.add(header)) {
                     rules.computeIfAbsent(header, k -> new ArrayList<>())
                             .add(new DirectRule(List.of(i), new NameField(raw), List.of(), null));

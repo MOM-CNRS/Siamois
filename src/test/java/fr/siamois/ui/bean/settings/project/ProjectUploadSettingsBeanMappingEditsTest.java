@@ -58,11 +58,23 @@ class ProjectUploadSettingsBeanMappingEditsTest {
                 Map.of(ImportSchema.RECORDING_UNIT, List.of("Contextes")),
                 Map.of("Contextes", Map.of("couche", "identifiant")));
         bean.setImportResult(new ImportResult(null, List.of(), meta, Map.of("Contextes", List.of("Couche", "Matériau"))));
+        bean.initMappingState();
     }
 
-    private static String editKey(ProjectUploadSettingsBean bean, String column) {
+    private String editKey(String column) {
         return bean.getSheetMappings().get(0).getColumnAliases().stream()
                 .filter(c -> c.getAlias().equals(column)).findFirst().orElseThrow().getEditKey();
+    }
+
+    private void markEdited() {
+        bean.getColumnFields().put(editKey("Matériau"), "nature label");
+        bean.setUploadedBytes(new byte[]{1, 2, 3});
+        bean.applyMappingEdits();
+        // the background read answers: the analysis now is the edited mapping
+        ArgumentCaptor<SheetMetadata> imposed = ArgumentCaptor.forClass(SheetMetadata.class);
+        verify(asyncRunner).parseAsync(any(), any(), any(), any(), imposed.capture(), any(), any());
+        bean.setImportResult(new ImportResult(null, List.of(), imposed.getValue(), Map.of("Contextes", List.of("Couche", "Matériau"))));
+        bean.initMappingState();
     }
 
     @Test
@@ -74,8 +86,35 @@ class ProjectUploadSettingsBeanMappingEditsTest {
     }
 
     @Test
-    void fieldChoices_listTheFieldsOfTheTable_withoutTheOnesAProjectImportIgnores() {
-        assertThat(bean.fieldChoices(ImportSchema.RECORDING_UNIT)).extracting("label")
+    void counts_followTheMenus_beforeAnythingIsApplied() {
+        var sheet = bean.getSheetMappings().get(0);
+        assertThat(bean.mappedCount(sheet)).isEqualTo(1);
+        assertThat(bean.toMapCount(sheet)).isEqualTo(1);
+        assertThat(bean.notReadCount(sheet)).isZero();
+
+        bean.getColumnFields().put(editKey("Couche"), "");
+
+        assertThat(bean.mappedCount(sheet)).isZero();
+        assertThat(bean.toMapCount(sheet)).isEqualTo(1);
+        assertThat(bean.notReadCount(sheet)).isEqualTo(1);
+
+        bean.getColumnFields().put(editKey("Matériau"), "nature label");
+
+        assertThat(bean.mappedCount(sheet)).isEqualTo(1);
+        assertThat(bean.toMapCount(sheet)).isZero();
+    }
+
+    @Test
+    void menusStartOnTheAnalysis() {
+        assertThat(bean.getSheetTables()).containsEntry("Contextes", ImportSchema.RECORDING_UNIT);
+        assertThat(bean.getColumnFields()).containsEntry(editKey("Couche"), "identifiant")
+                .containsEntry(editKey("Matériau"), "");
+        assertThat(bean.isHasPendingEdits()).isFalse();
+    }
+
+    @Test
+    void fieldChoices_listTheFieldsOfTheSheetsTable_withoutTheOnesAProjectImportIgnores() {
+        assertThat(bean.fieldChoices("Contextes")).extracting("label")
                 .contains("Identifiant", "Nature").doesNotContain("Institution", "Projet");
     }
 
@@ -89,10 +128,11 @@ class ProjectUploadSettingsBeanMappingEditsTest {
     }
 
     @Test
-    void applyMappingEdits_readsTheFileAgainWithTheCorrectionsOnTopOfTheMapping() {
+    void applyMappingEdits_readsTheFileAgainWithTheMappingTheMenusShow() {
         byte[] bytes = {1, 2, 3};
         bean.setUploadedBytes(bytes);
-        bean.getPendingColumns().put(editKey(bean, "Matériau"), "nature label");
+        bean.getColumnFields().put(editKey("Matériau"), "nature label");
+        bean.getColumnFields().put(editKey("Couche"), "");
         assertThat(bean.isHasPendingEdits()).isTrue();
 
         bean.applyMappingEdits();
@@ -100,53 +140,253 @@ class ProjectUploadSettingsBeanMappingEditsTest {
         ArgumentCaptor<SheetMetadata> imposed = ArgumentCaptor.forClass(SheetMetadata.class);
         verify(asyncRunner).parseAsync(eq(bytes), eq(OOXMLImportService.ImportScope.PROJECT), any(), any(),
                 imposed.capture(), any(), any());
+        assertThat(imposed.getValue().exact()).isTrue();
         assertThat(imposed.getValue().columnAliases().get("Contextes"))
-                .containsEntry("couche", "identifiant")
-                .containsEntry("materiau", "nature label");
+                .containsEntry("materiau", "nature label")
+                .containsEntry("couche", ImportSchema.IGNORED_COLUMN);
         assertThat(bean.isMappingEdited()).isTrue();
+    }
+
+    @Test
+    void discardPendingEdits_putsTheMenusBack() {
+        bean.getColumnFields().put(editKey("Matériau"), "nature label");
+
+        bean.discardPendingEdits();
+
         assertThat(bean.isHasPendingEdits()).isFalse();
     }
 
     @Test
-    void saveMappingAsTemplate_withoutAName_asksForOne() {
-        bean.setNewTemplateName("  ");
+    void aSheetPutOnAnotherTable_isFlaggedUntilApplied() {
+        bean.getSheetTables().put("Contextes", ImportSchema.SPATIAL_UNIT);
 
-        bean.saveMappingAsTemplate();
+        assertThat(bean.isSheetRetabled("Contextes")).isTrue();
+    }
 
-        assertThat(bean.getTemplateSaveMessage()).contains("nom");
-        assertThat(bean.isTemplateSaveFailed()).isTrue();
+    @Test
+    void changingTheMappingSource_readsTheFileAgainWithTheTemplate_andDropsTheCorrections() {
+        byte[] bytes = {9};
+        bean.setUploadedBytes(bytes);
+        when(session.getUserInfo()).thenReturn(userInfo);
+        SheetMetadata fromTemplate = new SheetMetadata(Map.of(), Map.of());
+        when(catalog.metadataOf(userInfo, "7")).thenReturn(fromTemplate);
+        bean.setSelectedTemplateKey("7");
+
+        bean.onMappingSourceChange();
+
+        verify(asyncRunner).parseAsync(eq(bytes), any(), any(), any(), eq(fromTemplate), any(), any());
+        assertThat(bean.isMappingEdited()).isFalse();
+    }
+
+    @Test
+    void theSectionIsOpenByDefault_itsSheetsAreNot() {
+        assertThat(bean.isMappingOpen()).isTrue();
+        assertThat(bean.isSheetOpen("Contextes")).isFalse();
+    }
+
+    @Test
+    void theInterfaceStateSurvivesAMappingChange() {
+        bean.toggleMapping();
+        boolean mappingOpen = bean.isMappingOpen();
+        bean.toggleSheet("Contextes");
+        boolean sheetOpen = bean.isSheetOpen("Contextes");
+        bean.setValidationTab(3);
+        bean.setUploadedBytes(new byte[]{1});
+        bean.setSelectedTemplateKey("");
+
+        bean.onMappingSourceChange();
+        bean.initMappingState();
+
+        assertThat(bean.isMappingOpen()).isEqualTo(mappingOpen);
+        assertThat(bean.isSheetOpen("Contextes")).isEqualTo(sheetOpen);
+        assertThat(bean.getValidationTab()).isEqualTo(3);
+    }
+
+    // ─── Saving ─────────────────────────────────────────────────────────────
+
+    private ImportTemplateCatalog.Option option(boolean published) {
+        return new ImportTemplateCatalog.Option("5", "Chartres (1.0.0)", "uuid-5", "Chartres", "1.0.0", published);
+    }
+
+    @Test
+    void saveMode_dependsOnTheTemplateTheMappingStartedFrom() {
+        assertThat(bean.getSaveMode()).isEqualTo(ProjectUploadSettingsBean.SaveMode.NEW);
+        bean.setTemplateOptions(List.of(option(true)));
+        bean.setSelectedTemplateKey("5");
+        assertThat(bean.getSaveMode()).isEqualTo(ProjectUploadSettingsBean.SaveMode.NEW_VERSION);
+        bean.setTemplateOptions(List.of(option(false)));
+        assertThat(bean.getSaveMode()).isEqualTo(ProjectUploadSettingsBean.SaveMode.UPDATE);
+    }
+
+    @Test
+    void applying_prefillsTheSaveFields_perMode() {
+        bean.setTemplateOptions(List.of(option(true)));
+        bean.setSelectedTemplateKey("5");
+
+        markEdited();
+
+        assertThat(bean.getSaveName()).isEqualTo("Chartres");
+        assertThat(bean.getSaveVersion()).isEqualTo("1.0.1");
+    }
+
+    @Test
+    void save_isOfferedFromTheFirstChange_andPrefilled() {
+        assertThat(bean.isShowSave()).isFalse();
+        bean.getColumnFields().put(editKey("Matériau"), "nature label");
+
+        bean.onMappingMenuChange();
+
+        assertThat(bean.isShowSave()).isTrue();
+        assertThat(bean.getSaveVersion()).isEqualTo("1.0.0");
+    }
+
+    @Test
+    void save_beforeApplying_savesWhatTheMenusShow_andReadsTheFileWithIt() {
+        when(session.getUserInfo()).thenReturn(userInfo);
+        when(templateService.importJson(eq(userInfo), anyString()))
+                .thenReturn(new ImportTemplateDTO(5L, "u", "Chartres", "1.0.0", Instant.now(), Instant.now(), false));
+        bean.setUploadedBytes(new byte[]{1});
+        bean.getColumnFields().put(editKey("Matériau"), "nature label");
+        bean.setSaveName("Chartres");
+        bean.setSaveVersion("1.0.0");
+
+        bean.saveMapping();
+
+        ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
+        verify(templateService).importJson(eq(userInfo), json.capture());
+        assertThat(ImportTemplateMapper.toSheetMetadata(ExportTemplateJson.parse(json.getValue())).columnAliases().get("Contextes"))
+                .containsEntry("materiau", "nature label");
+        verify(asyncRunner).parseAsync(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void changingTheSource_withUnsavedCorrections_asksFirst() {
+        bean.setUploadedBytes(new byte[]{1});
+        bean.getColumnFields().put(editKey("Matériau"), "nature label");
+        bean.setSelectedTemplateKey("7");
+
+        try (var primeFaces = org.mockito.Mockito.mockStatic(org.primefaces.PrimeFaces.class)) {
+            org.primefaces.PrimeFaces current = org.mockito.Mockito.mock(org.primefaces.PrimeFaces.class);
+            primeFaces.when(org.primefaces.PrimeFaces::current).thenReturn(current);
+
+            bean.onMappingSourceChange();
+
+            verify(current).executeScript(anyString());
+        }
+        assertThat(bean.getSelectedTemplateKey()).isEqualTo(ImportTemplateCatalog.FROM_FILE);
+        verify(asyncRunner, never()).parseAsync(any(), any(), any(), any(), any(), any(), any());
+
+        when(session.getUserInfo()).thenReturn(userInfo);
+        bean.confirmMappingSourceChange();
+
+        assertThat(bean.getSelectedTemplateKey()).isEqualTo("7");
+        verify(asyncRunner).parseAsync(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void save_new_withoutAName_asksForOne() {
+        markEdited();
+        bean.setSaveName("  ");
+
+        bean.saveMapping();
+
+        assertThat(bean.getSaveMessage()).contains("nom");
+        assertThat(bean.isSaveFailed()).isTrue();
         verify(templateService, never()).importJson(any(), anyString());
     }
 
     @Test
-    void saveMappingAsTemplate_storesTheColumnsUnderTheirFileHeader_andSelectsTheTemplate() {
+    void save_new_storesTheColumnsUnderTheirFileHeader_andSelectsTheTemplate() {
         when(session.getUserInfo()).thenReturn(userInfo);
         when(templateService.importJson(eq(userInfo), anyString()))
-                .thenReturn(new ImportTemplateDTO(5L, "u", "Chartres", "1.0.0", Instant.now(), Instant.now(), false));
-        bean.setNewTemplateName("Chartres");
+                .thenReturn(new ImportTemplateDTO(5L, "u", "Chartres", "2.0.0", Instant.now(), Instant.now(), false));
+        markEdited();
+        bean.setSaveName("Chartres");
+        bean.setSaveVersion("2.0.0");
 
-        bean.saveMappingAsTemplate();
+        bean.saveMapping();
 
         ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
         verify(templateService).importJson(eq(userInfo), json.capture());
         ExportTemplateDefinition saved = ExportTemplateJson.parse(json.getValue());
+        assertThat(saved.version()).isEqualTo("2.0.0");
         assertThat(ImportTemplateMapper.check(saved)).isEmpty();
         assertThat(ImportTemplateMapper.toSheetMetadata(saved).columnAliases().get("Contextes"))
-                .containsOnly(Map.entry("couche", "identifiant"));
+                .contains(Map.entry("couche", "identifiant"), Map.entry("materiau", "nature label"));
         assertThat(bean.getSelectedTemplateKey()).isEqualTo("5");
-        assertThat(bean.isTemplateSaveFailed()).isFalse();
-        assertThat(bean.getTemplateSaveMessage()).contains("Chartres");
+        assertThat(bean.isSaveFailed()).isFalse();
+        assertThat(bean.isMappingEdited()).isFalse();
     }
 
     @Test
-    void saveMappingAsTemplate_nameAlreadyTaken_isReportedAndNothingIsSelected() {
+    void save_aDraft_updatesItInPlace_underItsOwnIdentifier() {
+        when(session.getUserInfo()).thenReturn(userInfo);
+        when(templateService.updateDefinition(eq(userInfo), eq(5L), any()))
+                .thenReturn(new ImportTemplateDTO(5L, "uuid-5", "Chartres 2", "1.0.1", Instant.now(), Instant.now(), false));
+        bean.setTemplateOptions(List.of(option(false)));
+        bean.setSelectedTemplateKey("5");
+        markEdited();
+        bean.setSaveName("Chartres 2");
+        bean.setSaveVersion("1.0.1");
+
+        bean.saveMapping();
+
+        ArgumentCaptor<ExportTemplateDefinition> def = ArgumentCaptor.forClass(ExportTemplateDefinition.class);
+        verify(templateService).updateDefinition(eq(userInfo), eq(5L), def.capture());
+        assertThat(def.getValue().id()).isEqualTo("uuid-5");
+        assertThat(def.getValue().name()).isEqualTo("Chartres 2");
+        assertThat(def.getValue().version()).isEqualTo("1.0.1");
+        verify(templateService, never()).importJson(any(), anyString());
+    }
+
+    @Test
+    void saveAsNewVersion_leavesTheDraft_andBumpsTheVersionLeftAsItWas() {
+        when(session.getUserInfo()).thenReturn(userInfo);
+        when(templateService.importJson(eq(userInfo), anyString()))
+                .thenReturn(new ImportTemplateDTO(6L, "u6", "Chartres", "1.0.1", Instant.now(), Instant.now(), false));
+        bean.setTemplateOptions(List.of(option(false)));
+        bean.setSelectedTemplateKey("5");
+        markEdited();
+
+        bean.saveAsNewVersion();
+
+        ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
+        verify(templateService).importJson(eq(userInfo), json.capture());
+        assertThat(ExportTemplateJson.parse(json.getValue()).version()).isEqualTo("1.0.1");
+        verify(templateService, never()).updateDefinition(any(), any(), any());
+    }
+
+    @Test
+    void save_aPublishedTemplate_makesANewVersion_underANewIdentifier() {
+        when(session.getUserInfo()).thenReturn(userInfo);
+        when(templateService.importJson(eq(userInfo), anyString()))
+                .thenReturn(new ImportTemplateDTO(6L, "u6", "Chartres", "1.0.1", Instant.now(), Instant.now(), false));
+        bean.setTemplateOptions(List.of(option(true)));
+        bean.setSelectedTemplateKey("5");
+        markEdited();
+
+        bean.saveMapping();
+
+        ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
+        verify(templateService).importJson(eq(userInfo), json.capture());
+        ExportTemplateDefinition saved = ExportTemplateJson.parse(json.getValue());
+        assertThat(saved.name()).isEqualTo("Chartres");
+        assertThat(saved.version()).isEqualTo("1.0.1");
+        assertThat(saved.id()).isNotEqualTo("uuid-5");
+        assertThat(bean.getSelectedTemplateKey()).isEqualTo("6");
+    }
+
+    @Test
+    void save_nameAndVersionAlreadyTaken_isReportedAndNothingIsSelected() {
         when(session.getUserInfo()).thenReturn(userInfo);
         when(templateService.importJson(eq(userInfo), anyString())).thenThrow(new DuplicateImportTemplateException("Chartres", "1.0.0"));
-        bean.setNewTemplateName("Chartres");
+        markEdited();
+        bean.setSaveName("Chartres");
+        bean.setSaveVersion("1.0.0");
 
-        bean.saveMappingAsTemplate();
+        bean.saveMapping();
 
-        assertThat(bean.isTemplateSaveFailed()).isTrue();
+        assertThat(bean.isSaveFailed()).isTrue();
         assertThat(bean.getSelectedTemplateKey()).isEqualTo(ImportTemplateCatalog.FROM_FILE);
     }
 }

@@ -93,9 +93,12 @@ Le même fichier peut servir à ShareQ3, qui lit les sources `TABLE` et les cham
 - `check(definition)` : problèmes d'un modèle, chacun préfixé de son emplacement. `check(definition, true)` accepte un
   brouillon (table sans feuille, colonne sans mapping).
 - `toSheetMetadata(definition)` : le mapping que lisent déjà les parseurs. Aucun parseur n'a changé.
-- `fromSheetMetadata(meta, colonnes du fichier, id, nom)` : le chemin inverse. Les colonnes sont écrites sous leur
+- `fromSheetMetadata(meta, colonnes du fichier, id, nom, version)` : le chemin inverse. Les colonnes sont écrites sous leur
   en-tête d'origine (casse et accents), les feuilles du modèle absentes du fichier sont ignorées.
-- `withEdits(base, feuilles, colonnes)` : ajoute des corrections à un mapping sans le modifier.
+- `exactMapping(feuilles→tables, colonnes→champs, colonnes du fichier, feuilles changées de table)` : le mapping composé à
+  l'écran, complet : il fait foi tel quel (`SheetMetadata.exact`), sans complément par les noms habituels ; une colonne sans
+  champ reçoit `ImportSchema.IGNORED_COLUMN` pour ne pas être lue.
+- `autoRecognize`, `assignableFields` : les colonnes reconnues par leur nom habituel, les champs proposés dans les menus.
 - `standardTemplate()` : le modèle « SIAMOIS standard ».
 
 ## 4. Stockage
@@ -123,33 +126,35 @@ Unicités : (institution, `template_uuid`) et (institution, nom, version).
 
 ## 5. Dans l'écran d'import d'un projet
 
-**Choisir le mapping, avant de charger le fichier.** Une liste propose :
+Tout se passe **après** le chargement du fichier, dans la section « Correspondances » (détail pour l'utilisateur dans
+[format-import-projet.md](format-import-projet.md)) :
 
-- *Celui du fichier* (par défaut) : sa feuille `_meta`, sinon les noms par défaut. C'est le comportement d'avant.
-- *Modèle : …* : un modèle de l'institution. Son mapping **remplace** la `_meta` du fichier. Les tables qu'il ne cite
-  pas restent trouvées par leurs noms habituels. Si la personne ne peut pas lire les modèles de l'institution, la liste
-  est vide et l'import reste possible avec le mapping du fichier.
-
-**Corriger le mapping, une fois le fichier chargé.** Le panneau « Correspondances » s'ouvre quand il reste des feuilles
-ou des colonnes non reconnues :
-
-- une feuille non reconnue propose un menu « cette feuille alimente la table… » ;
-- une colonne non reconnue d'une feuille reconnue propose un menu des champs de la table ;
-- « **Appliquer les corrections** » relit le fichier avec ces corrections ajoutées au mapping courant (même barre de
-  progression que le chargement) ; les octets du fichier sont gardés pour cela.
-
-**Enregistrer.** « Enregistrer comme modèle » écrit le mapping avec lequel le fichier a été lu (celui du fichier, du
-modèle choisi, avec les corrections) dans un nouveau modèle, sous un nom donné, et le sélectionne.
+- **Choisir le mapping** : en haut de la section, une liste propose le mapping du fichier (sa feuille `_meta`, sinon la
+  détection automatique : `ImportResult.fileHasMeta` distingue les deux) et les modèles de l'institution. Changer de choix
+  relit le fichier (`onMappingSourceChange`, à partir des octets gardés) avec `ImportTemplateCatalog.metadataOf`. Si la
+  personne ne peut pas lire les modèles, la liste n'a que le choix du fichier.
+- **Corriger** : chaque feuille a un menu de table, chaque colonne un menu de champ (`sheetTables`, `columnFields` dans le
+  bean, initialisés depuis l'analyse). « Appliquer » construit `ImportTemplateMapper.exactMapping` et relit le fichier avec.
+- **Enregistrer** : proposé dès la première modification (si elle n'est pas appliquée, c'est ce que montrent les menus qui est enregistré, puis relu). Des modifications non enregistrées (`isDirty`) demandent confirmation avant de changer de mapping (dialogue) ou de quitter la page (`beforeunload`, texte du navigateur). Selon le mapping de départ (`SaveMode`) : `NEW`
+  (nouveau modèle, `importJson`), `NEW_VERSION` (modèle publié : même nom, version suivante, nouvel identifiant global,
+  `importJson`) ou `UPDATE` (brouillon : `updateDefinition`, identifiant inchangé, nom et version modifiables). Le modèle
+  enregistré est sélectionné.
+- **Disposition** : la page tient dans l'écran. En haut, fixes : exemple, documentation, fichier chargé, retour et
+  import sur une ligne ; la barre du mapping (choix, nom, version, enregistrement : bouton double « Enregistrer / nouvelle version » pour un
+  brouillon) ; la ligne « Appliquer ». Seules les sections Correspondances et Validation défilent. L'import est désactivé
+  tant que des modifications ne sont pas appliquées.
+- **État de l'interface** : le panneau ouvert ou fermé, les feuilles ouvertes ou fermées et l'onglet de validation sont gardés
+  **dans le bean** (`mappingOpenChoice`, `sheetOpenChoices`, `validationTab`) ; par défaut, la section Correspondances est ouverte et les feuilles repliées. Les bascules sont des appels ajax, pas du JavaScript
+  local : rafraîchir un panneau ne replie ni n'ouvre rien.
 
 Limites de cette version :
 
-- seules les feuilles et colonnes **non reconnues** se corrigent : une auto-détection erronée ne se réaffecte pas, et on
-  ne peut pas « ignorer » une colonne ;
-- une feuille non reconnue se corrige en deux temps : on choisit sa table et on applique, puis ses colonnes proposent
-  des champs ;
-- « Enregistrer » crée toujours un nouveau modèle, il ne met pas à jour celui qui est choisi ;
-- les alias de colonnes sont indexés par le nom exact de la feuille ; un modèle qui écrirait `contextes` pour une
-  feuille `Contextes` perdrait ses alias (la même limite existe pour la `_meta`).
+- les colonnes « non lues » et les feuilles sans table ne s'écrivent pas dans un modèle (il ne cite que ce qui est lu) ;
+  rechargées depuis le modèle, elles retrouvent leur lecture par nom habituel ;
+- quand on change la table d'une feuille, ses colonnes sont reconnues par leurs noms habituels après « Appliquer » ; leurs
+  menus ne sont modifiables qu'ensuite ;
+- les alias de colonnes sont indexés par le nom exact de la feuille ; un modèle qui écrirait `contextes` pour une feuille
+  `Contextes` perdrait ses alias (la même limite existe pour la `_meta`).
 
 ## 6. Dans les paramètres
 
@@ -164,13 +169,13 @@ Décisions :
 
 - Table séparée de `export_template`, et service séparé : pas de colonne de direction ni de renommage de l'existant.
   Le codec JSON et le modèle en mémoire sont partagés.
-- Le choix de la personne l'emporte sur la `_meta` du fichier.
+- Le choix de la personne l'emporte sur la `_meta` du fichier, mais le choix par défaut est celui du fichier.
 - Les modèles sont par institution, pas par projet.
 - L'édition se fait à l'import, pas dans les paramètres.
 
 Points ouverts :
 
-- Réaffecter ou ignorer une colonne déjà reconnue ; mettre à jour un modèle existant depuis l'écran d'import.
+- Persister dans un modèle les colonnes explicitement ignorées.
 - Colonnes `champ:` des champs additionnels, et import en portée institution (ALL), absents de l'écran de projet.
 - Règles de valeur (table de correspondance vers le thésaurus) : un chantier à part, comme pour l'export.
 - Le nom de la feuille dans les alias est sensible à la casse (voir §5).

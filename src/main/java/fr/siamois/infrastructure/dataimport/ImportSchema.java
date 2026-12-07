@@ -143,6 +143,12 @@ public final class ImportSchema {
     public static final String META_SHEET = "_meta";
 
     /**
+     * Internal key given to a column of the file that the person chose not to import: no parser reads it, and it
+     * keeps the column from being recognized by its name (a header equal to a field name is read as that field).
+     */
+    public static final String IGNORED_COLUMN = "~ignorée";
+
+    /**
      * Technical headers of the sheet-mapping sheet, from before it got readable ones; still read.
      * Order matches {@link #META_TABLE}, {@link #META_SHEET_NAME}, {@link #META_COLUMN}, {@link #META_FIELD}.
      */

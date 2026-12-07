@@ -20,8 +20,11 @@ public class ImportTemplateCatalog {
     /** Clé du choix « le mapping du fichier » : aucun modèle imposé. */
     public static final String FROM_FILE = "";
 
-    /** Un choix proposé : sa clé (celle que l'on garde) et son libellé. */
-    public record Option(String key, String label) {
+    /**
+     * Un modèle proposé : sa clé (celle que l'on garde), son libellé, et de quoi décider comment on l'enregistre de
+     * nouveau (identifiant global, nom, version, publié ou brouillon).
+     */
+    public record Option(String key, String label, String uuid, String name, String version, boolean published) {
     }
 
     private final ImportTemplateService importTemplateService;
@@ -34,7 +37,8 @@ public class ImportTemplateCatalog {
     public List<Option> options(UserInfo userInfo) {
         try {
             return importTemplateService.findAll(userInfo).stream()
-                    .map(t -> new Option(String.valueOf(t.id()), t.name() + " (" + t.version() + ")"))
+                    .map(t -> new Option(String.valueOf(t.id()), t.name() + " (" + t.version() + ")",
+                            t.templateUuid(), t.name(), t.version(), t.published()))
                     .toList();
         } catch (ForbiddenOperationException e) {
             return List.of();
