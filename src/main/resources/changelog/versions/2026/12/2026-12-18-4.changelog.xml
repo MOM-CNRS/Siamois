@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!-- Real inventories hold texts longer than the former limits of the description and comments of a unit. -->
+    <changeSet id="2026-12-18-4-longer-free-texts" author="Gregory Bliault">
+        <modifyDataType tableName="recording_unit" columnName="description" newDataType="varchar(10000)"/>
+        <modifyDataType tableName="recording_unit" columnName="comments" newDataType="varchar(10000)"/>
+        <modifyDataType tableName="recording_unit_aud" columnName="description" newDataType="varchar(10000)"/>
+        <modifyDataType tableName="recording_unit_aud" columnName="comments" newDataType="varchar(10000)"/>
+    </changeSet>
+
+</databaseChangeLog>

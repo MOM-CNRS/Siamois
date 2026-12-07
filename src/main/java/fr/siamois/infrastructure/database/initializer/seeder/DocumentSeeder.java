@@ -118,7 +118,7 @@ public class DocumentSeeder {
     private void apply(DocumentSpecs spec, Document document, Context context) {
         try {
             Institution institution = context.project().getCreatedByInstitution();
-            set(spec.title(), document::setTitle);
+            set(truncated(spec.title(), Document.MAX_TITLE_LENGTH), document::setTitle);
             set(concept(spec.type(), context), document::setType);
             set(concept(spec.category(), context), document::setCategory);
             set(spec.description(), document::setDescription);
@@ -146,12 +146,15 @@ public class DocumentSeeder {
         if (value != null) setter.accept(value);
     }
 
+    static String truncated(String value, int maxLength) {
+        return value == null || value.length() <= maxLength ? value : value.substring(0, maxLength);
+    }
+
     private static String commentsOf(String comments, List<String> unknown) {
         if (unknown.isEmpty()) return comments;
         String note = "Non trouvé à l'import : " + String.join(", ", unknown);
         String result = comments == null ? note : comments + "\n" + note;
-        return result.length() > Document.MAX_DESCRIPTION_LENGTH
-                ? result.substring(0, Document.MAX_DESCRIPTION_LENGTH) : result;
+        return truncated(result, Document.MAX_DESCRIPTION_LENGTH);
     }
 
     private void addPersons(List<PersonName> names, Set<Person> target, Institution institution, Context context,

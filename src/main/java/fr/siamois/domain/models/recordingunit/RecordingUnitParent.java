@@ -66,7 +66,7 @@ public abstract class RecordingUnitParent extends TraceableEntity {
     @Column(name = "end_date")
     protected OffsetDateTime closingDate;
 
-    @Column(name = "description", length = 5000)
+    @Column(name = "description", length = 10000)
     protected String description;
 
     @Column(name = "matrix_composition")
@@ -75,7 +75,7 @@ public abstract class RecordingUnitParent extends TraceableEntity {
     @Column(name = "matrix_color")
     protected String matrixColor;
 
-    @Column(name = "comments")
+    @Column(name = "comments", length = 10000)
     protected String comments;
 
     @Column(name = "matrix_texture")

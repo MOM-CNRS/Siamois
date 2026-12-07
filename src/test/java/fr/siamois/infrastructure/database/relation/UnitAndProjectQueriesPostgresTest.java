@@ -64,6 +64,9 @@ class UnitAndProjectQueriesPostgresTest {
         long unit = id("INSERT INTO recording_unit (sync_revision, fk_created_by, fk_institution_id, fk_action_unit_id, "
                 + "validation_status, full_identifier) VALUES (0, " + person + ", " + institution + ", "
                 + project + ", 'INCOMPLETE', 'UE-1') RETURNING recording_unit_id");
+        // the free texts of a unit have no length limit
+        jdbc.update("UPDATE recording_unit SET description = ?, comments = ? WHERE recording_unit_id = ?",
+                "d".repeat(10_000), "c".repeat(1_000), unit);
         link(-304, "RECORDING_UNIT", unit, "SPATIAL_UNIT", place, institution);
         String projectIdentifier = "PRJ-" + institution;
 
