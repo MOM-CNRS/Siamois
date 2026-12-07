@@ -37,6 +37,8 @@ class ProjectDataSeederTest {
     @Mock private ContainerSeeder containerSeeder;
     @Mock private DocumentSeeder documentSeeder;
     @Mock private StudySeeder studySeeder;
+    @Mock private fr.siamois.ui.api.openapi.v1.service.ImportProjectWriter projectWriter;
+    @Mock private fr.siamois.ui.api.openapi.v1.service.ImportFieldValuesWriter fieldValuesWriter;
     @Mock private ActionUnitRepository actionUnitRepository;
     @Mock private fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
     @InjectMocks private ProjectDataSeeder seeder;

@@ -496,11 +496,19 @@
                                                         </p:selectOneMenu>
                                                         <h:panelGroup rendered="#{projectUploadSettingsBean.hasType(m.sheetName)}">
                                                             <span style="margin-right:10px;">Type par défaut</span>
-                                                            <p:inputText value="#{projectUploadSettingsBean.sheetTypes[m.sheetName]}"
-                                                                         placeholder="lu dans le fichier" style="width:14rem;"
-                                                                         title="Donné aux lignes de la feuille qui n'ont pas de type">
+                                                            <p:selectOneMenu value="#{projectUploadSettingsBean.sheetTypes[m.sheetName]}"
+                                                                             filter="true" filterMatchMode="contains" style="min-width:14rem;"
+                                                                             title="Donné aux lignes de la feuille qui n'ont pas de type">
+                                                                <f:selectItem itemLabel="lu dans le fichier" itemValue=""/>
+                                                                <f:selectItems value="#{projectUploadSettingsBean.typeChoices(m.sheetName)}" var="type"
+                                                                               itemLabel="#{type}" itemValue="#{type}"/>
                                                                 <p:ajax event="change" process="@this" listener="#{projectUploadSettingsBean.onMappingMenuChange()}" update="@(.mapping-panel) @(.mapping-actions) @(.import-bar)"/>
-                                                            </p:inputText>
+                                                            </p:selectOneMenu>
+                                                            <p:commandButton value="Appliquer" icon="pi pi-refresh" style="margin-left:8px;"
+                                                                             action="#{projectUploadSettingsBean.applyMappingEdits()}"
+                                                                             process="@this"
+                                                                             update="projectImportForm:uploadPhase, projectImportForm:uploadOverview, projectImportForm:stickyBar"
+                                                                             disabled="#{!projectUploadSettingsBean.hasPendingEdits or projectUploadSettingsBean.progress.running}"/>
                                                         </h:panelGroup>
                                                         <h:panelGroup rendered="#{projectUploadSettingsBean.isSheetRetabled(m.sheetName)}">
                                                             <span style="font-size:0.75rem;color:#8a6d1e;">Appliquez pour choisir les champs de cette table.</span>
@@ -518,6 +526,7 @@
                                                             <span style="font-weight:#{c.columnUnmapped or (c.alias ne c.canonical) ? '600' : '400'};">#{c.alias}</span>
                                                             <span style="color:#c4c4c0;text-align:center;">→</span>
                                                             <p:selectOneMenu value="#{projectUploadSettingsBean.columnFields[c.editKey]}" style="min-width:14rem;"
+                                                                             filter="true" filterMatchMode="contains"
                                                                              disabled="#{empty projectUploadSettingsBean.sheetTables[m.sheetName] or projectUploadSettingsBean.isSheetRetabled(m.sheetName)}">
                                                                 <f:selectItem itemLabel="#{empty projectUploadSettingsBean.sheetTables[m.sheetName] ? 'Choisir d\'abord une table cible' : (c.columnUnmapped ? '⚠ non mappée' : '— non lue —')}" itemValue=""/>
                                                                 <f:selectItems value="#{projectUploadSettingsBean.fieldChoices(m.sheetName)}" var="f"
@@ -924,6 +933,12 @@
 
                             <!-- ===== RÉSUMÉ (après import) ===== -->
                             <h:panelGroup rendered="#{projectUploadSettingsBean.importDone}">
+                                <h:panelGroup rendered="#{not empty projectUploadSettingsBean.importWarnings}">
+                                    <div style="border:1px solid #e0b64a;border-radius:6px;padding:10px 14px;margin-bottom:12px;font-size:0.8125rem;max-height:12rem;overflow:auto;">
+                                        <b>Valeurs non importées</b>
+                                        <ui:repeat value="#{projectUploadSettingsBean.importWarnings}" var="w"><div>#{w}</div></ui:repeat>
+                                    </div>
+                                </h:panelGroup>
                                 <div class="val-section">
                                     <div class="val-head" style="background:#f2f7f2;border-left:4px solid #5e8c61;">
                                         <span>Résumé de l'import</span>

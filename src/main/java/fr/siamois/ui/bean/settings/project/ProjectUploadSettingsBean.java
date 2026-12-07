@@ -160,6 +160,13 @@ public class ProjectUploadSettingsBean {
     private final ImportVocabularyLinkService vocabularyLinkService;
     private final ImportTemplateCatalog templateCatalog;
     private final SessionSettingsBean sessionSettingsBean;
+    private final fr.siamois.domain.services.exporttemplate.ExportFieldResolver fieldResolver;
+    private final fr.siamois.ui.bean.LangBean langBean;
+    private final fr.siamois.domain.services.vocabulary.FieldConfigurationService fieldConfigurationService;
+    /** Type field code → the labels of its values. */
+    private final transient Map<String, List<String>> typeLabels = new HashMap<>();
+    /** Table → the fields of the project its columns can also go to. */
+    private final transient Map<String, List<Choice>> projectFieldChoices = new HashMap<>();
     private final ImportTemplateService importTemplateService;
     private final Map<String, ImportVocabularyLinkService.VocabularyLinks> vocabularyLinksCache = new HashMap<>();
 
@@ -260,6 +267,8 @@ public class ProjectUploadSettingsBean {
      * the just-set {@link #importDone} summary before it can be rendered.
      */
     private void clearImportState() {
+        projectFieldChoices.clear();
+        typeLabels.clear();
         readyToUpload = false;
         clearMapping();
         uploadedBytes = null;
@@ -481,7 +490,8 @@ public class ProjectUploadSettingsBean {
             Map<String, String> assignable = table == null ? Map.of() : ImportTemplateMapper.assignableFields(table);
             for (String col : columns) {
                 String key = aliases.get(ExcelCellHelper.normalize(col));
-                boolean usable = key != null && assignable.containsKey(key);
+                boolean usable = key != null && (assignable.containsKey(key)
+                        || (table != null && projectFieldChoices(table).stream().anyMatch(c -> c.key().equals(key))));
                 fields.put(sheet + EDIT_KEY_SEPARATOR + col, usable ? key : "");
             }
         });
@@ -560,9 +570,47 @@ public class ProjectUploadSettingsBean {
     public List<Choice> fieldChoices(String sheetName) {
         String table = sheetTables.get(sheetName);
         if (table == null || table.isBlank()) return List.of();
-        return ImportTemplateMapper.assignableFields(table).entrySet().stream()
+        List<Choice> choices = new ArrayList<>(ImportTemplateMapper.assignableFields(table).entrySet().stream()
                 .map(e -> new Choice(e.getKey(), e.getValue()))
-                .toList();
+                .toList());
+        choices.addAll(projectFieldChoices(table));
+        return choices;
+    }
+
+    /** The system and additional fields configured for the table in this project, named by their concept. */
+    private List<Choice> projectFieldChoices(String tableId) {
+        fr.siamois.domain.models.exporttemplate.ExportSubject subject = switch (tableId) {
+            case ImportSchema.RECORDING_UNIT -> fr.siamois.domain.models.exporttemplate.ExportSubject.RECORDING_UNIT;
+            case ImportSchema.SPECIMEN -> fr.siamois.domain.models.exporttemplate.ExportSubject.SPECIMEN;
+            case ImportSchema.PHASE -> fr.siamois.domain.models.exporttemplate.ExportSubject.PHASE;
+            case ImportSchema.CONTAINER -> fr.siamois.domain.models.exporttemplate.ExportSubject.CONTAINER;
+            case ImportSchema.DOCUMENT -> fr.siamois.domain.models.exporttemplate.ExportSubject.DOCUMENT;
+            case ImportSchema.STUDY -> fr.siamois.domain.models.exporttemplate.ExportSubject.STUDY;
+            default -> null;
+        };
+        if (subject == null || project == null || fieldResolver == null) return List.of();
+        return projectFieldChoices.computeIfAbsent(tableId, id -> offeredFields(id, subject));
+    }
+
+    /** Without the system fields an import column already fills, nor those the import cannot write. */
+    private List<Choice> offeredFields(String tableId, fr.siamois.domain.models.exporttemplate.ExportSubject subject) {
+        Set<String> hidden = fieldResolver.systemFields(subject).stream()
+                .filter(f -> f.getConcept() != null && f.getConcept().getVocabulary() != null)
+                .filter(f -> fr.siamois.infrastructure.dataimport.ImportedFields.isCovered(tableId, f)
+                        || !fr.siamois.infrastructure.dataimport.ImportedFields.isWritable(f))
+                .map(f -> fr.siamois.infrastructure.dataimport.ProjectFieldKeys.of(
+                        f.getConcept().getVocabulary().getExternalVocabularyId(), f.getConcept().getExternalId()))
+                .collect(java.util.stream.Collectors.toSet());
+        List<Choice> choices = new ArrayList<>();
+        for (var option : fieldResolver.listFields(subject, project.getId())) {
+            String key = fr.siamois.infrastructure.dataimport.ProjectFieldKeys.of(
+                    option.concept().thesaurusId(), option.concept().conceptId());
+            if (!hidden.contains(key)) {
+                choices.add(new Choice(key,
+                        option.system() ? langBean.msg(option.label()) : option.label()));
+            }
+        }
+        return choices;
     }
 
     /** True when the sheet was attached to another table in the menu, so its columns have to be read again first. */
@@ -588,6 +636,51 @@ public class ProjectUploadSettingsBean {
     public boolean hasType(String sheetName) {
         String table = sheetTables.get(sheetName);
         return table != null && ImportSchema.typeKeyOf(table) != null;
+    }
+
+    /**
+     * The types a whole sheet can be given: every value of the type field of its table, in French as the import reads
+     * them. A type already chosen (by a template) stays listed even if the vocabulary does not have it.
+     */
+    public List<String> typeChoices(String sheetName) {
+        String fieldCode = typeFieldCode(sheetTables.get(sheetName));
+        if (fieldCode == null) return List.of();
+        List<String> labels = typeLabels.computeIfAbsent(fieldCode, this::loadTypeLabels);
+        String chosen = sheetTypes.get(sheetName);
+        if (chosen == null || chosen.isBlank() || labels.contains(chosen)) return labels;
+        List<String> withChosen = new ArrayList<>(labels);
+        withChosen.add(0, chosen);
+        return withChosen;
+    }
+
+    private static String typeFieldCode(String tableId) {
+        if (tableId == null) return null;
+        return switch (tableId) {
+            case ImportSchema.SPATIAL_UNIT -> fr.siamois.domain.models.spatialunit.SpatialUnit.TYPE_FIELD_CODE;
+            case ImportSchema.RECORDING_UNIT -> fr.siamois.domain.models.recordingunit.RecordingUnit.TYPE_FIELD_CODE;
+            case ImportSchema.SPECIMEN -> fr.siamois.domain.models.specimen.Specimen.TYPE_FIELD;
+            case ImportSchema.PHASE -> fr.siamois.domain.models.phase.Phase.TYPE_FIELD;
+            case ImportSchema.CONTAINER -> fr.siamois.domain.models.container.Container.TYPE_FIELD;
+            case ImportSchema.DOCUMENT -> fr.siamois.domain.models.document.Document.TYPE_FIELD;
+            case ImportSchema.STUDY -> fr.siamois.domain.models.study.Study.TYPE_FIELD;
+            default -> null;
+        };
+    }
+
+    private List<String> loadTypeLabels(String fieldCode) {
+        fr.siamois.domain.models.UserInfo user = sessionSettingsBean.getUserInfo();
+        if (user == null || fieldConfigurationService == null) return List.of();
+        try {
+            return fieldConfigurationService
+                    .fetchAllValues(new fr.siamois.domain.models.UserInfo(user.getInstitution(), user.getUser(), "fr"), fieldCode)
+                    .stream()
+                    .map(value -> value.getConceptLabelToDisplay().getLabel())
+                    .distinct()
+                    .sorted(String.CASE_INSENSITIVE_ORDER)
+                    .toList();
+        } catch (fr.siamois.domain.models.exceptions.vocabulary.NoConfigForFieldException e) {
+            return List.of();
+        }
     }
 
     private SheetMetadata editedMeta() {
@@ -835,6 +928,11 @@ public class ProjectUploadSettingsBean {
         return "Importer " + rows + LIGNE + (rows > 1 ? "s" : "");
     }
 
+    /** What the import left out without failing. */
+    public List<String> getImportWarnings() {
+        return seedCounts.getWarnings();
+    }
+
     // ─── Post-import summary ────────────────────────────────────────────────
 
     private List<ImportSummaryRow> buildImportSummary() {
@@ -971,7 +1069,8 @@ public class ProjectUploadSettingsBean {
         // response if the background thread hasn't reached its own progress.start(...) call yet,
         // and nothing would ever refresh the view again.
         progress.start(ImportProgress.Phase.PERSISTING, 0);
-        asyncRunner.persistAsync(importResult.specs(), project, progress, seedCounts, this::onPersistSuccess, this::onPersistError);
+        asyncRunner.persistAsync(importResult.specs(), project, progress, seedCounts, sessionSettingsBean.getUserInfo(),
+                this::onPersistSuccess, this::onPersistError);
     }
 
     private static final List<String> UPSERT_TABLE_IDS = List.of(

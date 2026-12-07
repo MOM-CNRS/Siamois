@@ -46,8 +46,8 @@ class ChartresModelWorkbookTest {
     void sheetsAndColumnsCarryTheDefaultNamesAndNoUri() throws Exception {
         try (InputStream is = getClass().getResourceAsStream(MODEL); Workbook wb = WorkbookFactory.create(is)) {
             ImportSchema.DEFAULT_SHEET_NAMES.forEach((table, name) -> {
-                // the example workbook has no study sheet
-                if (ImportSchema.COLUMN_LABELS.containsKey(table) && !ImportSchema.STUDY.equals(table)) {
+                // the example workbook has no study nor project sheet
+                if (ImportSchema.COLUMN_LABELS.containsKey(table) && !ImportSchema.STUDY.equals(table) && !ImportSchema.CURRENT_PROJECT.equals(table)) {
                     assertThat(wb.getSheet(name)).as(name).isNotNull();
                 }
             });

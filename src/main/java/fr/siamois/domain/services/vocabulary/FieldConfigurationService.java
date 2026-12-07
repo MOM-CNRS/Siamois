@@ -671,6 +671,16 @@ public class FieldConfigurationService {
     }
 
     /**
+     * Every value of a field code for the institution, not only the first {@link #LIMIT_RESULTS}: for a list a
+     * person picks from.
+     */
+    @NonNull
+    public List<ConceptAutocompleteDTO> fetchAllValues(@NonNull UserInfo info, @NonNull String fieldCode) throws NoConfigForFieldException {
+        ConceptFieldConfig config = selfProvider.getObject().findConfigurationForFieldCode(info, fieldCode, (Long) null);
+        return autocompleteRepository.findMatchingConceptsFor(config.getConcept(), info.getLang(), null, FROZEN_SCAN_LIMIT);
+    }
+
+    /**
      * Same as {@link #fetchAutocomplete(CustomFieldConcept, String, Long, Long)}, without scoping
      * to a specific value of the entity's scope field.
      */

@@ -32,6 +32,8 @@ public final class ImportSchema {
 
     public static final String ACTION_UNIT = "action_unit";
     public static final String SPATIAL_UNIT = "spatial_unit";
+    /** The project the import runs in: its one line updates it, nothing is created. */
+    public static final String CURRENT_PROJECT = "current_project";
     public static final String RECORDING_UNIT = "recording_unit";
     public static final String SPECIMEN = "specimen";
     public static final String PHASE = "phase";
@@ -55,6 +57,7 @@ public final class ImportSchema {
             Map.entry(PERSON,           "Personne"),
             Map.entry("code",           "Code"),
             Map.entry(ACTION_UNIT,    "Unite action"),
+            Map.entry(CURRENT_PROJECT, "Fiche projet"),
             Map.entry(SPATIAL_UNIT,   "Lieu"),
             Map.entry(RECORDING_UNIT, HEADER_RECORDING_UNIT),
             Map.entry(SPECIMEN,       "Mobilier"),
@@ -89,6 +92,7 @@ public final class ImportSchema {
             Map.entry(PERSON,           "Personne"),
             Map.entry("code",           "Code"),
             Map.entry(ACTION_UNIT,    "Unité d'action"),
+            Map.entry(CURRENT_PROJECT, "Projet"),
             Map.entry(SPATIAL_UNIT,   "Lieu"),
             Map.entry(RECORDING_UNIT, HEADER_RECORDING_UNIT),
             Map.entry(SPECIMEN,       "Mobilier"),
@@ -152,6 +156,9 @@ public final class ImportSchema {
                                                 "methode de collecte uri", "methode de collecte label",
                                                 "etat sanitaire uri", "etat sanitaire label",
                                                 "classe matiere uri", "classe matiere label", KEY_CONTAINERS)),
+            Map.entry(CURRENT_PROJECT, List.of("nom", TYPE_LABEL, "code oa", "debut terrain", "fin terrain",
+                                                "periodes label", "sujets", "responsable scientifique",
+                                                "structure rattachement", KEY_COMMENT)),
             Map.entry(CONTAINER,      List.of(IDENTIFIANT, TYPE_URI, TYPE_LABEL)),
             Map.entry(STUDY,          List.of(IDENTIFIANT, TYPE_URI, TYPE_LABEL, "date etude", "code rapport",
                                                 "periode traitement", "lieu traitement", "responsable traitement",
@@ -193,14 +200,19 @@ public final class ImportSchema {
      * header. The internal keys are what the importer reads; the headers are the names of the fields in a default
      * project, so a user recognizes them. No URI columns here: concepts are looked up by their label.
      */
-    public static final Map<String, Map<String, String>> COLUMN_LABELS = Map.of(
-            SPATIAL_UNIT, ordered(
+    public static final Map<String, Map<String, String>> COLUMN_LABELS = Map.ofEntries(Map.entry(CURRENT_PROJECT, ordered(
+                    "nom", "Intitulé", TYPE_LABEL, "Type", "code oa", "Code OA", "debut terrain", "Début de terrain",
+                    "fin terrain", "Fin de terrain", "periodes label", "Périodes", "sujets", "Sujets",
+                    "responsable scientifique", "Responsable scientifique",
+                    "structure rattachement", "Structure de rattachement", KEY_COMMENT, "Informations complémentaires")),
+
+            Map.entry(SPATIAL_UNIT, ordered(
                     "nom", "Intitulé", TYPE_LABEL, "Type", INSTITUTION, HEADER_INSTITUTION, "enfants", "Enfants",
                     "code insee", "Code INSEE", "lieu-dit", "Lieu-dit", "rue", "Rue", "code postal", "Code postal",
                     "commune", "Commune", "section cadastrale", "Section cadastrale",
                     "numero parcelle", "Numéro de parcelle", "numero carte shom", "Numéro de carte Shom",
-                    "commentaires", "Commentaires"),
-            RECORDING_UNIT, ordered(
+                    "commentaires", "Commentaires")),
+            Map.entry(RECORDING_UNIT, ordered(
                     IDENTIFIANT, HEADER_IDENTIFIER, TYPE_LABEL, "Type", DESCRIPTION, HEADER_DESCRIPTION,
                     "nature label", "Nature", "cycle label", "Cycle géomorphologique",
                     "agent label", "Agent géomorphologique", "interpretation label", "Interprétation normalisée",
@@ -213,8 +225,8 @@ public final class ImportSchema {
                     KEY_COMMENT, "Informations complémentaires", "taq", "TAQ", "tpq", "TPQ",
                     KEY_GEOMETRY, "Géométrie (WKT)",
                     "erosion forme label", "Forme de l'érosion", "erosion orientation label", "Orientation de l'érosion",
-                    "erosion profil label", "Profil de l'érosion", KEY_CHRONOLOGY_LABEL, "Attribution chronologique"),
-            SPECIMEN, ordered(
+                    "erosion profil label", "Profil de l'érosion", KEY_CHRONOLOGY_LABEL, "Attribution chronologique")),
+            Map.entry(SPECIMEN, ordered(
                     IDENTIFIANT, HEADER_IDENTIFIER, "categorie label", "Type", "matiere label", "Matière",
                     "classe matiere label", "Classe", "designation label", "Détermination",
                     INSTITUTION, HEADER_INSTITUTION, "auteur fiche email", "Auteurs", "collecteurs emails", "Collecteurs",
@@ -223,29 +235,29 @@ public final class ImportSchema {
                     "taq", "TAQ", "tpq", "TPQ", "autre identifiant", "Autre identifiant",
                     KEY_CHRONOLOGY_LABEL, "Attribution chronologique", "nombre d'elements", "Nombre d'éléments",
                     "date de collecte", "Date de collecte", "methode de collecte label", "Nature du prélèvement",
-                    "etat sanitaire label", "État sanitaire", KEY_CONTAINERS, "Contenants"),
-            CONTAINER, ordered(IDENTIFIANT, HEADER_IDENTIFIER, TYPE_LABEL, "Type"),
-            STUDY, ordered(IDENTIFIANT, HEADER_IDENTIFIER, TYPE_LABEL, "Type", "date etude", "Date de l'étude",
+                    "etat sanitaire label", "État sanitaire", KEY_CONTAINERS, "Contenants")),
+            Map.entry(CONTAINER, ordered(IDENTIFIANT, HEADER_IDENTIFIER, TYPE_LABEL, "Type")),
+            Map.entry(STUDY, ordered(IDENTIFIANT, HEADER_IDENTIFIER, TYPE_LABEL, "Type", "date etude", "Date de l'étude",
                     "code rapport", "Code du rapport", "periode traitement", "Période du traitement",
                     "lieu traitement", "Lieu du traitement", "responsable traitement", "Responsable du traitement",
                     "identifiant traitement", "Identifiant lié au traitement", "elements associes", "Éléments associés",
-                    KEY_COMMENT, "Informations complémentaires"),
-            DOCUMENT, ordered(IDENTIFIANT, HEADER_IDENTIFIER, "titre", "Titre", TYPE_LABEL, "Type",
+                    KEY_COMMENT, "Informations complémentaires")),
+            Map.entry(DOCUMENT, ordered(IDENTIFIANT, HEADER_IDENTIFIER, "titre", "Titre", TYPE_LABEL, "Type",
                     "categorie document label", "Catégorie", DESCRIPTION, HEADER_DESCRIPTION, "nature support", "Nature du support",
                     "format", "Format", "auteurs", "Auteurs", "contributeurs", "Contributeurs", "editeur", "Éditeur",
                     "date de realisation", "Date de réalisation", "nombre d'elements", "Nombre d'éléments",
                     "elements associes", "Éléments associés", KEY_CONTAINERS, "Contenants",
-                    KEY_COMMENT, "Informations complémentaires"),
-            PHASE, ordered(
+                    KEY_COMMENT, "Informations complémentaires")),
+            Map.entry(PHASE, ordered(
                     IDENTIFIANT, HEADER_IDENTIFIER, "titre", "Titre", TYPE_LABEL, "Type", DESCRIPTION, HEADER_DESCRIPTION,
                     "ordre", "Numéro d'ordre", "borne inferieure", "Borne inférieure", "borne superieure", "Borne supérieure",
                     "auteur", "Auteur", "projet", "Projet", INSTITUTION, HEADER_INSTITUTION,
-                    "periodes label", "Périodes", "mots cles label", "Mots-clés"),
-            RECORDING_REL, ordered(KEY_PARENT, "Parent", KEY_CHILD, "Enfant"),
-            STRATI_REL, ordered(
+                    "periodes label", "Périodes", "mots cles label", "Mots-clés")),
+            Map.entry(RECORDING_REL, ordered(KEY_PARENT, "Parent", KEY_CHILD, "Enfant")),
+            Map.entry(STRATI_REL, ordered(
                     "us1", "Unité 1", "us2", "Unité 2", "relation label", "Type de relation",
-                    "asynchrone", "Asynchrone", "incertain", "Incertain"),
-            SPATIAL_UNIT_REL, ordered(KEY_PARENT, "Parent", KEY_CHILD, "Enfant"));
+                    "asynchrone", "Asynchrone", "incertain", "Incertain")),
+            Map.entry(SPATIAL_UNIT_REL, ordered(KEY_PARENT, "Parent", KEY_CHILD, "Enfant")));
 
     private static Map<String, String> ordered(String... keysAndLabels) {
         Map<String, String> map = new java.util.LinkedHashMap<>();

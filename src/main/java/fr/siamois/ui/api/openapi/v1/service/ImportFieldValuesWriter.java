@@ -1,0 +1,251 @@
+package fr.siamois.ui.api.openapi.v1.service;
+
+import fr.siamois.domain.models.UserInfo;
+import fr.siamois.domain.models.form.customfield.CustomField;
+import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldBoolean;
+import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldDateTime;
+import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldDecimal;
+import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldInteger;
+import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldText;
+import fr.siamois.domain.models.form.customfield.recordingunit.CustomFieldMeasurement;
+import fr.siamois.domain.models.form.customfield.vocabulary.CustomFieldConcept;
+import fr.siamois.domain.models.form.customfield.vocabulary.CustomFieldSelectMultiple;
+import fr.siamois.domain.models.form.customfield.vocabulary.CustomFieldSelectMultipleFromFieldCode;
+import fr.siamois.domain.models.misc.SeedCounts;
+import fr.siamois.domain.models.settings.tableconfig.ConfigurableTable;
+import fr.siamois.domain.models.vocabulary.Concept;
+import fr.siamois.domain.services.ContainerService;
+import fr.siamois.domain.services.PhaseService;
+import fr.siamois.domain.services.document.DocumentService;
+import fr.siamois.domain.services.form.EffectiveFormResolver;
+import fr.siamois.domain.services.recordingunit.RecordingUnitService;
+import fr.siamois.domain.services.specimen.SpecimenService;
+import fr.siamois.domain.services.study.StudyService;
+import fr.siamois.domain.services.vocabulary.FieldConfigurationService;
+import fr.siamois.dto.entity.*;
+import fr.siamois.infrastructure.database.initializer.seeder.ProjectFieldValues;
+import fr.siamois.infrastructure.database.repositories.ContainerRepository;
+import fr.siamois.infrastructure.database.repositories.DocumentRepository;
+import fr.siamois.infrastructure.database.repositories.StudyRepository;
+import fr.siamois.infrastructure.database.repositories.vocabulary.dto.ConceptAutocompleteDTO;
+import fr.siamois.infrastructure.dataimport.ImportSchema;
+import fr.siamois.infrastructure.dataimport.ProjectFieldKeys;
+import fr.siamois.ui.api.openapi.v1.OpenApiExecutionContext;
+import fr.siamois.ui.form.dto.FormUiDto;
+import fr.siamois.ui.viewmodel.fieldanswer.CustomFieldAnswerViewModel;
+import lombok.RequiredArgsConstructor;
+import org.hibernate.Hibernate;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.*;
+
+/**
+ * Writes the values an imported file gives to fields of the project, through the same form and the same
+ * {@link FieldAnswerPatchService} as the record's own page, so the same rules apply. A value that cannot be written
+ * is reported and left out; the rest of the import stands.
+ * <p>
+ * Persons and links to other records are not written yet.
+ */
+@Service
+@RequiredArgsConstructor
+public class ImportFieldValuesWriter {
+
+    private static final int MAX_WARNINGS = 200;
+
+    private final EffectiveFormResolver effectiveFormResolver;
+    private final FieldAnswerPatchService fieldAnswerPatchService;
+    private final FieldConfigurationService fieldConfigurationService;
+    private final RecordingUnitService recordingUnitService;
+    private final SpecimenService specimenService;
+    private final PhaseService phaseService;
+    private final ContainerService containerService;
+    private final DocumentService documentService;
+    private final StudyService studyService;
+    private final DocumentRepository documentRepository;
+    private final ContainerRepository containerRepository;
+    private final StudyRepository studyRepository;
+
+    /** A record ready to be patched: its form's table and type, and how it is saved. */
+    private record Target(Object dto, ConfigurableTable table, Long typeId,
+                          java.util.function.Consumer<Map<CustomField, CustomFieldAnswerViewModel>> save) {
+    }
+
+    public void write(List<ProjectFieldValues> lines, ActionUnitDTO project, UserInfo userInfo, SeedCounts seedCounts) {
+        if (lines.isEmpty()) return;
+        Map<String, Map<String, List<Long>>> idsByTable = new HashMap<>();
+        for (ProjectFieldValues line : lines) {
+            List<Long> ids = idsByTable
+                    .computeIfAbsent(line.tableId(), table -> idsOf(table, project.getId()))
+                    .getOrDefault(line.identifier(), List.of());
+            if (ids.isEmpty()) {
+                warn(seedCounts, line, "fiche '" + line.identifier() + "' introuvable");
+            }
+            for (Long id : ids) {
+                OpenApiExecutionContext.callWithUserInfo(userInfo, () -> {
+                    writeRecord(line, id, project, userInfo, seedCounts);
+                    return null;
+                });
+            }
+        }
+    }
+
+    private void writeRecord(ProjectFieldValues line, Long id, ActionUnitDTO project, UserInfo userInfo,
+                             SeedCounts seedCounts) {
+        Target target = targetOf(line.tableId(), id, userInfo);
+        if (target == null) {
+            warn(seedCounts, line, "fiche '" + line.identifier() + "' introuvable");
+            return;
+        }
+        FormUiDto form = effectiveFormResolver.resolveEffectiveForm(project.getId(), target.table(), target.typeId());
+        Map<CustomField, CustomFieldAnswerViewModel> additional = new HashMap<>();
+        boolean written = false;
+        for (Map.Entry<String, String> value : line.values().entrySet()) {
+            CustomField field = fieldOf(form, value.getKey());
+            if (field == null) {
+                warn(seedCounts, line, "champ " + value.getKey() + " absent du formulaire de ce type");
+                continue;
+            }
+            try {
+                Object answer = answerOf(field, value.getValue(), project.getId());
+                additional.putAll(fieldAnswerPatchService.apply(target.dto(), form,
+                        Map.of(String.valueOf(field.getId()), answer), project.getId()));
+                written = true;
+            } catch (ResponseStatusException e) {
+                warn(seedCounts, line, "'" + value.getValue() + "' : " + e.getReason());
+            } catch (Exception e) {
+                warn(seedCounts, line, "'" + value.getValue() + "' : " + e.getMessage());
+            }
+        }
+        if (written) {
+            target.save().accept(additional);
+        }
+    }
+
+    private static CustomField fieldOf(FormUiDto form, String key) {
+        return form.getLayout().stream()
+                .flatMap(panel -> panel.getRows().stream())
+                .flatMap(row -> row.getColumns().stream())
+                .map(column -> column.getField())
+                .filter(field -> field != null && key.equals(keyOf(field.getConcept())))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private static String keyOf(Concept concept) {
+        if (concept == null || concept.getVocabulary() == null || concept.getExternalId() == null) return null;
+        return ProjectFieldKeys.of(concept.getVocabulary().getExternalVocabularyId(), concept.getExternalId());
+    }
+
+    /** The cell as the record's page would send it. */
+    private Object answerOf(CustomField field, String raw, Long projectId) throws Exception {
+        Object type = Hibernate.unproxy(field);
+        if (type instanceof CustomFieldText || type instanceof CustomFieldInteger || type instanceof CustomFieldDecimal
+                || type instanceof CustomFieldDateTime) {
+            return raw;
+        }
+        if (type instanceof CustomFieldBoolean) {
+            return booleanOf(raw);
+        }
+        if (type instanceof CustomFieldMeasurement) {
+            return Map.of("numericValue", raw);
+        }
+        if (type instanceof CustomFieldSelectMultiple || type instanceof CustomFieldSelectMultipleFromFieldCode) {
+            List<Long> ids = new ArrayList<>();
+            for (String label : raw.split("[&;]")) {
+                if (!label.isBlank()) ids.add(conceptId((CustomFieldConcept) type, label.trim(), projectId));
+            }
+            return ids;
+        }
+        if (type instanceof CustomFieldConcept concept) {
+            return conceptId(concept, raw, projectId);
+        }
+        throw new IllegalStateException("ce type de champ n'est pas encore importé");
+    }
+
+    static boolean booleanOf(String raw) {
+        return switch (raw.trim().toLowerCase(Locale.ROOT)) {
+            case "oui", "true", "vrai", "1" -> true;
+            case "non", "false", "faux", "0" -> false;
+            default -> throw new IllegalStateException("oui ou non attendu");
+        };
+    }
+
+    /** The term of the field's list written exactly so, whatever the case. */
+    private Long conceptId(CustomFieldConcept field, String label, Long projectId) throws Exception {
+        return fieldConfigurationService.fetchAutocomplete(field, label, projectId).stream()
+                .filter(c -> label.equalsIgnoreCase(c.getOriginalPrefLabel())
+                        || label.equalsIgnoreCase(c.getConceptLabelToDisplay().getLabel()))
+                .map(ConceptAutocompleteDTO::getConceptLabelToDisplay)
+                .map(l -> l.getConcept().getId())
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("terme absent du vocabulaire"));
+    }
+
+    private Map<String, List<Long>> idsOf(String tableId, Long projectId) {
+        Map<String, List<Long>> ids = new HashMap<>();
+        switch (tableId) {
+            case ImportSchema.RECORDING_UNIT -> add(ids, documentRepository.findRecordingUnitIdentifiers(projectId));
+            case ImportSchema.SPECIMEN -> add(ids, documentRepository.findSpecimenIdentifiers(projectId));
+            case ImportSchema.PHASE -> add(ids, documentRepository.findPhaseIdentifiers(projectId));
+            case ImportSchema.CONTAINER -> containerRepository.findAllByActionUnitId(projectId)
+                    .forEach(c -> ids.put(c.getIdentifier(), List.of(c.getId())));
+            case ImportSchema.DOCUMENT -> documentRepository.findAllByActionUnitId(projectId)
+                    .forEach(d -> ids.put(d.getIdentifier(), List.of(d.getId())));
+            case ImportSchema.STUDY -> studyRepository.findAllByActionUnitId(projectId)
+                    .forEach(s -> ids.put(s.getIdentifier(), List.of(s.getId())));
+            default -> throw new IllegalStateException("Table sans champs de projet : " + tableId);
+        }
+        return ids;
+    }
+
+    private static void add(Map<String, List<Long>> ids, List<Object[]> rows) {
+        rows.forEach(row -> ids.computeIfAbsent((String) row[0], k -> new ArrayList<>()).add((Long) row[1]));
+    }
+
+    private Target targetOf(String tableId, Long id, UserInfo userInfo) {
+        return switch (tableId) {
+            case ImportSchema.RECORDING_UNIT -> {
+                RecordingUnitDTO dto = recordingUnitService.findById(id.longValue());
+                yield dto == null ? null : new Target(dto, ConfigurableTable.UE, typeId(dto.getType()),
+                        answers -> recordingUnitService.save(dto, answers));
+            }
+            case ImportSchema.SPECIMEN -> specimenService
+                    .findAccessibleById(id, Set.of(userInfo.getInstitution().getId()))
+                    .map(dto -> new Target(dto, ConfigurableTable.MOBILIER, typeId(dto.getType()),
+                            answers -> specimenService.save(dto, answers)))
+                    .orElse(null);
+            case ImportSchema.PHASE -> {
+                PhaseDTO dto = phaseService.findById(id);
+                yield dto == null ? null : new Target(dto, ConfigurableTable.PHASE, typeId(dto.getType()),
+                        answers -> phaseService.save(dto, answers));
+            }
+            case ImportSchema.CONTAINER -> {
+                ContainerDTO dto = containerService.findById(id);
+                yield dto == null ? null : new Target(dto, ConfigurableTable.CONTENANT, typeId(dto.getType()),
+                        answers -> containerService.save(dto, answers));
+            }
+            case ImportSchema.DOCUMENT -> {
+                DocumentDTO dto = documentService.findDtoById(id);
+                yield dto == null ? null : new Target(dto, ConfigurableTable.DOCUMENT, typeId(dto.getType()),
+                        answers -> documentService.save(dto, answers));
+            }
+            case ImportSchema.STUDY -> {
+                StudyDTO dto = studyService.findById(id);
+                yield dto == null ? null : new Target(dto, ConfigurableTable.STUDY, typeId(dto.getType()),
+                        answers -> studyService.save(dto, answers));
+            }
+            default -> null;
+        };
+    }
+
+    private static Long typeId(fr.siamois.dto.entity.vocabulary.ConceptDTO type) {
+        return type == null ? null : type.getId();
+    }
+
+    private static void warn(SeedCounts seedCounts, ProjectFieldValues line, String message) {
+        if (seedCounts.getWarnings().size() < MAX_WARNINGS) {
+            seedCounts.addWarning(line.sheet() + ", ligne " + line.excelRowNumber() + " : " + message);
+        }
+    }
+}

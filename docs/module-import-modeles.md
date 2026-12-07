@@ -93,6 +93,24 @@ La valeur est le libellé du concept ; `SheetTypeFiller` l'écrit dans le classe
 - Un mobilier présent sur plusieurs lignes est rattaché à tous les contenants cités. Une cellule vide ne détache rien ;
   une cellule remplie remplace les contenants du mobilier.
 
+### Champs du projet
+
+Une colonne peut aussi aller dans un champ système ou additionnel configuré dans le projet (UE, Mobilier, Phase,
+Contenant, Document, Étude). Le champ est désigné par son concept, `@thesaurus/concept` : c'est la clé à l'écran, dans
+`_meta` (`Champ dans SIAMOIS`) et la cible dans un modèle. Un champ sans concept n'est pas proposé.
+
+Les valeurs sont écrites après la création des fiches, par `ImportFieldValuesWriter`, via `FieldAnswerPatchService`
+(mêmes règles que la fiche). Pris en charge : texte, nombre, date, oui/non, termes (plusieurs : `&` ou `;`), mesure
+(dans l'unité du champ). Pas encore : personnes et liens vers d'autres fiches. Une valeur non écrite est signalée dans
+le résumé de l'import sans l'interrompre.
+
+### Fiche projet
+
+La table « Projet » met à jour le projet dans lequel l'import est lancé, à partir d'une seule ligne (sinon rien n'est
+modifié). Une cellule remplie remplace la valeur, une cellule vide la conserve, l'identifiant ne change jamais.
+Colonnes : Intitulé, Type, Code OA, Début et Fin de terrain, Périodes, Sujets, Responsable scientifique,
+Structure de rattachement, Informations complémentaires.
+
 ## 3. Code
 
 | Rôle | Classe |

@@ -53,7 +53,7 @@ class ProjectUploadSettingsBeanMappingEditsTest {
 
     @BeforeEach
     void setUp() {
-        bean = new ProjectUploadSettingsBean(importService, seeder, asyncRunner, linkService, catalog, session, templateService);
+        bean = new ProjectUploadSettingsBean(importService, seeder, asyncRunner, linkService, catalog, session, null, null, null, templateService);
         // « Contextes » est rattachée aux UE ; « Matériau » n'est pas reconnue, « Couche » l'est.
         SheetMetadata meta = new SheetMetadata(
                 Map.of(ImportSchema.RECORDING_UNIT, List.of("Contextes")),

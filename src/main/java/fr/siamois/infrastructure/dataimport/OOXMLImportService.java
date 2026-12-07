@@ -1,5 +1,6 @@
 package fr.siamois.infrastructure.dataimport;
 
+import fr.siamois.infrastructure.database.initializer.seeder.ProjectFieldValues;
 import fr.siamois.domain.models.study.Study;
 import java.time.LocalDate;
 import fr.siamois.domain.models.document.Document;
@@ -300,11 +301,24 @@ public class OOXMLImportService {
             List<SpatialUnitRelSeeder.SpatialUnitRelDTO>                      spatialUnitRels = parseSpatialUnitRels(spatialUnitRelSheets, meta, errors, progress);
             spatialUnitRels.addAll(0, spatialUnitChildRels);
 
+            List<StudySeeder.StudySpecs> studies = parseStudies(studySheets, actionUnitDTO, meta, errors, progress);
+            Map<Integer, String> studyIdentifiers = new HashMap<>();
+            studies.forEach(study -> studyIdentifiers.put(study.excelRowNumber(), study.identifier()));
+            List<ProjectFieldValues> fieldValues = new ArrayList<>();
+            fieldValues.addAll(parseFieldValues(getSheetsForTable(workbook, meta, ImportSchema.CURRENT_PROJECT),
+                    ImportSchema.CURRENT_PROJECT, meta, Map.of()));
+            fieldValues.addAll(parseFieldValues(recordingUnitSheets, ImportSchema.RECORDING_UNIT, meta, Map.of()));
+            fieldValues.addAll(parseFieldValues(specimenSheets, ImportSchema.SPECIMEN, meta, Map.of()));
+            fieldValues.addAll(parseFieldValues(phaseSheets, ImportSchema.PHASE, meta, Map.of()));
+            fieldValues.addAll(parseFieldValues(containerSheets, ImportSchema.CONTAINER, meta, Map.of()));
+            fieldValues.addAll(parseFieldValues(documentSheets, ImportSchema.DOCUMENT, meta, Map.of()));
+            fieldValues.addAll(parseFieldValues(studySheets, ImportSchema.STUDY, meta, studyIdentifiers));
+
             ImportSpecs specs = new ImportSpecs(institutions, persons, spatialUnits, actionUnits,
                     recordingUnits, specimenSpecs, phaseSpecs, recordingRels, stratiRels, spatialUnitRels,
                     parseContainers(containerSheets, actionUnitDTO, meta, errors, progress),
                     parseDocuments(documentSheets, actionUnitDTO, meta, errors, progress),
-                    parseStudies(studySheets, actionUnitDTO, meta, errors, progress));
+                    studies, fieldValues);
 
             return new ImportResult(specs, errors, meta, allSheetColumns, workbook.getSheet(META_SHEET) != null);
         }
@@ -1124,6 +1138,52 @@ public class OOXMLImportService {
         } catch (java.time.format.DateTimeParseException e) {
             throw new IllegalStateException("[colonne 'Période du traitement'] : date illisible '" + text + "'", e);
         }
+    }
+
+    /**
+     * The cells mapped to fields of the project, per record.
+     *
+     * @param identifiersByRow row number → identifier, for the lines that have none of their own
+     */
+    List<ProjectFieldValues> parseFieldValues(List<Sheet> sheets, String tableId, SheetMetadata meta,
+                                              Map<Integer, String> identifiersByRow) {
+        List<ProjectFieldValues> result = new ArrayList<>();
+        for (Sheet sheet : sheets) {
+            if (sheet.getRow(0) == null) continue;
+            Map<String, Integer> cols = indexColumns(sheet.getRow(0),
+                    meta.columnAliases().getOrDefault(sheet.getSheetName(), Map.of()));
+            boolean project = ImportSchema.CURRENT_PROJECT.equals(tableId);
+            List<String> keys = cols.keySet().stream()
+                    .filter(key -> project ? ImportSchema.EXPECTED_COLUMNS.get(tableId).contains(key)
+                            : ProjectFieldKeys.isProjectField(key))
+                    .toList();
+            if (keys.isEmpty()) continue;
+            for (int r = 1; r <= sheet.getLastRowNum(); r++) {
+                Row row = sheet.getRow(r);
+                if (row == null) continue;
+                String identifier = project ? tableId : getStringCellOrNull(row, cols, IDENTIFIANT);
+                if (identifier == null || identifier.isBlank()) identifier = identifiersByRow.get(r + 1);
+                Map<String, String> values = new LinkedHashMap<>();
+                for (String key : keys) {
+                    String value = cellAsWritten(row, cols, key);
+                    if (value != null && !value.isBlank()) values.put(key, value.trim());
+                }
+                if (identifier != null && !values.isEmpty()) {
+                    result.add(new ProjectFieldValues(tableId, identifier.trim(), values, sheet.getSheetName(), r + 1));
+                }
+            }
+        }
+        return result;
+    }
+
+    /** The text of a cell; a date cell as {@code AAAA-MM-JJ}. */
+    private String cellAsWritten(Row row, Map<String, Integer> cols, String key) {
+        org.apache.poi.ss.usermodel.Cell cell = row.getCell(cols.get(key));
+        if (cell != null && cell.getCellType() == org.apache.poi.ss.usermodel.CellType.NUMERIC
+                && org.apache.poi.ss.usermodel.DateUtil.isCellDateFormatted(cell)) {
+            return cell.getLocalDateTimeCellValue().toLocalDate().toString();
+        }
+        return getStringCellOrNull(row, cols, key);
     }
 
     /** The containers of a cell, separated by « & » as the national inventory writes them, or by « ; ». */

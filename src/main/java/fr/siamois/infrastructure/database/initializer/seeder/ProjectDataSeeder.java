@@ -29,9 +29,23 @@ public class ProjectDataSeeder {
     private final ContainerSeeder containerSeeder;
     private final DocumentSeeder documentSeeder;
     private final StudySeeder studySeeder;
+    private final fr.siamois.ui.api.openapi.v1.service.ImportFieldValuesWriter fieldValuesWriter;
+    private final fr.siamois.ui.api.openapi.v1.service.ImportProjectWriter projectWriter;
     private final ActionUnitRepository actionUnitRepository;
     private final fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
 
+
+    /** {@link #seedAll(ImportSpecs, ActionUnitDTO, ImportProgress, SeedCounts)}, then the fields of the project. */
+    @Transactional
+    public void seedAll(ImportSpecs spec, ActionUnitDTO project, ImportProgress progress, SeedCounts seedCounts,
+                        fr.siamois.domain.models.UserInfo userInfo) {
+        seedAll(spec, project, progress, seedCounts);
+        java.util.Map<Boolean, java.util.List<ProjectFieldValues>> lines = spec.fieldValues().stream()
+                .collect(java.util.stream.Collectors.partitioningBy(line ->
+                        fr.siamois.infrastructure.dataimport.ImportSchema.CURRENT_PROJECT.equals(line.tableId())));
+        fieldValuesWriter.write(lines.get(false), project, userInfo, seedCounts);
+        projectWriter.write(lines.get(true), project, userInfo, seedCounts);
+    }
 
     @Transactional
     public void seedAll(ImportSpecs spec, ActionUnitDTO project, ImportProgress progress, SeedCounts seedCounts) {

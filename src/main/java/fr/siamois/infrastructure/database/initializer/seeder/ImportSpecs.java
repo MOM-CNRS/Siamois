@@ -13,7 +13,8 @@ public record ImportSpecs(List<InstitutionSeeder.InstitutionSpec> institutions, 
                           List<SpatialUnitRelSeeder.SpatialUnitRelDTO> spatialUnitRelSpecs,
                           List<ContainerSeeder.ContainerSpecs> containerSpecs,
                           List<DocumentSeeder.DocumentSpecs> documentSpecs,
-                          List<StudySeeder.StudySpecs> studySpecs) {
+                          List<StudySeeder.StudySpecs> studySpecs,
+                          List<ProjectFieldValues> fieldValues) {
 
     /** Specs without containers, documents nor studies. */
     public ImportSpecs(List<InstitutionSeeder.InstitutionSpec> institutions, List<PersonSeeder.PersonSpec> persons,
@@ -26,7 +27,7 @@ public record ImportSpecs(List<InstitutionSeeder.InstitutionSpec> institutions, 
                        List<RecordingUnitStratiRelSeeder.RecordingUnitStratiRelDTO> recordingUnitStratiRelSpecs,
                        List<SpatialUnitRelSeeder.SpatialUnitRelDTO> spatialUnitRelSpecs) {
         this(institutions, persons, spatialUnits, actionUnits, recordingUnits, specimenSpecs, phaseSpecs,
-                recordingUnitRelSpecs, recordingUnitStratiRelSpecs, spatialUnitRelSpecs, List.of(), List.of(), List.of());
+                recordingUnitRelSpecs, recordingUnitStratiRelSpecs, spatialUnitRelSpecs, List.of(), List.of(), List.of(), List.of());
     }
 
 }

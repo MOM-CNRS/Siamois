@@ -44,7 +44,7 @@ public final class ImportTemplateMapper {
 
     /** Tables lues par un import de projet, dans l'ordre du classeur modèle. */
     private static final List<String> PROJECT_TABLES = List.of(
-            ImportSchema.SPATIAL_UNIT, ImportSchema.SPATIAL_UNIT_REL, ImportSchema.RECORDING_UNIT,
+            ImportSchema.CURRENT_PROJECT, ImportSchema.SPATIAL_UNIT, ImportSchema.SPATIAL_UNIT_REL, ImportSchema.RECORDING_UNIT,
             ImportSchema.RECORDING_REL, ImportSchema.STRATI_REL, ImportSchema.SPECIMEN, ImportSchema.PHASE,
             ImportSchema.CONTAINER, ImportSchema.DOCUMENT, ImportSchema.STUDY);
 
@@ -274,7 +274,8 @@ public final class ImportTemplateMapper {
             checkDefaultType(where, tableId, column, problems);
             return;
         }
-        if (!EXPECTED_COLUMNS.getOrDefault(tableId, List.of()).contains(columnKey(tableId, column.header()))) {
+        if (!ProjectFieldKeys.isProjectField(column.header())
+                && !EXPECTED_COLUMNS.getOrDefault(tableId, List.of()).contains(columnKey(tableId, column.header()))) {
             problems.add(where + " : unknown column of this table");
         }
         if (column.rules().isEmpty() && !draft) {
