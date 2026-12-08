@@ -841,7 +841,7 @@ body .entity-detail-panel .p-tabview .p-tabview-panels .p-tabview-panel:has(> .s
 
 /* More room under a field than between its label and its value, so the two read as one block. */
 .sia-fiche-tab .project-fiche-tab-col {
-  padding-bottom: 0.75rem;
+  padding-bottom: 1.25rem;
 }
 
 .sia-fiche-tab {

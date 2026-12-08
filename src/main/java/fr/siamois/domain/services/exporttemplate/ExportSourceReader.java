@@ -228,8 +228,10 @@ public class ExportSourceReader {
 
     private static ExportRow toRow(RelationLink link, Map<Long, RecordingUnit> units) {
         boolean asynchronous = link.getDefinition().getSourceField().getId() == RelationField.Stratigraphy.ORDER_SOURCE_FIELD;
-        RecordingUnit unit1 = units.get(asynchronous ? link.getTargetId() : link.getSourceId());
-        RecordingUnit unit2 = units.get(asynchronous ? link.getSourceId() : link.getTargetId());
+        // The qualifier is stored as the link's source reads it (the posterior unit of an order): the row is read
+        // "unit1 qualifier unit2", so unit1 is the source.
+        RecordingUnit unit1 = units.get(link.getSourceId());
+        RecordingUnit unit2 = units.get(link.getTargetId());
         Map<String, Object> values = new HashMap<>();
         if (link.getQualifier() != null) values.put("relationType", link.getQualifier());
         values.put("asynchronous", asynchronous);

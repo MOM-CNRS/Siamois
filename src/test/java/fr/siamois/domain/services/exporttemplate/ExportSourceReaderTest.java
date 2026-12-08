@@ -250,8 +250,9 @@ class ExportSourceReaderTest {
         List<ExportRow> rows = reader.read(new TechnicalSource("STRATIGRAPHIC_RELATIONSHIP"), PROJECT_ID);
 
         assertThat(rows).singleElement().satisfies(r -> {
-            assertThat(r.ends().get("unit1").entity()).isSameAs(u1);
-            assertThat(r.ends().get("unit2").entity()).isSameAs(u2);
+            // "2 sur 1": the posterior unit comes first, as the qualifier reads
+            assertThat(r.ends().get("unit1").entity()).isSameAs(u2);
+            assertThat(r.ends().get("unit2").entity()).isSameAs(u1);
             assertThat(r.values()).containsEntry("relationType", relation).containsEntry("uncertain", true)
                     .containsEntry("asynchronous", true);
         });
