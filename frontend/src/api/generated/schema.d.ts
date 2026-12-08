@@ -120,11 +120,7 @@ export interface paths {
          */
         put: operations["saveRules"];
         post?: never;
-        /**
-         * Retirer les règles propres d'une portée
-         * @description La portée suit alors le niveau au-dessus. Refusé si ses liens enfreignent ces règles-là. Portée : projectId pour un projet, institutionId seul pour une institution, aucun pour le défaut de la plateforme.
-         */
-        delete: operations["deleteRules"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6348,43 +6344,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RelationRulesResponse"];
                 };
-            };
-        };
-    };
-    deleteRules: {
-        parameters: {
-            query?: {
-                institutionId?: number;
-                projectId?: number;
-            };
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Règles retirées */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Modification non autorisée */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Des liens enfreignent les règles du niveau au-dessus */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

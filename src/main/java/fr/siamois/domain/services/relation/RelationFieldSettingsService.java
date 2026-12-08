@@ -6,7 +6,6 @@ import fr.siamois.domain.models.form.customfield.CustomFieldRelation;
 import fr.siamois.domain.models.relation.RelationDefinition;
 import fr.siamois.domain.models.relation.RelationEndKind;
 import fr.siamois.domain.models.relation.RelationKind;
-import fr.siamois.domain.models.relation.RelationRule;
 import fr.siamois.domain.models.relation.RelationSide;
 import fr.siamois.domain.models.settings.tableconfig.ConfigurableTable;
 import fr.siamois.domain.models.settings.tableconfig.FieldOptions;
@@ -74,12 +73,10 @@ public class RelationFieldSettingsService {
      * @param otherField       the field of the other side (itself when symmetric)
      * @param linkCount        the links of the relation, in every project: with any, its identity no longer changes
      * @param rules            the rules the project follows
-     * @param ownRules         the project has its own rules (else it inherits them)
-     * @param rulesOrigin      where inherited rules come from: "project", "institution", "platform" or "none"
      * @param identityEditable the caller may change the identity (and there is no link yet)
      */
     public record View(RelationDefinition definition, RelationSide side, CustomField otherField, long linkCount,
-                       RelationRuleSet rules, boolean ownRules, String rulesOrigin, boolean identityEditable,
+                       RelationRuleSet rules, boolean identityEditable,
                        boolean system) {
 
         public boolean symmetric() {
@@ -138,11 +135,10 @@ public class RelationFieldSettingsService {
                     ? RelationSide.SOURCE : RelationSide.TARGET;
             CustomField other = side == RelationSide.SOURCE ? definition.getTargetField() : definition.getSourceField();
             RelationRuleSet rules = ruleService.rulesFor(definition.getId(), projectId);
-            boolean own = ruleService.ownRules(definition.getId(), scopeOf(projectId)).isPresent();
             long links = linkRepository.countByDefinitionId(definition.getId());
             boolean system = isSystem(definition.getSourceField()) || isSystem(definition.getTargetField());
             boolean editable = links == 0 && configAuthorizer.canEditDefinition(system, projectId, caller);
-            return new View(definition, side, other, links, rules, own, originOf(rules.rule()), editable, system);
+            return new View(definition, side, other, links, rules, editable, system);
         });
     }
 
@@ -161,12 +157,6 @@ public class RelationFieldSettingsService {
     public RelationRuleSet saveRules(long definitionId, long projectId, RelationRuleService.RuleSpec spec,
                                      PersonDTO caller) {
         return ruleService.save(definitionId, scopeOf(projectId), spec, caller);
-    }
-
-    /** Drops the project's own rules: it follows its institution's, or the platform default, again. */
-    @Transactional(rollbackFor = Exception.class)
-    public void resetRules(long definitionId, long projectId, PersonDTO caller) {
-        ruleService.delete(definitionId, scopeOf(projectId), caller);
     }
 
     /** The other relations, which a rule can declare exclusive with this one. */
@@ -205,13 +195,6 @@ public class RelationFieldSettingsService {
     private RelationScope scopeOf(long projectId) {
         ActionUnit project = actionUnitRepository.findById(projectId).orElseThrow();
         return RelationScope.project(project.getCreatedByInstitution().getId(), projectId);
-    }
-
-    private static String originOf(@Nullable RelationRule rule) {
-        if (rule == null) return "none";
-        if (rule.getActionUnit() != null) return "project";
-        if (rule.getInstitution() != null) return "institution";
-        return "platform";
     }
 
     private static boolean isSystem(@Nullable CustomField field) {

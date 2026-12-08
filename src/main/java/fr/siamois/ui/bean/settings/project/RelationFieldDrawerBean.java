@@ -245,17 +245,6 @@ public class RelationFieldDrawerBean implements Serializable {
         return langBean.msg("relation.identitySystem");
     }
 
-    public boolean isOwnRules() {
-        return open && view.ownRules();
-    }
-
-    /** "Règles propres au projet", or where the rules it follows come from. */
-    public String getRulesOriginLabel() {
-        if (!open) return null;
-        if (view.ownRules()) return langBean.msg("relation.rules.own");
-        return langBean.msg("relation.rules.inherited." + view.rulesOrigin());
-    }
-
     /** The other relations, which this one can be declared exclusive with. */
     public List<KindOption> getExclusionOptions() {
         if (!open) return List.of();
@@ -353,18 +342,6 @@ public class RelationFieldDrawerBean implements Serializable {
         } catch (RelationLinkException e) {
             report(e);
             return false;
-        }
-    }
-
-    /** Drops the project's own rules: it follows the rules it inherited again. */
-    public void resetRules() {
-        if (!open) return;
-        clearMessages();
-        try {
-            settingsService.resetRules(view.definition().getId(), projectId(), sessionSettingsBean.getAuthenticatedUser());
-            reload();
-        } catch (RelationLinkException e) {
-            report(e);
         }
     }
 

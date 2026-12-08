@@ -123,18 +123,4 @@ public class RelationConfigControllerApi {
         ProjectApiCaller caller = projectApiService.requireCaller();
         return ResponseEntity.ok(relationOpenApiService.saveRules(id, institutionId, projectId, body, caller));
     }
-
-    @DeleteMapping("/{id}/rules")
-    @Operation(summary = "Retirer les règles propres d'une portée",
-            description = "La portée suit alors le niveau au-dessus. Refusé si ses liens enfreignent ces règles-là. " + SCOPE)
-    @ApiResponse(responseCode = "204", description = "Règles retirées")
-    @ApiResponse(responseCode = "403", description = "Modification non autorisée")
-    @ApiResponse(responseCode = "409", description = "Des liens enfreignent les règles du niveau au-dessus")
-    public ResponseEntity<Void> deleteRules(@PathVariable("id") Long id,
-            @RequestParam(value = "institutionId", required = false) Long institutionId,
-            @RequestParam(value = "projectId", required = false) Long projectId) {
-        ProjectApiCaller caller = projectApiService.requireCaller();
-        relationOpenApiService.deleteRules(id, institutionId, projectId, caller);
-        return ResponseEntity.noContent().build();
-    }
 }

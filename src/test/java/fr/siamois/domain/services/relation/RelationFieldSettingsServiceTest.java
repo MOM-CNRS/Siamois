@@ -135,7 +135,6 @@ class RelationFieldSettingsServiceTest {
                 Map.of(), List.of());
         when(definitionRepository.findByField(153L)).thenReturn(Optional.of(definition));
         when(ruleService.rulesFor(10L, PROJECT)).thenReturn(rules);
-        when(ruleService.ownRules(10L, RelationScope.project(INSTITUTION, PROJECT))).thenReturn(Optional.empty());
         when(linkRepository.countByDefinitionId(10L)).thenReturn(0L);
         when(configAuthorizer.canEditDefinition(false, PROJECT, caller)).thenReturn(true);
 
@@ -143,8 +142,6 @@ class RelationFieldSettingsServiceTest {
 
         assertThat(view.side()).isEqualTo(RelationSide.TARGET);
         assertThat(view.otherField().getId()).isEqualTo(152L);
-        assertThat(view.ownRules()).isFalse();
-        assertThat(view.rulesOrigin()).isEqualTo("platform");
         assertThat(view.identityEditable()).isTrue();
         assertThat(view.kindsOf(RelationSide.TARGET)).containsExactly(RelationEndKind.SPECIMEN);
         assertThat(view.complex()).isTrue();
@@ -155,14 +152,12 @@ class RelationFieldSettingsServiceTest {
         RelationDefinition definition = definition(true);
         when(definitionRepository.findByField(152L)).thenReturn(Optional.of(definition));
         when(ruleService.rulesFor(10L, PROJECT)).thenReturn(RelationRuleSet.none(definition));
-        when(ruleService.ownRules(eq(10L), any())).thenReturn(Optional.empty());
         when(linkRepository.countByDefinitionId(10L)).thenReturn(4L);
 
         RelationFieldSettingsService.View view = service.view(152L, PROJECT, caller).orElseThrow();
 
         assertThat(view.identityEditable()).isFalse();
         assertThat(view.system()).isTrue();
-        assertThat(view.rulesOrigin()).isEqualTo("none");
         assertThat(service.view(999L, PROJECT, caller)).isEmpty();
     }
 
@@ -179,14 +174,12 @@ class RelationFieldSettingsServiceTest {
         service.saveIdentity(10L, RelationKind.COMPLEX, false, PROJECT, caller);
         service.saveIdentity(10L, RelationKind.SIMPLE, true, PROJECT, caller);
         service.saveRules(10L, PROJECT, spec, caller);
-        service.resetRules(10L, PROJECT, caller);
 
         verify(definitionService).updateIdentity(10L, new RelationDefinitionService.IdentityUpdate(
                 RelationKind.COMPLEX, false, 152L), PROJECT, caller);
         verify(definitionService).updateIdentity(10L, new RelationDefinitionService.IdentityUpdate(
                 RelationKind.SIMPLE, true, null), PROJECT, caller);
         verify(ruleService).save(10L, RelationScope.project(INSTITUTION, PROJECT), spec, caller);
-        verify(ruleService).delete(10L, RelationScope.project(INSTITUTION, PROJECT), caller);
         assertThat(service.otherDefinitions(10L)).containsExactly(other);
     }
 

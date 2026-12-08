@@ -82,7 +82,7 @@ class RelationFieldDrawerBeanTest {
         long fieldId = side == RelationSide.SOURCE ? 152L : 153L;
         RelationFieldSettingsService.View view = new RelationFieldSettingsService.View(definition, side,
                 side == RelationSide.SOURCE ? definition.getTargetField() : definition.getSourceField(), links,
-                rules(false), false, "platform", editable, false);
+                rules(false), editable, false);
         when(settings.view(fieldId, PROJECT, caller)).thenReturn(Optional.of(view));
         bean.openFor(TypeFieldFormConfig.builder().id(fieldId).type(FieldType.RELATION).build());
     }
@@ -108,7 +108,6 @@ class RelationFieldDrawerBeanTest {
         assertThat(bean.getExclusions()).containsExactly("11");
         assertThat(bean.getPairs()).extracting(RelationFieldDrawerBean.PairDraft::getConcept).containsExactly("201");
         assertThat(bean.getOtherFieldLabel()).isEqualTo("Contenu dans");
-        assertThat(bean.getRulesOriginLabel()).isEqualTo("relation.rules.inherited.platform");
         assertThat(bean.isIdentityEditable()).isTrue();
     }
 
@@ -212,17 +211,6 @@ class RelationFieldDrawerBeanTest {
         assertThat(bean.getErrorMessage()).isEqualTo("relation.rules.refused");
         assertThat(bean.getViolations()).singleElement().asString().contains("plusieurs liens").contains("20")
                 .doesNotContain("21,");
-    }
-
-    @Test
-    void resettingDropsTheProjectsOwnRules() {
-        open(RelationSide.SOURCE, true, 0);
-        doThrow(new RelationLinkException(RelationLinkException.Reason.INVALID_CONFIGURATION, "non"))
-                .when(settings).resetRules(10L, PROJECT, caller);
-
-        bean.resetRules();
-
-        assertThat(bean.getErrorMessage()).isEqualTo("non");
     }
 
     @Test

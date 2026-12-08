@@ -858,54 +858,6 @@
             }
           }
         }
-      },
-      "delete": {
-        "tags": [
-          "Relations - Configuration"
-        ],
-        "summary": "Retirer les règles propres d'une portée",
-        "description": "La portée suit alors le niveau au-dessus. Refusé si ses liens enfreignent ces règles-là. Portée : projectId pour un projet, institutionId seul pour une institution, aucun pour le défaut de la plateforme.",
-        "operationId": "deleteRules",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "institutionId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "projectId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Règles retirées"
-          },
-          "403": {
-            "description": "Modification non autorisée"
-          },
-          "409": {
-            "description": "Des liens enfreignent les règles du niveau au-dessus"
-          }
-        }
       }
     },
     "/api/v1/home-accesses/order": {

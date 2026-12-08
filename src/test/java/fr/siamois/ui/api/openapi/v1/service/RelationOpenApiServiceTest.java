@@ -279,15 +279,13 @@ class RelationOpenApiServiceTest {
     }
 
     @Test
-    void rulesAreSavedAndDeletedInTheirScope() {
+    void rulesAreSavedInTheirScope() {
         when(ruleService.save(eq(10L), eq(RelationScope.platform()), any(), any())).thenReturn(RelationRuleSet.none(order));
 
         RelationRulesResponse saved = service.saveRules(10L, null, null, new RelationRulesRequest(null, true, null,
                 null, null, null), caller);
-        service.deleteRules(10L, null, PROJECT, caller);
 
         assertThat(saved.scope()).isEqualTo("none");
-        verify(ruleService).delete(eq(10L), eq(RelationScope.project(INSTITUTION, PROJECT)), any());
     }
 
     @Test

@@ -191,24 +191,6 @@ class RelationRuleServiceTest {
     }
 
     @Test
-    void removingAProjectsRulesIsRefusedWhenItsLinksBreakTheInstitutionsRules() {
-        RelationRule own = new RelationRule();
-        own.setId(42L);
-        when(ruleRepository.findOfProject(10L, PROJECT)).thenReturn(Optional.of(own));
-        RelationRule ofInstitution = new RelationRule();
-        when(ruleRepository.findOfInstitution(10L, INSTITUTION)).thenReturn(Optional.of(ofInstitution));
-        when(ruleResolver.load(ofInstitution)).thenReturn(new RelationRuleSet(order, ofInstitution, true, false,
-                false, List.of(), Map.of(), List.of()));
-        when(linkQueries.projectsReading(10L, INSTITUTION, PROJECT)).thenReturn(List.of(PROJECT));
-        when(linkQueries.linksInCycles(10L, List.of(PROJECT))).thenReturn(List.of(901L));
-
-        RelationScope projectScope = RelationScope.project(INSTITUTION, PROJECT);
-        assertThatThrownBy(() -> service.delete(10L, projectScope, caller))
-                .isInstanceOf(RelationLinkException.class);
-        verify(ruleRepository, never()).delete(any());
-    }
-
-    @Test
     void copiesTheRuleSetsOfAProjectOntoANewOne() {
         RelationRule original = new RelationRule();
         original.setId(42L);
@@ -246,44 +228,13 @@ class RelationRuleServiceTest {
     }
 
     @Test
-    void deletingAProjectsRulesFallsBackThroughItsInstitutionToThePlatformDefault() {
-        RelationRule own = new RelationRule();
-        own.setId(42L);
-        RelationRule platform = new RelationRule();
-        when(ruleRepository.findOfProject(10L, PROJECT)).thenReturn(Optional.of(own));
-        when(ruleRepository.findOfInstitution(10L, INSTITUTION)).thenReturn(Optional.empty());
-        when(ruleRepository.findPlatformDefault(10L)).thenReturn(Optional.of(platform));
-        when(ruleResolver.load(platform)).thenReturn(RelationRuleSet.none(order));
-        when(linkQueries.projectsReading(10L, INSTITUTION, PROJECT)).thenReturn(List.of(PROJECT));
-
-        service.delete(10L, RelationScope.project(INSTITUTION, PROJECT), caller);
-
-        verify(kindRepository).deleteByRuleId(42L);
-        verify(ruleRepository).delete(own);
-    }
-
-    @Test
-    void deletingAnInstitutionsRulesWithNoDefaultLeavesNoRule() {
-        RelationRule own = new RelationRule();
-        own.setId(43L);
-        when(ruleRepository.findOfInstitution(10L, INSTITUTION)).thenReturn(Optional.of(own));
-        when(ruleRepository.findPlatformDefault(10L)).thenReturn(Optional.empty());
-
-        service.delete(10L, RelationScope.institution(INSTITUTION), caller);
-
-        verify(ruleRepository).delete(own);
-    }
-
-    @Test
-    void deletingRulesAScopeDoesNotHaveDoesNothingAndAllOfADefinitionGo() {
+    void allTheRuleSetsOfADefinitionGo() {
         RelationRule first = new RelationRule();
         first.setId(1L);
         RelationRule second = new RelationRule();
         second.setId(2L);
-        when(ruleRepository.findPlatformDefault(10L)).thenReturn(Optional.empty());
         when(ruleRepository.findByDefinitionId(10L)).thenReturn(List.of(first, second));
 
-        service.delete(10L, RelationScope.platform(), caller);
         service.deleteAllOf(order);
 
         verify(ruleRepository).delete(first);

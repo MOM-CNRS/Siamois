@@ -122,26 +122,6 @@ public class RelationRuleService {
         return store(definition(definitionId), scope, spec);
     }
 
-    /**
-     * Removes the scope's own rule set: its projects then read the next level. Refused when the next level's rules
-     * are broken by their links. The platform default can always go: with none, nothing is restricted.
-     */
-    @Transactional(rollbackFor = Exception.class)
-    public void delete(Long definitionId, RelationScope scope, PersonDTO caller) {
-        requireCanEdit(scope, caller);
-        RelationDefinition definition = definition(definitionId);
-        Optional<RelationRule> own = storedRule(definitionId, scope);
-        if (own.isEmpty()) return;
-        if (!scope.isPlatform()) {
-            List<Long> projects = linkQueries.projectsReading(definitionId, scope.institutionId(), scope.projectId());
-            RelationScope parent = scope.projectId() != null
-                    ? RelationScope.institution(scope.institutionId()) : RelationScope.platform();
-            RelationRuleSet fallback = nearestRules(definition, parent);
-            requireNoViolation(checkAgainstLinks(definition, RuleSpec.of(fallback), projects));
-        }
-        deleteRule(own.get());
-    }
-
     /** Copies the rule sets of a project onto a new one, as the project templates copy its form configuration. */
     @Transactional(rollbackFor = Exception.class)
     public void copyProjectRules(long sourceProjectId, ActionUnit target) {
@@ -351,15 +331,6 @@ public class RelationRuleService {
             rule.setActionUnit(project);
         }
         return rule;
-    }
-
-    /** The rules a scope reads: its own, else its parent's, up to the platform default, else none. */
-    private RelationRuleSet nearestRules(RelationDefinition definition, RelationScope scope) {
-        Optional<RelationRule> own = storedRule(definition.getId(), scope);
-        if (own.isPresent()) return ruleResolver.load(own.get());
-        if (scope.projectId() != null) return nearestRules(definition, RelationScope.institution(scope.institutionId()));
-        if (!scope.isPlatform()) return nearestRules(definition, RelationScope.platform());
-        return RelationRuleSet.none(definition);
     }
 
     private Optional<RelationRule> storedRule(Long definitionId, RelationScope scope) {

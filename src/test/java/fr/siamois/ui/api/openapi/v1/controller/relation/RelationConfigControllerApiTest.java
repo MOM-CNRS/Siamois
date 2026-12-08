@@ -179,7 +179,7 @@ class RelationConfigControllerApiTest {
     }
 
     @Test
-    void readUpdateAndDeleteADefinitionAndDeleteRulesGoThroughTheService() throws Exception {
+    void readUpdateAndDeleteADefinitionGoThroughTheService() throws Exception {
         RelationOpenApiService api = mock(RelationOpenApiService.class);
         MockMvc mvc = MockMvcBuilders.standaloneSetup(new RelationConfigControllerApi(projectApiService, api))
                 .setControllerAdvice(TestRestExceptionHandlers.create())
@@ -195,10 +195,7 @@ class RelationConfigControllerApiTest {
         mvc.perform(patch("/api/v1/relation-definitions/1").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"kind\":\"simple\"}")).andExpect(status().isOk());
         mvc.perform(delete("/api/v1/relation-definitions/1")).andExpect(status().isNoContent());
-        mvc.perform(delete("/api/v1/relation-definitions/1/rules").param("projectId", "7"))
-                .andExpect(status().isNoContent());
 
         verify(api).deleteDefinition(eq(1L), eq(null), any());
-        verify(api).deleteRules(eq(1L), eq(null), eq(7L), any());
     }
 }
