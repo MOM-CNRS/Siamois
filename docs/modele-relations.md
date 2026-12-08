@@ -176,7 +176,7 @@ relation_link (id, fk_relation_definition_id,
   `relation_link` porte donc une copie `simple` (renseignée à l'écriture depuis la définition), et un **index unique
   partiel** (définition, source_kind, source_id, target_kind, target_id) `WHERE simple` garantit l'unicité en base,
   y compris entre deux écritures simultanées. Deux définitions différentes peuvent relier la même paire, sauf exclusion
-  (§4.2). Une relation **complexe** accepte plusieurs liens entre les deux mêmes fiches, comme Heurist.
+  (§4.2). Une relation **complexe** accepte plusieurs liens entre les deux mêmes fiches, comme Heurist, mais pas deux fois avec le même qualificatif (contrôle applicatif).
 - Relation symétrique : la paire est rangée (type, identifiant) croissant **avant l'insertion**, donc (A, B) et (B, A)
   donnent la même ligne et l'index ci-dessus attrape aussi le doublon inversé.
 - **Plus tard**, les autres attributs d'un lien complexe (durée, commentaire) : un formulaire du lien configuré par

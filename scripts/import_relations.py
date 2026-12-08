@@ -198,7 +198,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("file")
     parser.add_argument("--project", help="identifiant du projet")
-    parser.add_argument("--url", default="http://localhost:8099", help="adresse de SIAMOIS (défaut : %(default)s)")
+    parser.add_argument("--url", default="http://localhost:8099/siamois", help="adresse de SIAMOIS (défaut : %(default)s)")
     parser.add_argument("--email")
     parser.add_argument("--apply", action="store_true", help="écrire les liens")
     parser.add_argument("--without-qualifier", action="store_true",

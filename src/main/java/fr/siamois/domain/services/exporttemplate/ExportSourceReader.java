@@ -8,6 +8,7 @@ import fr.siamois.domain.models.exporttemplate.ExportTechnicalSource;
 import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.*;
 import fr.siamois.domain.models.phase.Phase;
 import fr.siamois.domain.models.recordingunit.RecordingUnit;
+import fr.siamois.domain.models.relation.RelationEndKind;
 import fr.siamois.domain.models.relation.RelationLink;
 import fr.siamois.domain.models.spatialunit.SpatialUnit;
 import fr.siamois.domain.models.specimen.Specimen;
@@ -21,6 +22,7 @@ import fr.siamois.infrastructure.database.repositories.SpatialUnitRepository;
 import fr.siamois.infrastructure.database.repositories.StudyRepository;
 import fr.siamois.infrastructure.database.repositories.actionunit.ActionUnitRepository;
 import fr.siamois.infrastructure.database.repositories.recordingunit.RecordingUnitRepository;
+import fr.siamois.infrastructure.database.repositories.relation.RelationDefinitionRepository;
 import fr.siamois.infrastructure.database.repositories.relation.RelationField;
 import fr.siamois.infrastructure.database.repositories.relation.RelationLinkRepository;
 import fr.siamois.infrastructure.database.repositories.specimen.SpecimenRepository;
@@ -53,6 +55,7 @@ public class ExportSourceReader {
     private final fr.siamois.domain.services.SpecimenOriginLinks originLinks;
     private final fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
     private final ExportLinks exportLinks;
+    private final RelationDefinitionRepository relationDefinitionRepository;
 
     /**
      * @throws NoSuchElementException   si le projet n'existe pas
@@ -195,18 +198,46 @@ public class ExportSourceReader {
 
     private List<ExportRow> readTechnical(ExportTechnicalSource key, Long projectId) {
         List<RecordingUnit> units = recordingUnitRepository.findAllByActionUnitId(projectId);
+        Map<Long, RecordingUnit> byId = new HashMap<>();
+        units.forEach(unit -> byId.put(unit.getId(), unit));
+        if (byId.isEmpty()) {
+            return List.of();
+        }
         return switch (key) {
-            case RECORDING_UNIT_HIERARCHY -> hierarchyRows();
-            case STRATIGRAPHIC_RELATIONSHIP -> stratigraphicRows(units);
+            case RECORDING_UNIT_HIERARCHY -> hierarchyRows(byId, projectId);
+            case PHASE_MEMBERSHIP -> phaseRows(byId, projectId);
+            case STRATIGRAPHIC_RELATIONSHIP -> stratigraphicRows(byId);
         };
     }
 
-    /**
-     * TODO(export): the hierarchy of the units now lives on {@code relation_link} (hierarchical definitions, source =
-     * parent), no longer on the {@code RecordingUnit.children} collection this read. Empty until the export is reworked.
-     */
-    private static List<ExportRow> hierarchyRows() {
-        return List.of();
+    /** The hierarchy of the units, one row per link: its source is the parent. */
+    private List<ExportRow> hierarchyRows(Map<Long, RecordingUnit> units, Long projectId) {
+        return linksOf(RelationField.Hierarchy.CHILDREN_FIELD, projectId).stream()
+                .filter(link -> link.getSourceKind() == RelationEndKind.RECORDING_UNIT
+                        && units.containsKey(link.getSourceId()) && units.containsKey(link.getTargetId()))
+                .map(link -> ExportRow.technical(
+                        Map.of("parent", ExportRow.of(ExportSubject.RECORDING_UNIT, units.get(link.getSourceId())),
+                                "child", ExportRow.of(ExportSubject.RECORDING_UNIT, units.get(link.getTargetId()))),
+                        Map.of()))
+                .toList();
+    }
+
+    /** The units of the phases, one row per link: its source is the phase. */
+    private List<ExportRow> phaseRows(Map<Long, RecordingUnit> units, Long projectId) {
+        Map<Long, String> phases = new HashMap<>();
+        phaseRepository.findAllByActionUnitId(projectId).forEach(phase -> phases.put(phase.getId(), phase.getIdentifier()));
+        return linksOf(RelationField.Phases.UNITS_FIELD, projectId).stream()
+                .filter(link -> phases.get(link.getSourceId()) != null && units.containsKey(link.getTargetId()))
+                .map(link -> ExportRow.technical(
+                        Map.of("unit", ExportRow.of(ExportSubject.RECORDING_UNIT, units.get(link.getTargetId()))),
+                        Map.of("phaseIdentifier", phases.get(link.getSourceId()))))
+                .toList();
+    }
+
+    private List<RelationLink> linksOf(long sourceFieldId, Long projectId) {
+        return relationDefinitionRepository.findByField(sourceFieldId)
+                .map(definition -> relationLinkRepository.findOfProjects(definition.getId(), List.of(projectId)))
+                .orElseGet(List::of);
     }
 
     /**
@@ -214,12 +245,7 @@ public class ExportSourceReader {
      * unit2 the posterior one for an order link (the qualifier as the posterior unit reads it), the pair in its stored
      * order for a synchrony link.
      */
-    private List<ExportRow> stratigraphicRows(List<RecordingUnit> units) {
-        Map<Long, RecordingUnit> byId = new HashMap<>();
-        units.forEach(unit -> byId.put(unit.getId(), unit));
-        if (byId.isEmpty()) {
-            return List.of();
-        }
+    private List<ExportRow> stratigraphicRows(Map<Long, RecordingUnit> byId) {
         return relationLinkRepository.findStratigraphicFromSources(byId.keySet()).stream()
                 .filter(link -> byId.containsKey(link.getTargetId()))
                 .map(link -> toRow(link, byId))

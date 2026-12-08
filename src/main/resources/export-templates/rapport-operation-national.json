@@ -141,6 +141,59 @@
         }
       }
     },
+    "relation_2": {
+      "kind": "TECHNICAL",
+      "key": "RECORDING_UNIT_HIERARCHY"
+    },
+    "relation_2_child": {
+      "join": {
+        "topterm": "relation_2",
+        "on": {
+          "local_key": "child",
+          "foreign_key": "id"
+        }
+      }
+    },
+    "relation_2_child_project": {
+      "join": {
+        "topterm": "relation_2_child",
+        "on": {
+          "local_key": "project",
+          "foreign_key": "id"
+        }
+      }
+    },
+    "relation_2_parent": {
+      "join": {
+        "topterm": "relation_2",
+        "on": {
+          "local_key": "parent",
+          "foreign_key": "id"
+        }
+      }
+    },
+    "relation_3": {
+      "kind": "TECHNICAL",
+      "key": "PHASE_MEMBERSHIP"
+    },
+    "relation_3_unit": {
+      "join": {
+        "topterm": "relation_3",
+        "on": {
+          "local_key": "unit",
+          "foreign_key": "id"
+        }
+      }
+    },
+    "relation_3_unit_project": {
+      "join": {
+        "topterm": "relation_3_unit",
+        "on": {
+          "local_key": "project",
+          "foreign_key": "id"
+        }
+      }
+    },
     "relation_1": {
       "kind": "TECHNICAL",
       "key": "STRATIGRAPHIC_RELATIONSHIP"
@@ -729,6 +782,14 @@
     {
       "target_root": "relation",
       "source_topterm": "relation_1"
+    },
+    {
+      "target_root": "relation",
+      "source_topterm": "relation_2"
+    },
+    {
+      "target_root": "relation",
+      "source_topterm": "relation_3"
     },
     {
       "target_root": "mobilier",
@@ -1554,6 +1615,73 @@
             }
           }
         ]
+      }
+    },
+    {
+      "target": "relation.code_OA_NAT",
+      "source": "relation_2_child_project",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1005"
+        }
+      }
+    },
+    {
+      "target": "relation.code_UE1",
+      "source": "relation_2_child",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1173"
+        }
+      }
+    },
+    {
+      "target": "relation.type_relation_UE",
+      "source": "relation_2",
+      "constant": "est englobée par"
+    },
+    {
+      "target": "relation.code_UE2",
+      "source": "relation_2_parent",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1173"
+        }
+      }
+    },
+    {
+      "target": "relation.code_OA_NAT",
+      "source": "relation_3_unit_project",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1005"
+        }
+      }
+    },
+    {
+      "target": "relation.code_UE1",
+      "source": "relation_3_unit",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1173"
+        }
+      }
+    },
+    {
+      "target": "relation.type_relation_UE",
+      "source": "relation_3",
+      "constant": "est englobée par"
+    },
+    {
+      "target": "relation.code_UE2",
+      "source": "relation_3",
+      "field": {
+        "column": "phaseIdentifier"
       }
     },
     {

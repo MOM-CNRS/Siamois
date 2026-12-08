@@ -231,6 +231,14 @@ public enum RelationField implements RelationSource {
     }
 
     /** The joins that keep the links of the two stratigraphic definitions, found by their system fields. */
+    /** The units of a phase: a hierarchical relation whose source is the phase. */
+    public static final class Phases {
+        public static final long UNITS_FIELD = -511L;
+
+        private Phases() {
+        }
+    }
+
     public static final class Stratigraphy {
         /** The order's source field: on a unit, the units anterior to it. */
         public static final long ORDER_SOURCE_FIELD = -328L;
@@ -287,9 +295,9 @@ public enum RelationField implements RelationSource {
     static final String HIERARCHICAL_DEFINITIONS = "(SELECT d.relation_definition_id FROM relation_definition d "
             + "WHERE d.is_hierarchical AND d.kind = 'SIMPLE')";
 
-    static final class Hierarchy {
+    public static final class Hierarchy {
         /** The "contient" field: the source (the parent) of the hierarchical definition. */
-        static final long CHILDREN_FIELD = -320L;
+        public static final long CHILDREN_FIELD = -320L;
         static final String UNITS = "WHERE h.fk_relation_definition_id = " + HIERARCHY_DEFINITION + " "
                 + "AND h.source_kind = 'RECORDING_UNIT' AND h.target_kind = 'RECORDING_UNIT'";
 

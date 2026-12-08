@@ -31,6 +31,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 import java.util.Set;
 
@@ -122,6 +123,11 @@ public class RelationLinkService {
         if (rules.needsLock()) lock(rules, place);
         if (definition.isSimple() && linkQueries.linked(definition.getId(), source.kind(), source.id(),
                 target.kind(), target.id())) {
+            throw duplicate();
+        }
+        // A complex relation links two records several times, but not twice the same way.
+        if (!definition.isSimple() && linkQueries.linkedAs(definition.getId(), source.kind(), source.id(),
+                target.kind(), target.id(), idOf(qualifier), null)) {
             throw duplicate();
         }
         List<RuleViolation> warnings = checkRules(rules, place, source, target, request.uncertain());
@@ -220,7 +226,13 @@ public class RelationLinkService {
 
         Placement place = new Placement(link.getProjectId(), link.getInstitutionId());
         RelationRuleSet rules = rulesIn(definition, place);
-        link.setQualifier(qualifierOf(definition, rules, request.qualifier(), fromTarget, place));
+        Concept qualifier = qualifierOf(definition, rules, request.qualifier(), fromTarget, place);
+        if (!definition.isSimple() && !Objects.equals(idOf(qualifier), idOf(link.getQualifier()))
+                && linkQueries.linkedAs(definition.getId(), link.getSourceKind(), link.getSourceId(),
+                link.getTargetKind(), link.getTargetId(), idOf(qualifier), link.getId())) {
+            throw duplicate();
+        }
+        link.setQualifier(qualifier);
         List<RuleViolation> warnings = List.of();
         if (link.isUncertain() && !request.uncertain() && rules.forbidsCycles() && !definition.isSymmetric()) {
             // A cycle this link only took part in as uncertain becomes a refusal once the link is certain.
@@ -509,6 +521,10 @@ public class RelationLinkService {
     private RelationLink linkOf(Long linkId) {
         return linkRepository.findById(linkId).orElseThrow(() ->
                 new RelationLinkException(Reason.LINK_NOT_FOUND, "Lien introuvable : " + linkId));
+    }
+
+    private static Long idOf(@Nullable Concept concept) {
+        return concept == null ? null : concept.getId();
     }
 
     private static RelationLinkException duplicate() {
