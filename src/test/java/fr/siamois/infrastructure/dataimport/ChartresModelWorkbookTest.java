@@ -12,6 +12,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -19,6 +20,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ChartresModelWorkbookTest {
 
     private static final String MODEL = "/datasets/Import_Chartres_Projet.xlsx";
+
+    /** The tables the example workbook has no sheet for. */
+    private static final Set<String> TABLES_WITHOUT_SHEET = Set.of(
+            ImportSchema.CURRENT_PROJECT, ImportSchema.CONTAINER, ImportSchema.DOCUMENT, ImportSchema.STUDY);
 
     private final OOXMLImportService service = new OOXMLImportService(Mockito.mock(ConceptService.class));
 
@@ -46,8 +51,7 @@ class ChartresModelWorkbookTest {
     void sheetsAndColumnsCarryTheDefaultNamesAndNoUri() throws Exception {
         try (InputStream is = getClass().getResourceAsStream(MODEL); Workbook wb = WorkbookFactory.create(is)) {
             ImportSchema.DEFAULT_SHEET_NAMES.forEach((table, name) -> {
-                // the example workbook has no study nor project sheet
-                if (ImportSchema.COLUMN_LABELS.containsKey(table) && !ImportSchema.STUDY.equals(table) && !ImportSchema.CURRENT_PROJECT.equals(table)) {
+                if (ImportSchema.COLUMN_LABELS.containsKey(table) && !TABLES_WITHOUT_SHEET.contains(table)) {
                     assertThat(wb.getSheet(name)).as(name).isNotNull();
                 }
             });
