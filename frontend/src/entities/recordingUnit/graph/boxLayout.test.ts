@@ -195,7 +195,21 @@ describe("layoutBoxes connectors", () => {
     }
   });
 
-  it("draws none to an empty zone", () => {
-    expect(layout(graph({}), true).connectors).toEqual([]);
+  it("draws them to empty zones too, writer or not", () => {
+    for (const editable of [true, false]) {
+      expect(layout(graph({}), editable).connectors.map((c) => c.id)).toEqual(["posterior", "anterior", "synchronous"]);
+    }
+  });
+});
+
+describe("layoutBoxes children stratigraphy", () => {
+  it("lays the related children out in order inside the center, the others under them", () => {
+    const links: GraphLink[] = [{ from: "7", to: "8", kind: "stratigraphy" }];
+    const { nodes, childLines } = layout(graph({ children: zone([ref("7"), ref("8"), ref("9")]), links }));
+    const center = find(nodes, "unit:42");
+    expect(find(nodes, "children:7").y).toBeLessThan(find(nodes, "children:8").y);
+    expect(find(nodes, "children:9").y).toBeGreaterThan(find(nodes, "children:8").y);
+    for (const id of ["children:7", "children:8", "children:9"]) expect(holds(center, find(nodes, id))).toBe(true);
+    expect(childLines).toMatchObject([{ source: "children:7", target: "children:8", double: false }]);
   });
 });
