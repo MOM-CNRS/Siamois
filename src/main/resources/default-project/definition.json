@@ -258,77 +258,746 @@
         {
           "label": "palette",
           "concept": "1838",
-          "identifierFormat": "PAL{NUM_CONTAINER:000}"
+          "identifierFormat": "PAL{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
         },
         {
           "label": "caisse norme Europe",
           "concept": "1839",
-          "identifierFormat": "CAI{NUM_CONTAINER:000}"
+          "identifierFormat": "CAI{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
         },
         {
           "label": "boîte hermétique transparente",
           "concept": "1840",
-          "identifierFormat": "BHT{NUM_CONTAINER:000}"
+          "identifierFormat": "BHT{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
         },
         {
           "label": "chemise",
           "concept": "1841",
-          "identifierFormat": "CHE{NUM_CONTAINER:000}"
+          "identifierFormat": "CHE{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
         },
         {
           "label": "boîte à archives",
           "concept": "1842",
-          "identifierFormat": "BAR{NUM_CONTAINER:000}"
+          "identifierFormat": "BAR{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
         },
         {
           "label": "carton à dessins",
           "concept": "1843",
-          "identifierFormat": "CDE{NUM_CONTAINER:000}"
+          "identifierFormat": "CDE{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
         },
         {
           "label": "cassette audio",
           "concept": "1844",
-          "identifierFormat": "CAU{NUM_CONTAINER:000}"
+          "identifierFormat": "CAU{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
         },
         {
           "label": "cassette vidéo",
           "concept": "1845",
-          "identifierFormat": "CVI{NUM_CONTAINER:000}"
+          "identifierFormat": "CVI{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
         },
         {
           "label": "DVD",
           "concept": "1846",
-          "identifierFormat": "DVD{NUM_CONTAINER:000}"
+          "identifierFormat": "DVD{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
         },
         {
           "label": "carte SD",
           "concept": "1847",
-          "identifierFormat": "SD{NUM_CONTAINER:000}"
+          "identifierFormat": "SD{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
         },
         {
           "label": "adresse du serveur",
           "concept": "1848",
-          "identifierFormat": "SRV{NUM_CONTAINER:000}"
+          "identifierFormat": "SRV{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
         },
         {
           "label": "sachet",
           "concept": "1849",
-          "identifierFormat": "SAC{NUM_CONTAINER:000}"
+          "identifierFormat": "SAC{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
         },
         {
           "label": "Disque dur",
           "concept": "1850",
-          "identifierFormat": "HDD{NUM_CONTAINER:000}"
+          "identifierFormat": "HDD{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
         },
         {
           "label": "Cédérom",
           "concept": "1851",
-          "identifierFormat": "CD{NUM_CONTAINER:000}"
+          "identifierFormat": "CD{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
         },
         {
           "label": "Support amovible",
           "concept": "1852",
-          "identifierFormat": "SUP{NUM_CONTAINER:000}"
+          "identifierFormat": "SUP{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
+        },
+        {
+          "label": "Cagette plate Allibert",
+          "concept": "4292043",
+          "identifierFormat": "CPA{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
+        },
+        {
+          "label": "Petite cagette Allibert",
+          "concept": "4292050",
+          "identifierFormat": "PCA{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
+        },
+        {
+          "label": "Sans type",
+          "concept": "4292051",
+          "identifierFormat": "STY{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
+        },
+        {
+          "label": "Grande cagette Allibert",
+          "concept": "4292044",
+          "identifierFormat": "GCA{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
+        },
+        {
+          "label": "Boite",
+          "concept": "4292045",
+          "identifierFormat": "BOI{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
+        },
+        {
+          "label": "Caisse",
+          "concept": "4292046",
+          "identifierFormat": "CSE{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
+        },
+        {
+          "label": "Boite normalisée pour os humains",
+          "concept": "4292047",
+          "identifierFormat": "BOH{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
+        },
+        {
+          "label": "Boite archive",
+          "concept": "4292048",
+          "identifierFormat": "BOA{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
+        },
+        {
+          "label": "Chemise A3",
+          "concept": "4292049",
+          "identifierFormat": "CA3{NUM_CONTAINER:000}",
+          "fields": [
+            {
+              "name": "Matière",
+              "description": "Matières contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1398"
+            },
+            {
+              "name": "Classe",
+              "description": "Classes contenues, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1399"
+            },
+            {
+              "name": "Nature du prélèvement",
+              "description": "Natures des prélèvements contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1401"
+            },
+            {
+              "name": "Catégorie de documentation",
+              "description": "Catégories des documents contenus, séparées par « & ».",
+              "fieldType": "TEXT",
+              "alignedOn": "1678"
+            }
+          ]
         }
       ]
     },

@@ -27,7 +27,8 @@ class DeliveredTemplatesConceptsTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"rapport-operation-national", "rapport-operation-national-sous-marin",
-            "rapport-operation-national-inventaires-simplifies"})
+            "rapport-operation-national-inventaires-simplifies",
+            "rapport-operation-national-contenants"})
     void everyDesignatedConceptBelongsToASystemField(String template) throws IOException {
         Set<String> known = new TreeSet<>();
         ExportFieldResolver resolver = new ExportFieldResolver(null, null);

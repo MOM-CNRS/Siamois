@@ -45,7 +45,9 @@ public class ExportTemplateService {
         /** Le même classeur, dont la feuille « situation » est celle du milieu sous-marin. */
         UNDERWATER_REPORT("export-templates/rapport-operation-national-sous-marin.json"),
         /** Les inventaires simplifiés du rapport (chapitre V), les mêmes à terre et en mer. */
-        SIMPLIFIED_INVENTORIES("export-templates/rapport-operation-national-inventaires-simplifies.json");
+        SIMPLIFIED_INVENTORIES("export-templates/rapport-operation-national-inventaires-simplifies.json"),
+        /** La liste des contenants versés (chapitre III-4). */
+        CONTAINERS("export-templates/rapport-operation-national-contenants.json");
 
         private final String resource;
 

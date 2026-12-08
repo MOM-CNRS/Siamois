@@ -43,7 +43,8 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class ImportTemplateService {
 
-    private static final List<String> SHIPPED_RESOURCES = List.of("import-templates/inventaire-detaille-oa.json");
+    private static final List<String> SHIPPED_RESOURCES = List.of("import-templates/inventaire-detaille-oa.json",
+            "import-templates/inventaire-contenants.json");
 
     private final ImportTemplateRepository importTemplateRepository;
     private final ProfilePermissionService profilePermissionService;

@@ -203,6 +203,10 @@ Les avertissements de résolution sont affichés avec le fichier produit.
     `rapport-operation-national-inventaires-simplifies.json` (`BuiltInTemplate.SIMPLIFIED_INVENTORIES`), les six feuilles et les
     colonnes du chapitre V, reprises telles quelles de l'inventaire détaillé (sans `code_OA_NAT`, absent de ces listes). Il vaut
     à terre comme en mer.
+  - **Contenants** (chapitre III-4) : modèle d'export `rapport-operation-national-contenants.json` (`BuiltInTemplate.CONTAINERS`) et
+    modèle d'import `import-templates/inventaire-contenants.json`. `type-taille_contenant` est le type du contenant ;
+    `matiere`, `classe`, `nature_prelevement` et `categorie_documentation` sont des champs texte ajoutés aux types de contenant
+    par le projet par défaut. Un contenant sans type dans le fichier reçoit le type « Sans type » à l'import, pour les porter.
 
 ## 8. Ordre de livraison envisagé
 

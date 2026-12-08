@@ -117,7 +117,7 @@ class ImportTemplateServiceTest {
         ArgumentCaptor<ImportTemplate> saved = ArgumentCaptor.forClass(ImportTemplate.class);
         verify(repository, atLeastOnce()).save(saved.capture());
         assertThat(saved.getAllValues().stream().filter(ImportTemplate::isPublished).map(ImportTemplate::getName).distinct())
-                .containsExactly("SIAMOIS standard", "Inventaire détaillé OA");
+                .containsExactly("SIAMOIS standard", "Inventaire détaillé OA", "Inventaire des contenants");
     }
 
     @Test
