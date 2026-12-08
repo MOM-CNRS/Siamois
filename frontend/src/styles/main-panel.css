@@ -2644,6 +2644,14 @@ body .p-overlaypanel.panel-bc-paths-overlay .panel-bc-paths-truncated {
 }
 
 /* The relations of the unit under the pointer: drawn over everything, from a layer of their own. */
+.sia-graph-connectors {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+  stroke: #000;
+  stroke-width: 2;
+}
+
 .sia-graph-focus {
   position: absolute;
   top: 0;

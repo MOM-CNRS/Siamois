@@ -24,7 +24,7 @@ import {editContextOf} from "../../../fields/editContext";
 import {t} from "../../../i18n";
 import type {EntityPreview} from "../../shared/types";
 import {layoutGraph, type LayoutLabels, type LayoutLink, type LayoutNode, type LinkKind, type SectionKey} from "./layout";
-import {layoutBoxes} from "./boxLayout";
+import {type Connector, layoutBoxes} from "./boxLayout";
 import {getParentUnits} from "./api";
 import {kindLabel, zoneTitle} from "./labels";
 import {type HoverRelations, typeLabel, useHoverRelations} from "./hoverRelations";
@@ -371,6 +371,21 @@ function FocusLines({ links, nodes }: Readonly<{ links: LayoutLink[]; nodes: Nod
   );
 }
 
+// The boxes view's lines from the center to its stratigraphic zones, drawn over the frames and the parent's box.
+function ZoneConnectors({ connectors }: Readonly<{ connectors: Connector[] }>) {
+  return (
+    <ViewportPortal>
+      <svg className="sia-graph-connectors" width={1} height={1}>
+        {connectors.flatMap(({ id, double, from, to }) =>
+          (double ? [-3, 3] : [0]).map((offset) => (
+            <line key={`${id}:${offset}`} x1={from.x} y1={from.y + offset} x2={to.x} y2={to.y + offset} />
+          )),
+        )}
+      </svg>
+    </ViewportPortal>
+  );
+}
+
 function labelsFor(): LayoutLabels {
   const zones: ZoneKey[] = ["parents", "children", "anterior", "synchronous", "posterior", "others"];
   return {
@@ -404,8 +419,9 @@ function flowNodes(layoutNodes: LayoutNode[], actions: NodeActions): Node<GraphN
 
 
 
-// The boxes view (boxLayout.ts) as React Flow nodes. It draws no line: the relations of the unit under the pointer show.
-export function toBoxFlow(graph: RelationGraph, actions: NodeActions, editable: boolean, parent?: string, parentUnits?: GraphZone): { nodes: Node<GraphNodeData>[]; edges: Edge[]; links: LayoutLink[] } {
+// The boxes view (boxLayout.ts) as React Flow nodes. No edge: the lines to the zones are drawn apart, and the relations
+// of the unit under the pointer show.
+export function toBoxFlow(graph: RelationGraph, actions: NodeActions, editable: boolean, parent?: string, parentUnits?: GraphZone): { nodes: Node<GraphNodeData>[]; edges: Edge[]; links: LayoutLink[]; connectors: Connector[] } {
   // Each stratigraphic zone says what its units are to this one: "Postérieur à US 12" above, "Antérieur à US 12" below.
   const base = labelsFor();
   const center = graph.center.label ?? graph.center.resourceId;
@@ -419,7 +435,7 @@ export function toBoxFlow(graph: RelationGraph, actions: NodeActions, editable: 
     },
   };
   const layout = layoutBoxes(graph, labels, { editable, parent, parentUnits });
-  return { nodes: flowNodes(layout.nodes, actions), edges: [], links: layout.links };
+  return { nodes: flowNodes(layout.nodes, actions), edges: [], links: layout.links, connectors: layout.connectors };
 }
 
 export function toFlow(graph: RelationGraph, actions: NodeActions, editable: boolean, detailed = false): { nodes: Node<GraphNodeData>[]; edges: Edge[]; links: LayoutLink[] } {
@@ -533,7 +549,7 @@ export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOve
     ...(canEdit ? { add, edit, remove, link } : {}),
   }), [canEdit, open, hover, add, edit, remove, link]);
 
-  const flow = useMemo(() => {
+  const flow = useMemo<(ReturnType<typeof toFlow> & { connectors?: Connector[] }) | null>(() => {
     if (!data) return null;
     if (mode === "boxes") return toBoxFlow(data, actions, canEdit, parent, parentUnits.data);
     return toFlow(data, actions, canEdit, detailed);
@@ -614,6 +630,7 @@ export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOve
             />
           </Panel>
         )}
+        {flow.connectors && <ZoneConnectors connectors={flow.connectors} />}
         {focus && <FocusLines links={focus.links} nodes={focus.nodes} />}
         {focus && showsOffGraph(focus.offGraph) && (
           <Panel position="top-right">

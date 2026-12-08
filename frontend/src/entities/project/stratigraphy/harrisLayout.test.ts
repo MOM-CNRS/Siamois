@@ -197,3 +197,23 @@ describe("layoutHarris", () => {
     expect(Math.sign(x("1") - x("2"))).toBe(Math.sign(x("4") - x("3")));
   });
 });
+
+describe("layoutHarris shared routes", () => {
+  it("runs the links of a lane crossing a row down one line, whatever their ends", () => {
+    const links = [order("a", "b"), order("b", "c"), order("c", "z"), order("c", "w"), order("x", "z"), order("y", "w"), order("a", "x"), order("a", "y")];
+    const layout = layoutHarris(data(["a", "b", "c", "w", "x", "y", "z"].map((id) => unit(id)), links), labels);
+    const via = (source: string, target: string) => layout.edges.find((e) => e.source === `unit:${source}` && e.target === `unit:${target}`)!.via!;
+    expect(via("x", "z")).toHaveLength(1);
+    expect(via("x", "z")).toEqual(via("y", "w"));
+    expect(badSegments(layout)).toEqual([]);
+  });
+
+  it("runs the links to the same unit down one line across the rows between", () => {
+    const links = [order("a", "b"), order("b", "c"), order("c", "z"), order("x", "z"), order("y", "z"), order("a", "x"), order("a", "y")];
+    const layout = layoutHarris(data(["a", "b", "c", "x", "y", "z"].map((id) => unit(id)), links), labels);
+    const via = (source: string) => layout.edges.find((e) => e.source === `unit:${source}` && e.target === "unit:z")!.via!;
+    expect(via("x")).toHaveLength(1);
+    expect(via("x")).toEqual(via("y"));
+    expect(badSegments(layout)).toEqual([]);
+  });
+});
