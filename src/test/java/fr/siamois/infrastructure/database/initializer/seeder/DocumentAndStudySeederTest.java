@@ -167,4 +167,26 @@ class DocumentAndStudySeederTest {
 
         assertThatThrownBy(() -> studies.seed(specs, 1L, progress, counts)).hasMessageContaining("[Étude ligne 3] 'S1'");
     }
+
+    @Test
+    void containers_areCreatedOrRetyped_includingThoseOnlyNamed() {
+        ContainerSeeder seeder = new ContainerSeeder(containerRepository, actionUnitRepository, conceptRepository,
+                conceptSeeder, personSeeder);
+        SeedCounts counts = new SeedCounts();
+
+        seeder.seed(List.of(), Set.of(), 1L, counts);
+        seeder.seed(List.of(new ContainerSeeder.ContainerSpecs("C1", key, 2), new ContainerSeeder.ContainerSpecs("C2", null, 3),
+                new ContainerSeeder.ContainerSpecs("C2", null, 4)), Set.of("C3", "C1"), 1L, counts);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Iterable<Container>> saved = ArgumentCaptor.forClass(Iterable.class);
+        verify(containerRepository).saveAll(saved.capture());
+        assertThat(saved.getValue()).extracting(Container::getIdentifier).containsExactly("C1", "C2", "C3");
+        assertThat(saved.getValue().iterator().next().getType()).isSameAs(concept);
+
+        when(conceptRepository.findAllByExternalVocabularyIdIgnoreCaseAndExternalIdIgnoreCaseIn(eq("th1"), any()))
+                .thenReturn(List.of());
+        List<ContainerSeeder.ContainerSpecs> unknownType = List.of(new ContainerSeeder.ContainerSpecs("C9", key, 5));
+        assertThatThrownBy(() -> seeder.seed(unknownType, Set.of(), 1L, counts)).hasMessageContaining("[Contenant ligne 5]");
+    }
 }

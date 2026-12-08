@@ -6,6 +6,7 @@ import fr.siamois.domain.models.study.Study;
 import fr.siamois.domain.services.ContainerSpecimenLinks;
 import fr.siamois.domain.services.PhaseLinks;
 import fr.siamois.domain.services.StudyLinks;
+import fr.siamois.domain.services.relation.RelationBetween;
 import fr.siamois.domain.services.relation.RelationFieldIndex;
 import fr.siamois.domain.services.relation.RelationLinkService;
 import fr.siamois.infrastructure.database.repositories.ContainerRepository;
@@ -30,9 +31,16 @@ class ExportLinksTest {
 
     @Test
     void fill_givesStudiesTheirUnitsAndFinds_andEveryOwnerASet() {
-        ContainerSpecimenLinks containers = mock(ContainerSpecimenLinks.class, Mockito.RETURNS_DEEP_STUBS);
-        PhaseLinks phases = mock(PhaseLinks.class, Mockito.RETURNS_DEEP_STUBS);
-        StudyLinks studies = mock(StudyLinks.class, Mockito.RETURNS_DEEP_STUBS);
+        ContainerSpecimenLinks containers = mock(ContainerSpecimenLinks.class);
+        PhaseLinks phases = mock(PhaseLinks.class);
+        StudyLinks studies = mock(StudyLinks.class);
+        RelationBetween studyUnits = mock(RelationBetween.class);
+        RelationBetween none = mock(RelationBetween.class);
+        when(studies.recordingUnits()).thenReturn(studyUnits);
+        when(studies.specimens()).thenReturn(none);
+        when(containers.relation()).thenReturn(none);
+        when(phases.specimens()).thenReturn(none);
+        when(phases.recordingUnits()).thenReturn(none);
         RecordingUnitRepository units = mock(RecordingUnitRepository.class);
         RecordingUnit unit = new RecordingUnit();
         unit.setId(3L);
@@ -40,7 +48,7 @@ class ExportLinksTest {
         study.setId(1L);
         Specimen specimen = new Specimen();
         specimen.setId(2L);
-        when(studies.recordingUnits().childrenOf(any())).thenReturn(Map.of(1L, Set.of(3L, 99L)));
+        when(studyUnits.childrenOf(any())).thenReturn(Map.of(1L, Set.of(3L, 99L)));
         when(units.findAllById(any())).thenReturn(List.of(unit));
 
         ExportLinks links = new ExportLinks(containers, phases, studies,
