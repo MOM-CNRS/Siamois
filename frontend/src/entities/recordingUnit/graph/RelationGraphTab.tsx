@@ -24,7 +24,8 @@ import {editContextOf} from "../../../fields/editContext";
 import {t} from "../../../i18n";
 import type {EntityPreview} from "../../shared/types";
 import {layoutGraph, type LayoutLabels, type LayoutLink, type LayoutNode, type LinkKind, type SectionKey} from "./layout";
-import {type Connector, layoutBoxes} from "./boxLayout";
+import {type ChildLine, type Connector, layoutBoxes} from "./boxLayout";
+import {routePath} from "../../project/stratigraphy/StratigraphyTab";
 import {getParentUnits} from "./api";
 import {kindLabel, zoneTitle} from "./labels";
 import {type HoverRelations, typeLabel, useHoverRelations} from "./hoverRelations";
@@ -327,6 +328,12 @@ function arcBetween(from: Node, to: Node): { path: string; label: Point } {
 
 const ARC_MIN_BULGE = 45;
 
+// The relations no line draws already: those between related children light their line instead.
+function undrawn(links: LayoutLink[], lines: ChildLine[] = []): LayoutLink[] {
+  const drawn = new Set(lines.flatMap((l) => [`${l.source}|${l.target}`, `${l.target}|${l.source}`]));
+  return links.filter((l) => l.kind === "hierarchy" || !drawn.has(`${l.source}|${l.target}`));
+}
+
 // The relations of the unit under the pointer, drawn over the graph: an arc in the color of its kind, from the
 // parent to the child or the more recent unit to the older one, saying what the relation is — its type, or its
 // kind when it has none. Above the tiles and the other lines, so it reads whatever is behind it.
@@ -386,6 +393,33 @@ function ZoneConnectors({ connectors }: Readonly<{ connectors: Connector[] }>) {
   );
 }
 
+// The stratigraphy among the center's children; the lines of the unit under the pointer are lit.
+function ChildLines({ lines, hovered }: Readonly<{ lines: ChildLine[]; hovered: string | null }>) {
+  return (
+    <ViewportPortal>
+      <svg className="sia-graph-connectors" width={1} height={1}>
+        <defs>
+          <marker id="sia-child-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" stroke="none" />
+          </marker>
+        </defs>
+        {lines.flatMap((line) =>
+          (line.double ? [-2.5, 2.5] : [0]).map((offset) => (
+            <path
+              key={`${line.id}:${offset}`}
+              d={routePath(line.points, [], offset)}
+              className={line.source === hovered || line.target === hovered ? "is-lit" : undefined}
+              fill="none"
+              strokeDasharray={line.uncertain ? "5 4" : undefined}
+              markerEnd={line.double ? undefined : "url(#sia-child-arrow)"}
+            />
+          )),
+        )}
+      </svg>
+    </ViewportPortal>
+  );
+}
+
 function labelsFor(): LayoutLabels {
   const zones: ZoneKey[] = ["parents", "children", "anterior", "synchronous", "posterior", "others"];
   return {
@@ -421,7 +455,7 @@ function flowNodes(layoutNodes: LayoutNode[], actions: NodeActions): Node<GraphN
 
 // The boxes view (boxLayout.ts) as React Flow nodes. No edge: the lines to the zones are drawn apart, and the relations
 // of the unit under the pointer show.
-export function toBoxFlow(graph: RelationGraph, actions: NodeActions, editable: boolean, parent?: string, parentUnits?: GraphZone): { nodes: Node<GraphNodeData>[]; edges: Edge[]; links: LayoutLink[]; connectors: Connector[] } {
+export function toBoxFlow(graph: RelationGraph, actions: NodeActions, editable: boolean, parent?: string, parentUnits?: GraphZone): { nodes: Node<GraphNodeData>[]; edges: Edge[]; links: LayoutLink[]; connectors: Connector[]; childLines: ChildLine[] } {
   // Each stratigraphic zone says what its units are to this one: "Postérieur à US 12" above, "Antérieur à US 12" below.
   const base = labelsFor();
   const center = graph.center.label ?? graph.center.resourceId;
@@ -435,7 +469,7 @@ export function toBoxFlow(graph: RelationGraph, actions: NodeActions, editable: 
     },
   };
   const layout = layoutBoxes(graph, labels, { editable, parent, parentUnits });
-  return { nodes: flowNodes(layout.nodes, actions), edges: [], links: layout.links, connectors: layout.connectors };
+  return { nodes: flowNodes(layout.nodes, actions), edges: [], links: layout.links, connectors: layout.connectors, childLines: layout.childLines };
 }
 
 export function toFlow(graph: RelationGraph, actions: NodeActions, editable: boolean, detailed = false): { nodes: Node<GraphNodeData>[]; edges: Edge[]; links: LayoutLink[] } {
@@ -549,7 +583,7 @@ export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOve
     ...(canEdit ? { add, edit, remove, link } : {}),
   }), [canEdit, open, hover, add, edit, remove, link]);
 
-  const flow = useMemo<(ReturnType<typeof toFlow> & { connectors?: Connector[] }) | null>(() => {
+  const flow = useMemo<(ReturnType<typeof toFlow> & { connectors?: Connector[]; childLines?: ChildLine[] }) | null>(() => {
     if (!data) return null;
     if (mode === "boxes") return toBoxFlow(data, actions, canEdit, parent, parentUnits.data);
     return toFlow(data, actions, canEdit, detailed);
@@ -631,7 +665,8 @@ export function RelationGraphTab({ entity, organizationId, onNavigate, onOpenOve
           </Panel>
         )}
         {flow.connectors && <ZoneConnectors connectors={flow.connectors} />}
-        {focus && <FocusLines links={focus.links} nodes={focus.nodes} />}
+        {flow.childLines && <ChildLines lines={flow.childLines} hovered={hovered} />}
+        {focus && <FocusLines links={undrawn(focus.links, flow.childLines)} nodes={focus.nodes} />}
         {focus && showsOffGraph(focus.offGraph) && (
           <Panel position="top-right">
             <OffGraphRelations label={focus.label} relations={focus.offGraph} />

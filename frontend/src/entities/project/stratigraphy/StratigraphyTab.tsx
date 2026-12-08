@@ -128,7 +128,7 @@ interface RouteData extends Record<string, unknown> {
 }
 
 // A line through the points at right angles, moved aside by offset (across each stretch), with a bridge at each hop.
-function routePath(points: Point[], hops: Hop[] = [], offset = 0): string {
+export function routePath(points: Point[], hops: Hop[] = [], offset = 0): string {
   const normal = (p: Point, q: Point) => {
     const length = Math.hypot(q.x - p.x, q.y - p.y) || 1;
     return { x: -(q.y - p.y) / length, y: (q.x - p.x) / length };

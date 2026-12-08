@@ -1,3 +1,4 @@
+import {layoutHarris, NODE_HEIGHT, NODE_WIDTH, type Point} from "../../project/stratigraphy/harrisLayout";
 import type {GraphUnitRef, GraphZone, RelationGraph, ZoneKey} from "./types";
 import {isMore, type LayoutLabels, type LayoutLink, type LayoutNode, relationLinks, zoneItems} from "./layout";
 
@@ -42,9 +43,21 @@ export interface BoxLayout {
   nodes: LayoutNode[];
   links: LayoutLink[];
   connectors: Connector[];
+  // The stratigraphy among the center's children, drawn inside it.
+  childLines: ChildLine[];
 }
 
-// A line from the center to a stratigraphic zone that has units: upright to the posterior one (above) and the anterior
+export interface ChildLine {
+  id: string;
+  // The node ids: from the more recent unit to the older one.
+  source: string;
+  target: string;
+  points: Point[];
+  double: boolean;
+  uncertain: boolean;
+}
+
+// A line from the center to each stratigraphic zone, empty or not: upright to the posterior one (above) and the anterior
 // one (below), double and level to the synchronous one.
 export interface Connector {
   id: string;
@@ -109,7 +122,16 @@ export function layoutBoxes(graph: RelationGraph, labels: LayoutLabels, options:
   // The center, a box around its children when it has any (or may get some): its label on top, then "Contient", then them.
   const children = zoneItems(graph.children);
   const holdsChildren = children.length > 0 || editable;
-  const childGrid = gridOf(children.length, MAX_COLUMNS);
+  // Those related to one another as a Harris matrix, the others in rows under it.
+  const matrix = childMatrix(graph);
+  const unrelated = children.filter((i) => isMore(i) || !matrix.ids.has(i.resourceId));
+  const restGrid = gridOf(unrelated.length, MAX_COLUMNS);
+  const matrixGap = matrix.h && unrelated.length ? GAP : 0;
+  const childGrid = {
+    cols: restGrid.cols, rows: restGrid.rows + (matrix.h ? 1 : 0),
+    w: Math.max(matrix.w, restGrid.w), h: matrix.h + matrixGap + restGrid.h,
+  };
+  const childLines: ChildLine[] = [];
   const { width: centerWidth, height: centerHeight } = centerSize(holdsChildren, childGrid);
   const centerTop = -centerHeight / 2;
   nodes.push({
@@ -120,8 +142,11 @@ export function layoutBoxes(graph: RelationGraph, labels: LayoutLabels, options:
   if (holdsChildren) {
     title("children", -centerWidth / 2 + CONTAINER_PADDING, centerTop + CENTER_HEADER, centerWidth - 2 * CONTAINER_PADDING, graph.children.total === 0);
     const top = centerTop + CENTER_HEADER + TITLE_HEIGHT + TITLE_GAP;
-    children.forEach((item, index) => {
-      const { x, y } = rowCell(index, children.length, childGrid.cols, 0, top, false);
+    const left = -matrix.w / 2;
+    for (const { ref, x, y } of matrix.tiles) tile("children", ref, left + x, top + y);
+    for (const line of matrix.lines) childLines.push({ ...line, points: line.points.map((p) => ({ x: left + p.x, y: top + p.y })) });
+    unrelated.forEach((item, index) => {
+      const { x, y } = rowCell(index, unrelated.length, restGrid.cols, 0, top + matrix.h + matrixGap, false);
       tile("children", item, x, y);
     });
   }
@@ -149,7 +174,7 @@ export function layoutBoxes(graph: RelationGraph, labels: LayoutLabels, options:
 
   // Synchronous units on one side of the center: columns of PER_COLUMN.
   const beside = (items: Item[], side: "left" | "right", withTitle: boolean): Block | null => {
-    if (items.length === 0 && !(withTitle && editable)) return null;
+    if (items.length === 0 && !withTitle) return null;
     const columns = Math.max(1, Math.min(MAX_COLUMNS, Math.ceil(items.length / PER_COLUMN)));
     const perColumn = Math.max(1, Math.ceil(items.length / columns));
     const w = Math.max(columns * STEP_X - GAP, withTitle ? titleWidth("synchronous") : 0);
@@ -235,7 +260,6 @@ export function layoutBoxes(graph: RelationGraph, labels: LayoutLabels, options:
     emit: (left, top) => { insideRects.push({ x: left, y: top, width: block.w, height: block.h }); block.emit(left, top); },
   };
   const bandBlocks = (zone: "posterior" | "anterior", below: boolean): [Block | null, Block | null] => {
-    if (graph[zone].total === 0 && !editable) return [null, null];
     const [near, far] = split(grouped(zoneItems(graph[zone])));
     if (near.length === 0 && far.length === 0) return [framed(band(zone, [], below, true), zone), null];
     // The title on top of the zone's frame: on the part past the box above the center, on the part in it below.
@@ -284,16 +308,58 @@ export function layoutBoxes(graph: RelationGraph, labels: LayoutLabels, options:
   nodes.unshift(...frameNodes(frames));
 
   const links = relationLinks(graph, nodes, labels);
-  return { nodes, links, connectors: connectorsOf(graph, nodes) };
+  return { nodes, links, connectors: connectorsOf(nodes), childLines };
 }
 
-function connectorsOf(graph: RelationGraph, nodes: LayoutNode[]): Connector[] {
+interface ChildMatrix {
+  ids: Set<string>;
+  tiles: Array<{ ref: GraphUnitRef; x: number; y: number }>;
+  lines: ChildLine[];
+  w: number;
+  h: number;
+}
+
+// The project matrix's layout for the children related to one another, stretched to this view's tiles, from (0, 0).
+function childMatrix(graph: RelationGraph): ChildMatrix {
+  const refs = new Map(graph.children.values.map((v) => [v.resourceId, v]));
+  const links = (graph.links ?? []).flatMap((l) => (l.kind !== "hierarchy" && l.from !== l.to && refs.has(l.from) && refs.has(l.to)
+    ? [{ from: l.from, to: l.to, kind: l.kind, type: null, uncertain: !!l.uncertain }] : []));
+  const ids = new Set(links.flatMap((l) => [l.from, l.to]));
+  if (ids.size === 0) return { ids, tiles: [], lines: [], w: 0, h: 0 };
+  const units = [...ids].map((id) => ({ id, label: refs.get(id)!.label ?? id, type: null, placeId: null, parentIds: [], linked: true }));
+  const laid = layoutHarris({ units, places: [], links }, { noColumn: () => "", folded: () => "" });
+  const sx = BOX_TILE_WIDTH / NODE_WIDTH;
+  const sy = BOX_TILE_HEIGHT / NODE_HEIGHT;
+  const stretch = (p: Point) => ({ x: p.x * sx, y: p.y * sy });
+  const tiles = laid.nodes.filter((n) => n.kind === "unit").map((n) => ({ ref: refs.get(n.unitId!)!, ...stretch(n) }));
+  const lines = laid.edges.filter((e) => !e.redundant).map((e) => ({
+    id: e.id,
+    source: e.source.replace("unit:", "children:"),
+    target: e.target.replace("unit:", "children:"),
+    points: e.points.map(stretch),
+    double: e.kind === "synchronous",
+    uncertain: e.uncertain,
+  }));
+  const all = lines.flatMap((l) => l.points);
+  const minX = Math.min(...tiles.map((t) => t.x), ...all.map((p) => p.x));
+  const minY = Math.min(...tiles.map((t) => t.y), ...all.map((p) => p.y));
+  const move = (p: Point) => ({ x: p.x - minX, y: p.y - minY });
+  return {
+    ids,
+    tiles: tiles.map((t) => ({ ref: t.ref, ...move(t) })),
+    lines: lines.map((l) => ({ ...l, points: l.points.map(move) })),
+    w: Math.max(...tiles.map((t) => t.x + BOX_TILE_WIDTH), ...all.map((p) => p.x)) - minX,
+    h: Math.max(...tiles.map((t) => t.y + BOX_TILE_HEIGHT), ...all.map((p) => p.y)) - minY,
+  };
+}
+
+function connectorsOf(nodes: LayoutNode[]): Connector[] {
   const center = nodes.find((n) => n.kind === "center")!;
   const frameOf = (zone: string) => nodes.find((n) => n.id === `frame:strati:${zone}`);
   const out: Connector[] = [];
   const upright = (zone: "posterior" | "anterior") => {
     const frame = frameOf(zone);
-    if (!frame || graph[zone].total === 0) return;
+    if (!frame) return;
     // Under (or over) the center's middle, moved aside when the zone's frame doesn't reach it.
     const left = Math.max(center.x, frame.x) + CONNECTOR_INSET;
     const right = Math.min(center.x + center.width, frame.x + frame.width) - CONNECTOR_INSET;
@@ -303,12 +369,11 @@ function connectorsOf(graph: RelationGraph, nodes: LayoutNode[]): Connector[] {
   };
   upright("posterior");
   upright("anterior");
-  if (graph.synchronous.total > 0) {
-    const right = frameOf("synchronous");
-    const left = frameOf("synchronous-left");
-    if (right) out.push({ id: "synchronous", double: true, from: { x: center.x + center.width, y: 0 }, to: { x: right.x, y: 0 } });
-    if (left) out.push({ id: "synchronous-left", double: true, from: { x: left.x + left.width, y: 0 }, to: { x: center.x, y: 0 } });
-  }
+  const right = frameOf("synchronous");
+  const left = frameOf("synchronous-left");
+  if (right) out.push({ id: "synchronous", double: true, from: { x: center.x + center.width, y: 0 }, to: { x: right.x, y: 0 } });
+  // Without a parent's box the synchronous units sit on both sides: a line to the left only when some are there.
+  if (left) out.push({ id: "synchronous-left", double: true, from: { x: left.x + left.width, y: 0 }, to: { x: center.x, y: 0 } });
   return out;
 }
 
