@@ -35,10 +35,10 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -82,7 +82,8 @@ class DocumentAndStudySeederTest {
         container.setIdentifier("C1");
         when(containerRepository.findAllByActionUnitId(1L)).thenReturn(List.of(container));
         when(entityManager.getReference(Container.class, 9L)).thenReturn(container);
-        when(entityManager.getReference(RecordingUnit.class, 5L)).thenReturn(mock(RecordingUnit.class));
+        RecordingUnit unit = mock(RecordingUnit.class);
+        when(entityManager.getReference(RecordingUnit.class, 5L)).thenReturn(unit);
         documents = new DocumentSeeder(documentRepository, actionUnitRepository, containerRepository,
                 conceptRepository, conceptSeeder, personSeeder);
         ReflectionTestUtils.setField(documents, "entityManager", entityManager);
@@ -148,14 +149,15 @@ class DocumentAndStudySeederTest {
         });
         var units = mock(fr.siamois.domain.services.relation.RelationBetween.class);
         when(studyLinks.recordingUnits()).thenReturn(units);
-        when(studyLinks.specimens()).thenReturn(mock(fr.siamois.domain.services.relation.RelationBetween.class));
+        var finds = mock(fr.siamois.domain.services.relation.RelationBetween.class);
+        when(studyLinks.specimens()).thenReturn(finds);
         var named = new DocumentSeeder.PersonName("Ada", "Lovelace", "Ada Lovelace");
         var unnamed = new DocumentSeeder.PersonName(null, null, "SDA");
 
         studies.seed(List.of(study("S1", named), study("S2", unnamed), study("S2", null)), 1L, progress, new SeedCounts());
 
         assertThat(existing.getTreatmentComments()).isEqualTo("Non trouvé à l'import : SDA, US_404");
-        verify(units, org.mockito.Mockito.times(2)).setChildrenUnchecked(7L, Set.of(5L), 2L, 1L);
+        verify(units, times(2)).setChildrenUnchecked(7L, Set.of(5L), 2L, 1L);
     }
 
     @Test

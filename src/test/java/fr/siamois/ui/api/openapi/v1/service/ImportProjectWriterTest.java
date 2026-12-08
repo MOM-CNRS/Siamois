@@ -1,5 +1,6 @@
 package fr.siamois.ui.api.openapi.v1.service;
 
+import org.mockito.Answers;
 import fr.siamois.domain.models.UserInfo;
 import fr.siamois.domain.models.misc.SeedCounts;
 import fr.siamois.domain.services.actionunit.ActionUnitService;
@@ -37,7 +38,7 @@ import static org.mockito.Mockito.when;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ImportProjectWriterTest {
 
-    private final ActionUnitService actionUnitService = Mockito.mock(ActionUnitService.class, Mockito.RETURNS_DEEP_STUBS);
+    @Mock(answer = Answers.RETURNS_DEEP_STUBS) ActionUnitService actionUnitService;
     @Mock ConceptService conceptService;
     @Mock ConceptMapper conceptMapper;
     @Mock PersonSeeder personSeeder;
@@ -46,7 +47,7 @@ class ImportProjectWriterTest {
     @Mock DocumentRepository documentRepository;
     @Mock DocumentSummaryMapper documentSummaryMapper;
 
-    private final UserInfo userInfo = Mockito.mock(UserInfo.class, Mockito.RETURNS_DEEP_STUBS);
+    @Mock(answer = Answers.RETURNS_DEEP_STUBS) UserInfo userInfo;
     private final ActionUnitDTO dto = new ActionUnitDTO();
     private ImportProjectWriter writer;
 

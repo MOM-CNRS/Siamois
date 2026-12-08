@@ -1,5 +1,7 @@
 package fr.siamois.infrastructure.dataimport;
 
+import fr.siamois.infrastructure.database.initializer.seeder.StudySeeder;
+import fr.siamois.infrastructure.database.initializer.seeder.DocumentSeeder;
 import fr.siamois.domain.models.misc.ImportProgress;
 import fr.siamois.domain.services.vocabulary.ConceptService;
 import org.apache.poi.ss.usermodel.Row;
@@ -58,8 +60,8 @@ class DocumentStudyContainerSheetsTest {
             var documents = service.parseDocuments(List.of(sheet), null, meta, errors, progress);
 
             assertThat(documents).singleElement().satisfies(spec -> {
-                assertThat(spec.authors()).extracting(name -> name.lastname()).containsExactly("Lovelace", "Turing");
-                assertThat(spec.contributors()).extracting(name -> name.raw()).containsExactly("SDA");
+                assertThat(spec.authors()).extracting(DocumentSeeder.PersonName::lastname).containsExactly("Lovelace", "Turing");
+                assertThat(spec.contributors()).extracting(DocumentSeeder.PersonName::raw).containsExactly("SDA");
                 assertThat(spec.productionDate().getYear()).isEqualTo(2020);
                 assertThat(spec.elements()).containsExactly("US_1", "US_2");
                 assertThat(spec.containers()).containsExactly("C1", "C2");
@@ -78,7 +80,7 @@ class DocumentStudyContainerSheetsTest {
 
             var studies = service.parseStudies(List.of(sheet), null, meta, errors, progress);
 
-            assertThat(studies).extracting(spec -> spec.identifier()).containsExactly("ETU-US_1", "ETU-US_1-2");
+            assertThat(studies).extracting(StudySeeder.StudySpecs::identifier).containsExactly("ETU-US_1", "ETU-US_1-2");
             assertThat(studies.get(0).treatmentStart().getYear()).isEqualTo(2020);
             assertThat(studies.get(0).treatmentEnd().getYear()).isEqualTo(2021);
             assertThat(studies.get(1).manager()).isNull();

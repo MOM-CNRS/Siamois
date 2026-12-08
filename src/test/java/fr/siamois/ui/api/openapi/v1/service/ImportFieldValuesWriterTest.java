@@ -1,5 +1,6 @@
 package fr.siamois.ui.api.openapi.v1.service;
 
+import org.mockito.Answers;
 import fr.siamois.domain.models.UserInfo;
 import fr.siamois.domain.models.form.customfield.CustomField;
 import fr.siamois.domain.models.form.customfield.CustomFieldRelation;
@@ -73,7 +74,7 @@ class ImportFieldValuesWriterTest {
     @Mock EntityManager entityManager;
     @Mock ImportProgress progress;
 
-    private final UserInfo userInfo = mock(UserInfo.class, Mockito.RETURNS_DEEP_STUBS);
+    @Mock(answer = Answers.RETURNS_DEEP_STUBS) UserInfo userInfo;
     private final ActionUnitDTO project = new ActionUnitDTO();
     private final Map<String, Object> sent = new LinkedHashMap<>();
     private ImportFieldValuesWriter writer;
