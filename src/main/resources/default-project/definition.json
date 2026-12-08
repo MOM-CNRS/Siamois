@@ -1,5 +1,8 @@
 {
   "thesaurus": "https://thesaurus.mom.fr/?idt=th338",
+  "stratigraphyMirrors": [
+    {"qualifier": "4292038", "mirror": "4292039", "label": "postérieure à / antérieure à"}
+  ],
   "tables": [
     {
       "table": "UE",

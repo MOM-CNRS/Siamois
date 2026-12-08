@@ -83,8 +83,22 @@ public class DefaultProjectDefinition {
     public record Table(ConfigurableTable table, String typeCode, List<Type> types) {
     }
 
+    /**
+     * A qualifier of the stratigraphic order and its mirror, each by its identifier in the thesaurus.
+     *
+     * @param qualifier as the posterior unit reads it
+     * @param mirror    as the anterior unit reads it
+     * @param label     only to make the definition readable
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record Content(String thesaurus, List<Table> tables) {
+    public record MirrorPair(String qualifier, String mirror, String label) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record Content(String thesaurus, List<Table> tables, List<MirrorPair> stratigraphyMirrors) {
+        private Content {
+            stratigraphyMirrors = stratigraphyMirrors == null ? List.of() : stratigraphyMirrors;
+        }
     }
 
     private final Content content;
@@ -123,5 +137,10 @@ public class DefaultProjectDefinition {
 
     public List<Table> tables() {
         return content.tables();
+    }
+
+    /** The pairs a new project adds to the rules of the stratigraphic order. */
+    public List<MirrorPair> stratigraphyMirrors() {
+        return content.stratigraphyMirrors();
     }
 }

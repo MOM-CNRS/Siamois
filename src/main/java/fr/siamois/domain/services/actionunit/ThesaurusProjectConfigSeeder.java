@@ -17,6 +17,10 @@ import fr.siamois.domain.models.relation.RelationKind;
 import fr.siamois.domain.services.form.FormConfigService;
 import fr.siamois.domain.services.form.layout.FormLayoutService;
 import fr.siamois.domain.services.relation.RelationFieldSettingsService;
+import fr.siamois.domain.services.relation.RelationRuleService;
+import fr.siamois.domain.services.relation.RelationScope;
+import fr.siamois.infrastructure.database.repositories.relation.RelationDefinitionRepository;
+import fr.siamois.infrastructure.database.repositories.relation.RelationField;
 import fr.siamois.domain.services.settings.tableconfig.TableFieldConfigService;
 import fr.siamois.domain.services.vocabulary.CodeSourceService;
 import fr.siamois.domain.services.vocabulary.FieldCodeResolver;
@@ -32,9 +36,11 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * Configures a new project from the {@link DefaultProjectDefinition}: for each table, the types the definition names, and for
@@ -74,6 +80,8 @@ public class ThesaurusProjectConfigSeeder {
     private final RelationFieldSettingsService relationFieldSettingsService;
     private final fr.siamois.domain.services.form.layout.FormLayoutSeeds formLayoutSeeds;
     private final PlatformTransactionManager transactionManager;
+    private final RelationDefinitionRepository relationDefinitionRepository;
+    private final RelationRuleService relationRuleService;
 
     /**
      * What a template changes to the default project: the fields read in another thesaurus, each as the subtree of a
@@ -140,6 +148,53 @@ public class ThesaurusProjectConfigSeeder {
         overlay.fields().keySet().forEach(fieldCode -> useBranch(projectId, fieldCode, overlay));
         for (DefaultProjectDefinition.Table table : definition.tables()) {
             seedTable(info, projectId, vocabulary.get(), overlay.tableOr(table), overlay);
+        }
+        seedStratigraphyMirrors(info, projectId, vocabulary.get());
+    }
+
+    /**
+     * Adds the definition's mirror pairs to the rules the project reads, which gives it a rule set of its own. A pair
+     * whose concepts are missing, or already paired, is left out.
+     */
+    private void seedStratigraphyMirrors(UserInfo info, Long projectId, Vocabulary vocabulary) {
+        if (definition.stratigraphyMirrors().isEmpty()) {
+            return;
+        }
+        try {
+            inNewTransaction(() -> {
+                Long definitionId = relationDefinitionRepository
+                        .findByField(RelationField.Stratigraphy.ORDER_SOURCE_FIELD).orElseThrow().getId();
+                RelationRuleService.RuleSpec spec =
+                        RelationRuleService.RuleSpec.of(relationRuleService.rulesFor(definitionId, projectId));
+                Map<Long, Long> mirrors = new HashMap<>(spec.mirrorByConcept());
+                definition.stratigraphyMirrors().forEach(pair -> addMirror(mirrors, vocabulary, pair));
+                if (mirrors.size() == spec.mirrorByConcept().size()) {
+                    return;
+                }
+                relationRuleService.save(definitionId,
+                        RelationScope.project(info.getInstitution().getId(), projectId),
+                        new RelationRuleService.RuleSpec(spec.noCycle(), spec.source(), spec.target(), spec.kinds(),
+                                mirrors, spec.excludedDefinitionIds(), spec.crossProject()),
+                        info.getUser());
+            });
+        } catch (RuntimeException e) {
+            log.warn("Could not set the stratigraphic mirrors of project {}", projectId, e);
+        }
+    }
+
+    private void addMirror(Map<Long, Long> mirrors, Vocabulary vocabulary, DefaultProjectDefinition.MirrorPair pair) {
+        Optional<Concept> qualifier = conceptRepository.findConceptByExternalIdIgnoreCase(
+                vocabulary.getExternalVocabularyId(), pair.qualifier());
+        Optional<Concept> mirror = conceptRepository.findConceptByExternalIdIgnoreCase(
+                vocabulary.getExternalVocabularyId(), pair.mirror());
+        if (qualifier.isEmpty() || mirror.isEmpty()) {
+            log.warn("Mirror '{}' is not in the local copy of {}: not set", pair.label(), definition.thesaurusUrl());
+            return;
+        }
+        Long qualifierId = qualifier.get().getId();
+        Long mirrorId = mirror.get().getId();
+        if (Stream.of(qualifierId, mirrorId).noneMatch(id -> mirrors.containsKey(id) || mirrors.containsValue(id))) {
+            mirrors.put(qualifierId, mirrorId);
         }
     }
 

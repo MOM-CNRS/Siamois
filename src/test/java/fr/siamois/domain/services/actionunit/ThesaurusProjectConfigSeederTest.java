@@ -59,12 +59,15 @@ class ThesaurusProjectConfigSeederTest {
     private final FormConfig usFormConfig = new FormConfig();
     @Mock private RelationFieldSettingsService relationFieldSettingsService;
     private ThesaurusProjectConfigSeeder seeder;
+    @Mock private fr.siamois.infrastructure.database.repositories.relation.RelationDefinitionRepository relationDefinitionRepository;
+    @Mock private fr.siamois.domain.services.relation.RelationRuleService relationRuleService;
     @Mock private fr.siamois.domain.services.form.layout.FormLayoutSeeds formLayoutSeeds;
 
     @BeforeEach
     void setUp() {
         seeder = new ThesaurusProjectConfigSeeder(definition, vocabularyRepository, conceptRepository,
-                fieldCodeResolver, codeSourceService, tableFieldConfigService, formConfigService, formLayoutService, relationFieldSettingsService, formLayoutSeeds, transactionManager);
+                fieldCodeResolver, codeSourceService, tableFieldConfigService, formConfigService, formLayoutService, relationFieldSettingsService, formLayoutSeeds, transactionManager,
+                relationDefinitionRepository, relationRuleService);
         vocabulary.setExternalVocabularyId(definition.externalVocabularyId());
         when(vocabularyRepository.findVocabularyByBaseUriAndVocabExternalId(definition.baseUri(), definition.externalVocabularyId()))
                 .thenReturn(Optional.of(vocabulary));
@@ -194,6 +197,32 @@ class ThesaurusProjectConfigSeederTest {
         seeder.seed(user, PROJECT_ID);
 
         assertThat(ExecutionContextHolder.get()).isSameAs(previous);
+    }
+
+    @Test
+    void seed_addsTheMirrorsOfTheDefinitionToTheRulesOfTheProject() {
+        DefaultProjectDefinition.MirrorPair pair = definition.stratigraphyMirrors().get(0);
+        fr.siamois.domain.models.relation.RelationDefinition order = new fr.siamois.domain.models.relation.RelationDefinition();
+        order.setId(7L);
+        when(relationDefinitionRepository.findByField(anyLong())).thenReturn(Optional.of(order));
+        when(relationRuleService.rulesFor(7L, PROJECT_ID))
+                .thenReturn(fr.siamois.domain.services.relation.RelationRuleSet.none(order));
+        when(conceptRepository.findConceptByExternalIdIgnoreCase(definition.externalVocabularyId(), pair.qualifier()))
+                .thenReturn(Optional.of(conceptOf(11L)));
+        when(conceptRepository.findConceptByExternalIdIgnoreCase(definition.externalVocabularyId(), pair.mirror()))
+                .thenReturn(Optional.of(conceptOf(12L)));
+        UserInfo info = mock(UserInfo.class);
+        fr.siamois.dto.entity.InstitutionDTO institution = new fr.siamois.dto.entity.InstitutionDTO();
+        institution.setId(3L);
+        when(info.getInstitution()).thenReturn(institution);
+
+        seeder.seed(info, PROJECT_ID);
+
+        org.mockito.ArgumentCaptor<fr.siamois.domain.services.relation.RelationRuleService.RuleSpec> spec =
+                org.mockito.ArgumentCaptor.forClass(fr.siamois.domain.services.relation.RelationRuleService.RuleSpec.class);
+        verify(relationRuleService).save(eq(7L), eq(fr.siamois.domain.services.relation.RelationScope.project(3L, PROJECT_ID)),
+                spec.capture(), any());
+        assertThat(spec.getValue().mirrorByConcept()).containsExactly(java.util.Map.entry(11L, 12L));
     }
 
     private DefaultProjectDefinition.Type movementType() {
