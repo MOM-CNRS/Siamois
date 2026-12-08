@@ -622,6 +622,22 @@
                                                     <p:ajax event="itemSelect" process="@form" update="@form"/>
                                                     <p:ajax event="clear" process="@form" update="@form"/>
                                                 </p:autoComplete>
+                                                <h:panelGroup rendered="#{exportTemplateEditorBean.isPersonRule(rule)}" layout="block" styleClass="xe-field">
+                                                    <p:outputLabel for="@next" value="#{langBean.msg('exportTemplates.editor.rule.personFormat')}"/>
+                                                    <p:inputText value="#{rule.personFormat}" styleClass="mono"/>
+                                                    <small>#{langBean.msg('exportTemplates.editor.rule.personFormat.help')}</small>
+                                                </h:panelGroup>
+                                                <h:panelGroup rendered="#{exportTemplateEditorBean.isBooleanRule(rule)}" layout="block" styleClass="xe-field">
+                                                    <span class="xe-field-title">#{langBean.msg('exportTemplates.editor.rule.values')}</span>
+                                                    <div class="xe-row2">
+                                                        <span class="mono">true →</span>
+                                                        <p:inputText value="#{rule.trueValue}" placeholder="true"/>
+                                                    </div>
+                                                    <div class="xe-row2">
+                                                        <span class="mono">false →</span>
+                                                        <p:inputText value="#{rule.falseValue}" placeholder="false"/>
+                                                    </div>
+                                                </h:panelGroup>
                                                 <div class="xe-check">
                                                     <p:selectBooleanCheckbox value="#{rule.list}">
                                                         <p:ajax event="change" process="@form" update="@form"/>

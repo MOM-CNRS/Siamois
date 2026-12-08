@@ -2015,6 +2015,23 @@ public class ExportTemplateEditorBean implements Serializable {
         };
     }
 
+    /** Vrai si la règle lit une personne : son écriture se règle alors. */
+    public boolean isPersonRule(EditRule rule) {
+        return reads(rule, ExportFieldResolver.SampleKind.PERSON);
+    }
+
+    /** Vrai si la règle lit un booléen : sa table de correspondance se remplit alors. */
+    public boolean isBooleanRule(EditRule rule) {
+        return reads(rule, ExportFieldResolver.SampleKind.BOOLEAN);
+    }
+
+    private boolean reads(EditRule rule, ExportFieldResolver.SampleKind kind) {
+        String choice = rule.getFieldChoice();
+        // La nature des champs est relevée en listant les choix.
+        fieldChoices(rule);
+        return choiceKinds != null && choiceKinds.get(choice) == kind;
+    }
+
     private String describeRule(EditRule rule) {
         return switch (rule.getType()) {
             case ExportTemplateEditModel.RULE_CONSTANT -> "\"" + (rule.getConstantValue() == null ? "" : rule.getConstantValue()) + "\"";

@@ -27,7 +27,10 @@ public class ImportVocabularyLinkService {
     private static final Map<String, ConfigurableTable> TABLE_OF_SHEET = Map.of(
             ImportSchema.RECORDING_UNIT, ConfigurableTable.UE,
             ImportSchema.SPECIMEN, ConfigurableTable.MOBILIER,
-            ImportSchema.PHASE, ConfigurableTable.PHASE);
+            ImportSchema.PHASE, ConfigurableTable.PHASE,
+            ImportSchema.CONTAINER, ConfigurableTable.CONTENANT,
+            ImportSchema.DOCUMENT, ConfigurableTable.DOCUMENT,
+            ImportSchema.STUDY, ConfigurableTable.STUDY);
 
     private static final Pattern THESAURUS_IN_URL = Pattern.compile("[?&]idt=([^&#]+)");
 

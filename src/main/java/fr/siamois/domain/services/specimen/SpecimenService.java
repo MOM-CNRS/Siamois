@@ -224,7 +224,6 @@ public class SpecimenService implements ArkEntityService {
         if (managedSpecimen.getCreatedBy() == null) {
             managedSpecimen.setCreatedBy(specimen.getCreatedBy());
         }
-        managedSpecimen.setChronologicalAttribution(specimen.getChronologicalAttribution());
     }
 
     public boolean fullIdentifierAlreadyExistInAction(SpecimenDTO specimen) {
@@ -279,6 +278,8 @@ public class SpecimenService implements ArkEntityService {
         identifierGenerator.generateIdentifierIfRequired(managedSpecimen, specimenIdentifierSpec());
         synchronizeCollection(managedSpecimen.getMaterialClass(), resolveConcepts(specimen.getMaterialClass()));
         synchronizeCollection(managedSpecimen.getMaterial(), resolveConcepts(specimen.getMaterial()));
+        synchronizeCollection(managedSpecimen.getChronologicalAttribution(),
+                resolveConcepts(specimen.getChronologicalAttribution()));
 
         // Sauvegarder l'entité Specimen
         Specimen savedSpecimen = specimenRepository.save(managedSpecimen);
@@ -372,7 +373,6 @@ public class SpecimenService implements ArkEntityService {
         attachInstitutionIfPresent(source.getCreatedByInstitution(), managed::setCreatedByInstitution);
         attachConceptIfPresent(source.getType(), managed::setType);
         attachConceptIfPresent(source.getNormalizedInterpretation(), managed::setNormalizedInterpretation);
-        attachConceptIfPresent(source.getChronologicalAttribution(), managed::setChronologicalAttribution);
     }
 
     private void attachRecordingUnit(Specimen source, Specimen managed) {

@@ -91,6 +91,8 @@ Une entrée = une cellule (cible × source primaire). Au plus une entrée par co
 | Forme | Sens |
 |---|---|
 | `"field": F` (+ `"list":{"separator":" & ","sorted":true}`) | valeur d'un champ de la source `source`, éventuellement jointe ; `list` réduit un champ multi-valué en une cellule |
+| `"field": F` (+ `"values":{"true":"oui","false":"non"}`) | table de correspondance à l'export : texte lu → texte écrit ; une valeur absente de la table est écrite telle quelle |
+| `"field": F` (+ `"format":"{lastName} & {firstName}"`) | écriture d'une personne à l'export (valeur par défaut montrée) ; seuls `{firstName}` et `{lastName}` sont remplacés |
 | `"constant": "texte"` | valeur écrite telle quelle (source primaire) |
 | `"concat": {"separator":"_","labelSeparator":": ","parts":[P]}` | concaténation (source primaire) |
 

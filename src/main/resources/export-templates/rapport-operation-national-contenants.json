@@ -1,0 +1,154 @@
+{
+  "version": 3,
+  "id": "rapport-operation-national-contenants",
+  "templateVersion": "2025-10",
+  "name": "Inventaire des contenants — référentiel national",
+  "fileNamePattern": "OA{oaCode}_{dateCompact}_contenants",
+  "sources": {
+    "contenant_1": {
+      "kind": "ENTITY",
+      "entity": "CONTAINER",
+      "types": []
+    },
+    "contenant_1_project": {
+      "join": {
+        "topterm": "contenant_1",
+        "on": {
+          "local_key": "project",
+          "foreign_key": "id"
+        }
+      }
+    }
+  },
+  "root_connections": [
+    {
+      "target_root": "contenant",
+      "source_topterm": "contenant_1"
+    }
+  ],
+  "sheets": {
+    "contenant": {
+      "sortBy": [
+        "identifiant_contenant"
+      ]
+    }
+  },
+  "schema_target": {
+    "contenant.code_OA_NAT": {
+      "type": "text"
+    },
+    "contenant.identifiant_contenant": {
+      "type": "text"
+    },
+    "contenant.type-taille_contenant": {
+      "type": "text"
+    },
+    "contenant.poids_contenant": {
+      "type": "number"
+    },
+    "contenant.matiere": {
+      "type": "text"
+    },
+    "contenant.classe": {
+      "type": "text"
+    },
+    "contenant.nature_prelevement": {
+      "type": "text"
+    },
+    "contenant.categorie_documentation": {
+      "type": "text"
+    }
+  },
+  "fields": [
+    {
+      "target": "contenant.code_OA_NAT",
+      "source": "contenant_1_project",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1005"
+        }
+      }
+    },
+    {
+      "target": "contenant.identifiant_contenant",
+      "source": "contenant_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1830"
+        }
+      }
+    },
+    {
+      "target": "contenant.type-taille_contenant",
+      "source": "contenant_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1829"
+        }
+      }
+    },
+    {
+      "target": "contenant.poids_contenant",
+      "source": "contenant_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1836"
+        }
+      }
+    },
+    {
+      "target": "contenant.matiere",
+      "source": "contenant_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1398"
+        }
+      }
+    },
+    {
+      "target": "contenant.classe",
+      "source": "contenant_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1399"
+        }
+      }
+    },
+    {
+      "target": "contenant.nature_prelevement",
+      "source": "contenant_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1401"
+        }
+      }
+    },
+    {
+      "target": "contenant.categorie_documentation",
+      "source": "contenant_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1678"
+        }
+      }
+    }
+  ],
+  "target_order": [
+    "contenant.code_OA_NAT",
+    "contenant.identifiant_contenant",
+    "contenant.type-taille_contenant",
+    "contenant.poids_contenant",
+    "contenant.matiere",
+    "contenant.classe",
+    "contenant.nature_prelevement",
+    "contenant.categorie_documentation"
+  ]
+}

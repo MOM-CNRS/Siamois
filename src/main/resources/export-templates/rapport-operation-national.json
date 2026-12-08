@@ -113,12 +113,81 @@
         {
           "thesaurus": "th338",
           "id": "4291345"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "1199"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291339"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291341"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291589"
         }
       ]
     },
     "UE_1_project": {
       "join": {
         "topterm": "UE_1",
+        "on": {
+          "local_key": "project",
+          "foreign_key": "id"
+        }
+      }
+    },
+    "relation_2": {
+      "kind": "TECHNICAL",
+      "key": "RECORDING_UNIT_HIERARCHY"
+    },
+    "relation_2_child": {
+      "join": {
+        "topterm": "relation_2",
+        "on": {
+          "local_key": "child",
+          "foreign_key": "id"
+        }
+      }
+    },
+    "relation_2_child_project": {
+      "join": {
+        "topterm": "relation_2_child",
+        "on": {
+          "local_key": "project",
+          "foreign_key": "id"
+        }
+      }
+    },
+    "relation_2_parent": {
+      "join": {
+        "topterm": "relation_2",
+        "on": {
+          "local_key": "parent",
+          "foreign_key": "id"
+        }
+      }
+    },
+    "relation_3": {
+      "kind": "TECHNICAL",
+      "key": "PHASE_MEMBERSHIP"
+    },
+    "relation_3_unit": {
+      "join": {
+        "topterm": "relation_3",
+        "on": {
+          "local_key": "unit",
+          "foreign_key": "id"
+        }
+      }
+    },
+    "relation_3_unit_project": {
+      "join": {
+        "topterm": "relation_3_unit",
         "on": {
           "local_key": "project",
           "foreign_key": "id"
@@ -183,6 +252,34 @@
         {
           "thesaurus": "th338",
           "id": "1430"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "1426"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291590"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291591"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291592"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291593"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291594"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291595"
         }
       ]
     },
@@ -367,6 +464,102 @@
         {
           "thesaurus": "th338",
           "id": "1808"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "1716"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291389"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291390"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291391"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291392"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291393"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291394"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291395"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291396"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291397"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291398"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291399"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291400"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291401"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291402"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291403"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291404"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291405"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291406"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291407"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291408"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291409"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291410"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291411"
         }
       ]
     },
@@ -538,6 +731,10 @@
         {
           "thesaurus": "th338",
           "id": "1676"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4292037"
         }
       ]
     },
@@ -585,6 +782,14 @@
     {
       "target_root": "relation",
       "source_topterm": "relation_1"
+    },
+    {
+      "target_root": "relation",
+      "source_topterm": "relation_2"
+    },
+    {
+      "target_root": "relation",
+      "source_topterm": "relation_3"
     },
     {
       "target_root": "mobilier",
@@ -1048,6 +1253,11 @@
           "thesaurus": "th338",
           "id": "1015"
         }
+      },
+      "format": "{lastName} & {firstName}",
+      "list": {
+        "separator": "|",
+        "sorted": true
       }
     },
     {
@@ -1408,6 +1618,73 @@
       }
     },
     {
+      "target": "relation.code_OA_NAT",
+      "source": "relation_2_child_project",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1005"
+        }
+      }
+    },
+    {
+      "target": "relation.code_UE1",
+      "source": "relation_2_child",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1173"
+        }
+      }
+    },
+    {
+      "target": "relation.type_relation_UE",
+      "source": "relation_2",
+      "constant": "est englobée par"
+    },
+    {
+      "target": "relation.code_UE2",
+      "source": "relation_2_parent",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1173"
+        }
+      }
+    },
+    {
+      "target": "relation.code_OA_NAT",
+      "source": "relation_3_unit_project",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1005"
+        }
+      }
+    },
+    {
+      "target": "relation.code_UE1",
+      "source": "relation_3_unit",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1173"
+        }
+      }
+    },
+    {
+      "target": "relation.type_relation_UE",
+      "source": "relation_3",
+      "constant": "est englobée par"
+    },
+    {
+      "target": "relation.code_UE2",
+      "source": "relation_3",
+      "field": {
+        "column": "phaseIdentifier"
+      }
+    },
+    {
       "target": "mobilier.code_OA_NAT",
       "source": "mobilier_1_project",
       "field": {
@@ -1468,11 +1745,29 @@
     {
       "target": "mobilier.determination_objet-lot",
       "source": "mobilier_1",
-      "field": {
-        "concept": {
-          "thesaurus": "th338",
-          "id": "1400"
-        }
+      "concat": {
+        "separator": " & ",
+        "labelSeparator": ": ",
+        "parts": [
+          {
+            "source": "mobilier_1",
+            "field": {
+              "concept": {
+                "thesaurus": "th338",
+                "id": "1400"
+              }
+            }
+          },
+          {
+            "source": "mobilier_1",
+            "field": {
+              "concept": {
+                "thesaurus": "th338",
+                "id": "specimen.freedetermination"
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -1609,29 +1904,15 @@
     {
       "target": "mobilier.identifiant_parcelle",
       "source": "mobilier_1",
-      "concat": {
-        "separator": " & ",
-        "labelSeparator": ": ",
-        "parts": [
-          {
-            "source": "mobilier_1_recordingUnit_spatialUnit",
-            "field": {
-              "concept": {
-                "thesaurus": "th338",
-                "id": "4291357"
-              }
-            }
-          },
-          {
-            "source": "mobilier_1_recordingUnit_spatialUnit",
-            "field": {
-              "concept": {
-                "thesaurus": "th338",
-                "id": "4291358"
-              }
-            }
-          }
-        ]
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "specimen.parcels"
+        }
+      },
+      "list": {
+        "separator": " ; ",
+        "sorted": true
       }
     },
     {
@@ -1725,11 +2006,29 @@
     {
       "target": "VAB.determination_VAB",
       "source": "VAB_1",
-      "field": {
-        "concept": {
-          "thesaurus": "th338",
-          "id": "1400"
-        }
+      "concat": {
+        "separator": " & ",
+        "labelSeparator": ": ",
+        "parts": [
+          {
+            "source": "VAB_1",
+            "field": {
+              "concept": {
+                "thesaurus": "th338",
+                "id": "1400"
+              }
+            }
+          },
+          {
+            "source": "VAB_1",
+            "field": {
+              "concept": {
+                "thesaurus": "th338",
+                "id": "specimen.freedetermination"
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -1805,7 +2104,11 @@
           "thesaurus": "th338",
           "id": "1419"
         }
-      }
+      },
+      "values": {
+          "true": "oui",
+          "false": "non"
+        }
     },
     {
       "target": "VAB.commentaire_potentiel_etude_VAB",
@@ -1891,9 +2194,10 @@
         }
       },
       "list": {
-        "separator": " & ",
+        "separator": "|",
         "sorted": true
-      }
+      },
+      "format": "{lastName} & {firstName}"
     },
     {
       "target": "prelevement.objectif_prelevement",
@@ -2038,7 +2342,7 @@
       "field": {
         "concept": {
           "thesaurus": "th338",
-          "id": "1641"
+          "id": "study.products"
         }
       }
     },
@@ -2098,6 +2402,11 @@
           "thesaurus": "th338",
           "id": "1649"
         }
+      },
+      "format": "{lastName} & {firstName}",
+      "list": {
+        "separator": "|",
+        "sorted": true
       }
     },
     {
@@ -2204,9 +2513,10 @@
         }
       },
       "list": {
-        "separator": " & ",
+        "separator": "|",
         "sorted": true
-      }
+      },
+      "format": "{lastName} & {firstName}"
     },
     {
       "target": "documentation.contributeur_documentation",
@@ -2218,9 +2528,10 @@
         }
       },
       "list": {
-        "separator": " & ",
+        "separator": "|",
         "sorted": true
-      }
+      },
+      "format": "{lastName} & {firstName}"
     },
     {
       "target": "documentation.editeur_documentation",
@@ -2334,5 +2645,124 @@
         }
       }
     }
+  ],
+  "target_order": [
+    "OA.code_OA_NAT",
+    "OA.region_facade_maritime_OA",
+    "OA.type_OA",
+    "OA.intitule_OA",
+    "OA.organisme_rattachement_OA",
+    "OA.responsable_scientifique_OA",
+    "OA.date_debut_terrain_OA",
+    "OA.date_fin_terrain_OA",
+    "OA.chronologie_OA",
+    "OA.interpretations_concernees_OA",
+    "OA.code_document_georeferencement_OA",
+    "OA.informations_complementaires_OA",
+    "situation.code_OA_NAT",
+    "situation.identifiant_parcelle",
+    "situation.nom_commune_OA",
+    "situation.numero_INSEE_commune_OA",
+    "situation.lieu_dit_OA",
+    "situation.adresse_OA",
+    "situation.informations_complementaires_parcelle",
+    "UE.code_OA_NAT",
+    "UE.type_UE",
+    "UE.identifiant_UE",
+    "UE.nature_UE",
+    "UE.description_UE",
+    "UE.interpretation_UE",
+    "UE.Zsup_UE",
+    "UE.Zinf_UE",
+    "UE.chronologie_UE",
+    "UE.TPQ_UE",
+    "UE.TAQ_UE",
+    "UE.informations_complementaires_UE",
+    "relation.code_OA_NAT",
+    "relation.code_UE1",
+    "relation.type_relation_UE",
+    "relation.code_UE2",
+    "relation.informations_complementaires_relation",
+    "mobilier.code_OA_NAT",
+    "mobilier.identifiant_objet-lot",
+    "mobilier.objet-lot",
+    "mobilier.matiere",
+    "mobilier.classe",
+    "mobilier.determination_objet-lot",
+    "mobilier.chronologie_objet-lot",
+    "mobilier.TPQ_objet-lot",
+    "mobilier.nombre_element_objet-lot",
+    "mobilier.poids_objet-lot",
+    "mobilier.unite_poids_objet-lot",
+    "mobilier.etat_sanitaire_objet-lot",
+    "mobilier.alerte_sanitaire_objet-lot",
+    "mobilier.versement_objet-lot",
+    "mobilier.proposition_conservation_selective_objet-lot",
+    "mobilier.commentaire_proposition_conservation_selective_objet-lot",
+    "mobilier.code_UE",
+    "mobilier.interet_particulier_objet-lot",
+    "mobilier.date_decouverte_objet-lot",
+    "mobilier.identifiant_parcelle",
+    "mobilier.identifiant_contenant",
+    "mobilier.lieu_de_conservation",
+    "mobilier.informations_complementaires_objet-lot",
+    "VAB.code_OA_NAT",
+    "VAB.identifiant_VAB",
+    "VAB.code_UE",
+    "VAB.code_objet-lot",
+    "VAB.matiere",
+    "VAB.classe",
+    "VAB.determination_VAB",
+    "VAB.nombre_element_VAB",
+    "VAB.poids_VAB",
+    "VAB.unite_poids_VAB",
+    "VAB.prelevement_VAB",
+    "VAB.alerte_sanitaire_VAB",
+    "VAB.versement_VAB",
+    "VAB.potentiel_etude_VAB",
+    "VAB.commentaire_potentiel_etude_VAB",
+    "VAB.identifiant_contenant",
+    "VAB.lieu_de_conservation",
+    "VAB.informations_complementaires_VAB",
+    "prelevement.code_OA_NAT",
+    "prelevement.identifiant_prelevement",
+    "prelevement.nature_prelevement",
+    "prelevement.auteur_prelevement",
+    "prelevement.objectif_prelevement",
+    "prelevement.poids_volume_prelevement",
+    "prelevement.unite_poids_volume_prelevement",
+    "prelevement.code_element_provenance",
+    "prelevement.condition_preservation_prelevement",
+    "prelevement.date_validite_prelevement",
+    "prelevement.identifiant_contenant",
+    "prelevement.lieu_de_conservation",
+    "prelevement.informations_complementaires_prelevement",
+    "traitement.code_OA_NAT",
+    "traitement.code_element_traite",
+    "traitement.type_traitement",
+    "traitement.code_rapport",
+    "traitement.periode_traitement",
+    "traitement.lieu_traitement",
+    "traitement.nom_responsable_traitement",
+    "traitement.identifiant_lie_au_traitement",
+    "traitement.informations_complementaires_traitement",
+    "documentation.code_OA_NAT",
+    "documentation.identifiant_documentation",
+    "documentation.titre_documentation",
+    "documentation.categorie_documentation",
+    "documentation.type_documentation",
+    "documentation.nature_support_documentation",
+    "documentation.format_documentation",
+    "documentation.auteur_documentation",
+    "documentation.contributeur_documentation",
+    "documentation.editeur_documentation",
+    "documentation.date_realisation_documentation",
+    "documentation.description_legende_documentation",
+    "documentation.nombre_element_documentation",
+    "documentation.code_element_associe",
+    "documentation.identifiant_contenant",
+    "documentation.commentaire_moulage",
+    "documentation.lieu_de_conservation",
+    "documentation.informations_complementaires_documentation"
   ]
 }

@@ -201,6 +201,18 @@ public interface DocumentRepository extends CrudRepository<Document, Long>, Revi
     @Query(nativeQuery = true, value = "DELETE FROM container_document WHERE fk_container_id = :containerId")
     void deleteAllContainerDocumentLinksByContainerId(@Param("containerId") long containerId);
 
+    /** {@code [full identifier, id]} of the project's recording units: what an imported document may name. */
+    @Query("select r.fullIdentifier, r.id from RecordingUnit r where r.actionUnit.id = :projectId")
+    List<Object[]> findRecordingUnitIdentifiers(@Param("projectId") Long projectId);
+
+    /** {@code [full identifier, id]} of the project's finds. */
+    @Query("select s.fullIdentifier, s.id from Specimen s where s.actionUnit.id = :projectId")
+    List<Object[]> findSpecimenIdentifiers(@Param("projectId") Long projectId);
+
+    /** {@code [identifier, id]} of the project's phases. */
+    @Query("select p.identifier, p.id from Phase p where p.actionUnit.id = :projectId")
+    List<Object[]> findPhaseIdentifiers(@Param("projectId") Long projectId);
+
     boolean existsByActionUnitIdAndIdentifier(Long actionUnitId, String identifier);
 
     /**

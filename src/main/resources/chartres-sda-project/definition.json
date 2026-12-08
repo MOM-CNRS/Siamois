@@ -1,0 +1,212 @@
+{
+  "thesaurus": "https://thesaurus.mom.fr/?idt=th354",
+  "fields": {
+    "SIAAU.PERIODS": "1023",
+    "SIAAU.SUBJECTS": "1024",
+    "SIAD.NATURE": "1680",
+    "SIAD.TYPE": "1679",
+    "SIARU.CHRONO": "1189",
+    "SIARU.INTERPRETATION": "1183",
+    "SIARU.NATURE": "1180",
+    "SIARU.TYPE": "1172",
+    "SIAS.CAT": "1387",
+    "SIAS.CHRONO": "1404",
+    "SIAS.CLASS": "1399",
+    "SIAS.INTERPRETATION": "1400",
+    "SIAST.TYPE": "1641",
+    "SIAS.SAMPLINGNATURE": "1401"
+  },
+  "tables": [
+    {
+      "table": "UE",
+      "typeCode": "SIARU.TYPE",
+      "types": [
+        {
+          "label": "US",
+          "concept": "1199",
+          "identifierFormat": "US{NUM_UE:000}"
+        },
+        {
+          "label": "Entité archéologique",
+          "concept": "4291339",
+          "identifierFormat": "EA{NUM_UE:000}"
+        },
+        {
+          "label": "Entité spatiale",
+          "concept": "4291341",
+          "identifierFormat": "ESP{NUM_UE:000}"
+        },
+        {
+          "label": "état",
+          "concept": "4291589"
+        }
+      ]
+    },
+    {
+      "table": "MOBILIER",
+      "typeCode": "SIAS.CAT",
+      "types": [
+        {
+          "label": "Métal",
+          "concept": "1426",
+          "fields": [{"name": "Détermination libre", "description": "Détermination en texte libre, en complément de la détermination du thésaurus.", "fieldType": "TEXT", "alignedOn": "specimen.freedetermination"}],
+          "identifierFormat": "MET{NUM_MOBILIER:000}"
+        },
+        {
+          "label": "autre",
+          "concept": "4291590",
+          "fields": [{"name": "Détermination libre", "description": "Détermination en texte libre, en complément de la détermination du thésaurus.", "fieldType": "TEXT", "alignedOn": "specimen.freedetermination"}]
+        },
+        {
+          "label": "minéral",
+          "concept": "4291591",
+          "fields": [{"name": "Détermination libre", "description": "Détermination en texte libre, en complément de la détermination du thésaurus.", "fieldType": "TEXT", "alignedOn": "specimen.freedetermination"}]
+        },
+        {
+          "label": "organique",
+          "concept": "4291592",
+          "fields": [{"name": "Détermination libre", "description": "Détermination en texte libre, en complément de la détermination du thésaurus.", "fieldType": "TEXT", "alignedOn": "specimen.freedetermination"}]
+        },
+        {
+          "label": "terre crue",
+          "concept": "4291593",
+          "fields": [{"name": "Détermination libre", "description": "Détermination en texte libre, en complément de la détermination du thésaurus.", "fieldType": "TEXT", "alignedOn": "specimen.freedetermination"}]
+        },
+        {
+          "label": "terre cuite",
+          "concept": "4291594",
+          "fields": [{"name": "Détermination libre", "description": "Détermination en texte libre, en complément de la détermination du thésaurus.", "fieldType": "TEXT", "alignedOn": "specimen.freedetermination"}]
+        },
+        {
+          "label": "verrerie",
+          "concept": "4291595",
+          "fields": [{"name": "Détermination libre", "description": "Détermination en texte libre, en complément de la détermination du thésaurus.", "fieldType": "TEXT", "alignedOn": "specimen.freedetermination"}]
+        },
+        {
+          "label": "Vestige anthropobiologique (VAB)",
+          "concept": "1431",
+          "fields": [{"name": "Détermination libre", "description": "Détermination en texte libre, en complément de la détermination du thésaurus.", "fieldType": "TEXT", "alignedOn": "specimen.freedetermination"}],
+          "vocabulary": "th338"
+        },
+        {
+          "label": "Prélèvement",
+          "concept": "1432",
+          "vocabulary": "th338"
+        }
+      ]
+    },
+    {
+      "table": "DOCUMENT",
+      "typeCode": "SIAD.TYPE",
+      "types": [
+        {
+          "label": "carte",
+          "concept": "1716",
+          "identifierFormat": "CTE{NUM_DOCUMENT:0000}"
+        },
+        {
+          "label": "Coupe",
+          "concept": "4291389"
+        },
+        {
+          "label": "Coupe et plan",
+          "concept": "4291390"
+        },
+        {
+          "label": "Coupe et élévation",
+          "concept": "4291391"
+        },
+        {
+          "label": "Croquis",
+          "concept": "4291392"
+        },
+        {
+          "label": "Croquis et coupe",
+          "concept": "4291393"
+        },
+        {
+          "label": "Croquis et diagramme",
+          "concept": "4291394"
+        },
+        {
+          "label": "Diagramme",
+          "concept": "4291395"
+        },
+        {
+          "label": "Documents graphiques",
+          "concept": "4291396"
+        },
+        {
+          "label": "Dossiers d'étude",
+          "concept": "4291397"
+        },
+        {
+          "label": "Fiches d'unités stratigraphiques",
+          "concept": "4291398"
+        },
+        {
+          "label": "Figure de rapport",
+          "concept": "4291399"
+        },
+        {
+          "label": "Image",
+          "concept": "4291400"
+        },
+        {
+          "label": "Montage photos",
+          "concept": "4291401"
+        },
+        {
+          "label": "Photogrammétrie",
+          "concept": "4291402"
+        },
+        {
+          "label": "Photographie numérique",
+          "concept": "4291403"
+        },
+        {
+          "label": "Photographie numérique d’objet",
+          "concept": "4291404"
+        },
+        {
+          "label": "Plan",
+          "concept": "4291405"
+        },
+        {
+          "label": "Plan et coupe",
+          "concept": "4291406"
+        },
+        {
+          "label": "Plan et profil",
+          "concept": "4291407"
+        },
+        {
+          "label": "Plan, coupe et profil",
+          "concept": "4291408"
+        },
+        {
+          "label": "Planche d'enduits peints",
+          "concept": "4291409"
+        },
+        {
+          "label": "Schéma de restitution",
+          "concept": "4291410"
+        },
+        {
+          "label": "Tableau",
+          "concept": "4291411"
+        }
+      ]
+    },
+    {
+      "table": "STUDY",
+      "typeCode": "SIAST.TYPE",
+      "types": [
+        {
+          "label": "Traitement",
+          "concept": "4292037", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}]
+        }
+      ]
+    }
+  ]
+}

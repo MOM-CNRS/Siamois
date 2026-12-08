@@ -10,6 +10,10 @@ import org.springframework.security.concurrent.DelegatingSecurityContextRunnable
 @EnableAsync
 public class AsyncConfig {
 
+    /**
+     * The imports (ImportAsyncRunner). The caller's security context goes along with the task: what an import writes
+     * through the services of a record's page, a relation for one, is checked against the person importing.
+     */
     @Bean
     public ThreadPoolTaskExecutor importTaskExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
@@ -17,6 +21,7 @@ public class AsyncConfig {
         executor.setMaxPoolSize(10);
         executor.setQueueCapacity(50);
         executor.setThreadNamePrefix("import-");
+        executor.setTaskDecorator(DelegatingSecurityContextRunnable::new);
         executor.initialize();
         return executor;
     }

@@ -29,7 +29,19 @@ public class SeedCounts implements Serializable {
         return byTable.getOrDefault(tableId, ZERO);
     }
 
+    /** What the import left out without failing. */
+    private final java.util.ArrayList<String> warnings = new java.util.ArrayList<>();
+
+    public void addWarning(String warning) {
+        warnings.add(warning);
+    }
+
+    public java.util.List<String> getWarnings() {
+        return java.util.List.copyOf(warnings);
+    }
+
     public void reset() {
+        warnings.clear();
         byTable.clear();
     }
 }

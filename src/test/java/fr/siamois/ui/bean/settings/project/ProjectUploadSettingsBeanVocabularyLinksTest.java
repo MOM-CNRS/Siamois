@@ -38,7 +38,7 @@ class ProjectUploadSettingsBeanVocabularyLinksTest {
 
     @BeforeEach
     void setUp() {
-        bean = new ProjectUploadSettingsBean(importService, seeder, asyncRunner, linkService, mock(ImportTemplateCatalog.class), mock(SessionSettingsBean.class), mock(ImportTemplateService.class));
+        bean = new ProjectUploadSettingsBean(importService, seeder, asyncRunner, linkService, mock(ImportTemplateCatalog.class), mock(SessionSettingsBean.class), null, null, null, mock(ImportTemplateService.class));
         project = new ActionUnitDTO();
         project.setId(5L);
         bean.setProject(project);

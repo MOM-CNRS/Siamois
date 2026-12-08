@@ -76,7 +76,9 @@ public class ExportEngine {
         static final RawText EMPTY = new RawText("");
     }
 
-    private record RawValues(List<Object> values, @Nullable ListOptions list) implements Raw {
+    private record RawValues(List<Object> values, @Nullable ListOptions list,
+                             @Nullable String format,
+                             Map<String, String> mapping) implements Raw {
     }
 
     private record RawPart(@Nullable String label, @Nullable String literal, List<Object> values) {
@@ -187,7 +189,7 @@ public class ExportEngine {
         }
         if (rule.get() instanceof DirectRule direct) {
             List<List<Object>> values = fieldValues(where, direct.field(), direct.path());
-            return values.stream().map(v -> (Raw) new RawValues(v, direct.list())).toList();
+            return values.stream().map(v -> (Raw) new RawValues(v, direct.list(), direct.format(), direct.values())).toList();
         }
         ConcatRule concat = (ConcatRule) rule.get();
         List<List<List<Object>>> partValues = concat.parts().stream()
@@ -376,7 +378,7 @@ public class ExportEngine {
             return t.text();
         }
         if (raw instanceof RawValues v) {
-            return join(strings(v.values(), column.output(), formatter, sheet, column, warnings), v.list());
+            return join(strings(v.values(), v.format(), v.mapping(), formatter, new Cell(sheet, column, warnings)), v.list());
         }
         RawConcat concat = (RawConcat) raw;
         List<String> pieces = new ArrayList<>();
@@ -386,7 +388,7 @@ public class ExportEngine {
                 pieces.add(part.literal());
                 continue;
             }
-            String value = join(strings(part.values(), column.output(), formatter, sheet, column, warnings), null);
+            String value = join(strings(part.values(), null, Map.of(), formatter, new Cell(sheet, column, warnings)), null);
             if (!value.isEmpty()) {
                 anyField = true;
                 pieces.add(part.label() == null || part.label().isEmpty() ? value : part.label() + concat.labelSeparator() + value);
@@ -395,13 +397,17 @@ public class ExportEngine {
         return anyField ? String.join(concat.separator(), pieces) : "";
     }
 
-    private static List<String> strings(List<Object> values, OutputType output, ExportValueFormatter formatter,
-                                        Sheet sheet, Column column, List<ExportWarning> warnings) {
+    /** Where a value is being written, and where to say it cannot be. */
+    private record Cell(Sheet sheet, Column column, List<ExportWarning> warnings) {
+    }
+
+    private static List<String> strings(List<Object> values, @Nullable String format, Map<String, String> mapping,
+                                        ExportValueFormatter formatter, Cell cell) {
         List<String> out = new ArrayList<>();
         for (Object value : values) {
-            Optional<String> text = formatter.format(value, output);
+            Optional<String> text = formatter.format(value, cell.column().output(), format, mapping);
             if (text.isEmpty()) {
-                warnings.add(new ExportWarning(ExportWarning.Code.UNSUPPORTED_VALUE, sheet.name(), column.header(),
+                cell.warnings().add(new ExportWarning(ExportWarning.Code.UNSUPPORTED_VALUE, cell.sheet().name(), cell.column().header(),
                         value.getClass().getSimpleName()));
             } else if (!text.get().isBlank()) {
                 out.add(text.get());

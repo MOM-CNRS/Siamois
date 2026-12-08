@@ -30,9 +30,11 @@ public class DefaultProjectDefinition {
      * A field added to a type, besides the thesaurus' vocabulary fields: an additional field (no column in the database).
      *
      * @param concept the identifier of the field's concept in the thesaurus, only to make the definition traceable
+     * @param alignedOn the concept of the default thesaurus the created field is given, by which import and export
+     *                  templates name it (null for none)
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ExtraField(String name, String description, FieldType fieldType, String concept) {
+    public record ExtraField(String name, String description, FieldType fieldType, String concept, String alignedOn) {
         public ExtraField {
             fieldType = fieldType == null ? FieldType.TEXT : fieldType;
         }
@@ -53,6 +55,7 @@ public class DefaultProjectDefinition {
     }
 
     /**
+     * @param vocabulary       the thesaurus holding the type's concept (th338…) when it is not the one of the table's types
      * @param label            the type's name in the thesaurus, only to make the definition readable
      * @param concept          the identifier of the type's concept in the thesaurus
      * @param identifierFormat the format of the identifiers of this type's records, null for the table's default
@@ -63,7 +66,7 @@ public class DefaultProjectDefinition {
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Type(String label, String concept, String identifierFormat, Map<String, String> defaults,
-                       List<ExtraField> fields, List<RelationField> relations) {
+                       List<ExtraField> fields, List<RelationField> relations, String vocabulary) {
         public Type {
             defaults = defaults == null ? Map.of() : defaults;
             fields = fields == null ? List.of() : fields;
@@ -71,7 +74,7 @@ public class DefaultProjectDefinition {
         }
 
         public Type(String label, String concept, String identifierFormat, Map<String, String> defaults) {
-            this(label, concept, identifierFormat, defaults, List.of(), List.of());
+            this(label, concept, identifierFormat, defaults, List.of(), List.of(), null);
         }
     }
 
@@ -80,8 +83,22 @@ public class DefaultProjectDefinition {
     public record Table(ConfigurableTable table, String typeCode, List<Type> types) {
     }
 
+    /**
+     * A qualifier of the stratigraphic order and its mirror, each by its identifier in the thesaurus.
+     *
+     * @param qualifier as the posterior unit reads it
+     * @param mirror    as the anterior unit reads it
+     * @param label     only to make the definition readable
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record Content(String thesaurus, List<Table> tables) {
+    public record MirrorPair(String qualifier, String mirror, String label) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record Content(String thesaurus, List<Table> tables, List<MirrorPair> stratigraphyMirrors) {
+        private Content {
+            stratigraphyMirrors = stratigraphyMirrors == null ? List.of() : stratigraphyMirrors;
+        }
     }
 
     private final Content content;
@@ -120,5 +137,10 @@ public class DefaultProjectDefinition {
 
     public List<Table> tables() {
         return content.tables();
+    }
+
+    /** The pairs a new project adds to the rules of the stratigraphic order. */
+    public List<MirrorPair> stratigraphyMirrors() {
+        return content.stratigraphyMirrors();
     }
 }

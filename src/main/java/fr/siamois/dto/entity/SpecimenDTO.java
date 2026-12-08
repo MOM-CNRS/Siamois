@@ -32,7 +32,7 @@ public class SpecimenDTO extends AbstractEntityDTO {
     private Set<ConceptDTO> material;
     private Set<ConceptDTO> materialClass;
     private ConceptDTO normalizedInterpretation;
-    private ConceptDTO chronologicalAttribution;
+    private Set<ConceptDTO> chronologicalAttribution;
     private String description;
     private String comments;
     private Integer taq;
@@ -77,7 +77,7 @@ public class SpecimenDTO extends AbstractEntityDTO {
         material = original.getMaterial() == null ? null : new HashSet<>(original.getMaterial());
         materialClass = original.getMaterialClass() == null ? null : new HashSet<>(original.getMaterialClass());
         normalizedInterpretation = original.getNormalizedInterpretation();
-        chronologicalAttribution = original.getChronologicalAttribution();
+        chronologicalAttribution = original.getChronologicalAttribution() == null ? null : new HashSet<>(original.getChronologicalAttribution());
         description = original.getDescription();
         comments = original.getComments();
         taq = original.getTaq();

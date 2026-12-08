@@ -22,7 +22,12 @@ public enum ExportTechnicalSource {
     /** Lien de hiérarchie entre deux unités d'enregistrement du projet. */
     RECORDING_UNIT_HIERARCHY(
             Map.of("parent", ExportSubject.RECORDING_UNIT, "child", ExportSubject.RECORDING_UNIT),
-            Set.of());
+            Set.of()),
+
+    /** Rattachement d'une unité d'enregistrement du projet à une phase. */
+    PHASE_MEMBERSHIP(
+            Map.of("unit", ExportSubject.RECORDING_UNIT),
+            Set.of("phaseIdentifier"));
 
     private final Map<String, ExportSubject> ends;
     private final Set<String> values;

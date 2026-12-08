@@ -118,10 +118,49 @@ public class ExportTemplateEditModel implements Serializable {
         private boolean list;
         private String listSeparator = DEFAULT_LIST_SEPARATOR;
         private boolean listSorted;
+        /** Réglages que l'éditeur ne montre pas : conservés tels quels à l'enregistrement. */
+        private SplitOptions split;
+        private String unit;
+        private String format;
+        /** Table de correspondance : texte lu → texte écrit. */
+        private java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
         private String constantValue = "";
         private List<EditPart> parts = new ArrayList<>();
         private String separator = "";
         private String labelSeparator = DEFAULT_LABEL_SEPARATOR;
+
+        public String getPersonFormat() {
+            return format == null ? DirectRule.DEFAULT_PERSON_FORMAT : format;
+        }
+
+        /** Vide ou égal au défaut : rien à écrire dans le modèle. */
+        public void setPersonFormat(String pattern) {
+            format = pattern == null || pattern.isBlank() || DirectRule.DEFAULT_PERSON_FORMAT.equals(pattern) ? null : pattern;
+        }
+
+        public String getTrueValue() {
+            return values.get("true");
+        }
+
+        public void setTrueValue(String text) {
+            setValue("true", text);
+        }
+
+        public String getFalseValue() {
+            return values.get("false");
+        }
+
+        public void setFalseValue(String text) {
+            setValue("false", text);
+        }
+
+        private void setValue(String read, String written) {
+            if (written == null || written.isBlank()) {
+                values.remove(read);
+            } else {
+                values.put(read, written);
+            }
+        }
 
         public String getFieldChoice() {
             return choiceOf(path, field);
@@ -233,6 +272,10 @@ public class ExportTemplateEditModel implements Serializable {
         EditRule e = new EditRule();
         rule.sources().forEach(i -> e.sources.add(String.valueOf(i)));
         if (rule instanceof DirectRule r) {
+            e.split = r.split();
+            e.unit = r.unit();
+            e.format = r.format();
+            e.values = new java.util.LinkedHashMap<>(r.values());
             e.type = RULE_DIRECT;
             e.field = fieldFrom(r.field());
             e.path = String.join(",", r.path());
@@ -409,7 +452,8 @@ public class ExportTemplateEditModel implements Serializable {
             case RULE_CONCAT -> new ConcatRule(sources, r.parts.stream().map(ExportTemplateEditModel::partTo).toList(),
                     r.separator == null ? "" : r.separator,
                     r.labelSeparator == null ? DEFAULT_LABEL_SEPARATOR : r.labelSeparator);
-            default -> new DirectRule(sources, fieldTo(r.field), pathOf(r.path), listOptionsOf(r));
+            default -> new DirectRule(sources, fieldTo(r.field), pathOf(r.path), listOptionsOf(r),
+                    r.split, r.unit, r.format, java.util.Map.copyOf(r.values));
         };
     }
 
@@ -449,6 +493,10 @@ public class ExportTemplateEditModel implements Serializable {
         c.setList(rule.isList());
         c.setListSeparator(rule.getListSeparator());
         c.setListSorted(rule.isListSorted());
+        c.setSplit(rule.getSplit());
+        c.setUnit(rule.getUnit());
+        c.setFormat(rule.getFormat());
+        c.setValues(new java.util.LinkedHashMap<>(rule.getValues()));
         c.setConstantValue(rule.getConstantValue());
         c.setSeparator(rule.getSeparator());
         c.setLabelSeparator(rule.getLabelSeparator());

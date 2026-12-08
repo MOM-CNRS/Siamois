@@ -685,7 +685,8 @@ public class ProjectApiService {
         if (templateId == null || templateId.isBlank() || ProjectTemplate.EMPTY_ID.equals(templateId)) {
             return null;
         }
-        if (ProjectTemplate.DEFAULT_ID.equals(templateId) || ProjectTemplate.KITION_ID.equals(templateId)) {
+        if (ProjectTemplate.DEFAULT_ID.equals(templateId) || ProjectTemplate.KITION_ID.equals(templateId)
+                || ProjectTemplate.CHARTRES_SDA_ID.equals(templateId)) {
             return templateId;
         }
         if (ProjectTemplate.COLLECTION_ID.equals(templateId)) {
@@ -721,6 +722,7 @@ public class ProjectApiService {
         templates.add(new ProjectTemplate(ProjectTemplate.DEFAULT_ID, "", ProjectTemplate.Kind.DEFAULT));
         templates.add(new ProjectTemplate(ProjectTemplate.EMPTY_ID, "", ProjectTemplate.Kind.EMPTY));
         templates.add(new ProjectTemplate(ProjectTemplate.KITION_ID, "Kition-Pervolia", ProjectTemplate.Kind.KITION));
+        templates.add(new ProjectTemplate(ProjectTemplate.CHARTRES_SDA_ID, "Chartres - SDA", ProjectTemplate.Kind.CHARTRES_SDA));
         if (collectionTemplateEnabled) {
             templates.add(new ProjectTemplate(ProjectTemplate.COLLECTION_ID, "Musée et collection", ProjectTemplate.Kind.COLLECTION));
         }

@@ -195,9 +195,12 @@ public class Specimen extends TraceableEntity implements ArkEntity {
     @Column(name = "other_identifier")
     protected String otherIdentifier;
 
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "fk_chronological_attribution")
-    protected Concept chronologicalAttribution;
+    @ManyToMany
+    @JoinTable(
+            name = "specimen_chronology",
+            joinColumns = @JoinColumn(name = "fk_specimen_id"),
+            inverseJoinColumns = @JoinColumn(name = "fk_concept_id"))
+    private Set<Concept> chronologicalAttribution = new HashSet<>();
 
     @Column(name = "number_of_element")
     protected Integer numberOfElements;
@@ -211,6 +214,13 @@ public class Specimen extends TraceableEntity implements ArkEntity {
     @jakarta.persistence.Transient
     @JsonIgnore
     private Set<Container> containers = new HashSet<>();
+
+    /** The parcels the find comes from, on relation_link: only filled by the export, which reads them. */
+    @jakarta.persistence.Transient
+    @JsonIgnore
+    @lombok.ToString.Exclude
+    @lombok.EqualsAndHashCode.Exclude
+    private Set<fr.siamois.domain.models.spatialunit.SpatialUnit> parcels = new HashSet<>();
 
     /** The phases of the find, on relation_link (docs/modele-relations.md, §7): filled by the service, never mapped. */
     @jakarta.persistence.Transient

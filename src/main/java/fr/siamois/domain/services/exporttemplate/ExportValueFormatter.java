@@ -4,6 +4,7 @@ import fr.siamois.domain.models.actionunit.ActionUnit;
 import fr.siamois.domain.models.auth.Person;
 import fr.siamois.domain.models.container.Container;
 import fr.siamois.domain.models.document.Document;
+import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.DirectRule;
 import fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.OutputType;
 import fr.siamois.domain.models.form.measurement.MeasurementAnswer;
 import fr.siamois.domain.models.phase.Phase;
@@ -19,6 +20,7 @@ import java.math.BigDecimal;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -36,6 +38,18 @@ final class ExportValueFormatter {
         this.conceptLabels = conceptLabels;
     }
 
+    /**
+     * La valeur écrite comme le demande le modèle : une personne selon {@code format}, puis le texte remplacé
+     * par sa correspondance dans {@code values} s'il en a une.
+     */
+    Optional<String> format(@Nullable Object value, OutputType output, @Nullable String format,
+                            Map<String, String> values) {
+        Optional<String> text = value instanceof Person p && format != null && !format.isBlank()
+                ? Optional.of(person(p, format))
+                : format(value, output);
+        return text.map(t -> values.getOrDefault(t, t));
+    }
+
     /** @return le texte de la valeur, ou vide si son type n'est pas pris en charge */
     Optional<String> format(@Nullable Object value, OutputType output) {
         if (value == null) {
@@ -46,10 +60,16 @@ final class ExportValueFormatter {
         if (value instanceof Number n) return Optional.of(plain(n));
         if (value instanceof MeasurementAnswer m) return Optional.of(measurement(m));
         if (value instanceof Concept c) return Optional.of(conceptLabel(c));
-        if (value instanceof Person p) return Optional.of(p.displayName());
+        if (value instanceof Person p) return Optional.of(person(p, DirectRule.DEFAULT_PERSON_FORMAT));
         if (value instanceof Geometry g) return Optional.of(g.toText());
         Optional<String> entity = entityName(value);
         return entity.isPresent() ? entity : temporal(value, output);
+    }
+
+    /** Seuls {@code {firstName}} et {@code {lastName}} sont remplacés ; le reste du gabarit est écrit tel quel. */
+    private static String person(Person person, String pattern) {
+        return pattern.replace("{firstName}", Objects.toString(person.getName(), ""))
+                .replace("{lastName}", Objects.toString(person.getLastname(), ""));
     }
 
     /** Valeur telle que saisie : elle va avec l'unité saisie (propriété « unit »). */

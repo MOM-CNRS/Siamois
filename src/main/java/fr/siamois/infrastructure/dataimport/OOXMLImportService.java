@@ -1,5 +1,21 @@
 package fr.siamois.infrastructure.dataimport;
 
+import java.util.function.Function;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
+import fr.siamois.ui.table.definitions.SystemFieldCatalog;
+import fr.siamois.dto.entity.vocabulary.ConceptDTO;
+import fr.siamois.domain.services.vocabulary.FieldConfigurationService;
+import fr.siamois.domain.models.settings.tableconfig.ConfigurableTable;
+import fr.siamois.domain.models.form.customfield.vocabulary.CustomFieldConceptFromFieldCode;
+import fr.siamois.domain.models.form.customfield.vocabulary.CustomFieldConcept;
+import fr.siamois.infrastructure.database.initializer.seeder.ProjectFieldValues;
+import fr.siamois.domain.models.study.Study;
+import java.time.LocalDate;
+import java.time.Month;
+import fr.siamois.domain.models.document.Document;
+import fr.siamois.domain.models.container.Container;
 import fr.siamois.domain.models.misc.ImportProgress;
 import fr.siamois.domain.models.phase.Phase;
 import fr.siamois.domain.models.recordingunit.RecordingUnit;
@@ -32,10 +48,29 @@ import static fr.siamois.infrastructure.dataimport.ImportSchema.*;
 @RequiredArgsConstructor
 public class OOXMLImportService {
 
+    private static final Map<String, CustomFieldConcept> VOCABULARY_FIELDS = vocabularyFields();
+    private static final Set<String> TYPE_FIELD_CODES = ConfigurableTable.projectScopedTables().stream()
+            .map(ConfigurableTable::getFieldCode)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+
+    private final ThreadLocal<Long> importedProject = new ThreadLocal<>();
+    /** The type of the line being read, once its term is found: a type may have lists of its own. */
+    private final ThreadLocal<Long> lineType = new ThreadLocal<>();
+
+    private FieldConfigurationService fieldConfigurationService;
+
+    /** Absent from the unit tests of the parsers, which then resolve labels without the project's lists. */
+    @Autowired(required = false)
+    void setFieldConfigurationService(FieldConfigurationService fieldConfigurationService) {
+        this.fieldConfigurationService = fieldConfigurationService;
+    }
+
     private static final String HEADER_READ_ERROR_PREFIX = "Erreur lecture en-tête: ";
     public static final String PARENT = "parent";
     public static final String ENFANT = "enfant";
     public static final String TYPE_LABEL1 = "type label";
+    private static final String COMMENT = "commentaire";
 
     private final ConceptService conceptService;
 
@@ -80,7 +115,7 @@ public class OOXMLImportService {
         enriched.values().stream().flatMap(List::stream).distinct()
                 .forEach(sheetName -> enrichAliasesForSheet(workbook, sheetName, sheetToTableId, base, enrichedAliases));
 
-        return new SheetMetadata(enriched, enrichedAliases);
+        return new SheetMetadata(enriched, enrichedAliases, false, base.sheetTypes(), base.rules());
     }
 
     /**
@@ -97,7 +132,11 @@ public class OOXMLImportService {
         Map<String, Map<String, String>> aliases = new LinkedHashMap<>();
         meta.columnAliases().forEach((name, columns) ->
                 aliases.computeIfAbsent(actual.apply(name), k -> new LinkedHashMap<>()).putAll(columns));
-        return new SheetMetadata(tableToSheets, aliases);
+        Map<String, String> types = new LinkedHashMap<>();
+        meta.sheetTypes().forEach((name, type) -> types.put(actual.apply(name), type));
+        Map<String, ColumnRules> rules = new LinkedHashMap<>();
+        meta.rules().forEach((name, sheetRules) -> rules.put(actual.apply(name), sheetRules));
+        return new SheetMetadata(tableToSheets, aliases, false, types, rules);
     }
 
     private void enrichAliasesForSheet(Workbook workbook, String sheetName, Map<String, String> sheetToTableId,
@@ -150,6 +189,7 @@ public class OOXMLImportService {
     private SheetMetadata readMetadataSheet(Sheet metaSheet) {
         Map<String, LinkedHashSet<String>> tableToSheetsTemp = new LinkedHashMap<>();
         Map<String, Map<String, String>> columnAliases = new HashMap<>();
+        Map<String, String> sheetTypes = new HashMap<>();
 
         Row header = metaSheet.getRow(0);
         if (header == null) return new SheetMetadata(Map.of(), columnAliases);
@@ -163,14 +203,31 @@ public class OOXMLImportService {
         // Mapping of the sheet names if no cols defined
         if (sheetIdCol == null || sheetNameCol == null) return new SheetMetadata(Map.of(), columnAliases);
 
+        Integer valueCol = colIndex.get(normalize(ImportSchema.META_VALUE));
         for (int r = 1; r <= metaSheet.getLastRowNum(); r++) {
+            registerMetaType(metaSheet.getRow(r), sheetIdCol, sheetNameCol, canonicalCol, valueCol, sheetTypes);
             registerMetaRow(metaSheet.getRow(r), sheetIdCol, sheetNameCol, aliasCol, canonicalCol,
                     tableToSheetsTemp, columnAliases);
         }
 
         Map<String, List<String>> tableToSheets = new LinkedHashMap<>();
         tableToSheetsTemp.forEach((k, v) -> tableToSheets.put(k, new ArrayList<>(v)));
-        return new SheetMetadata(tableToSheets, columnAliases);
+        return new SheetMetadata(tableToSheets, columnAliases, false, sheetTypes);
+    }
+
+    /** A line with a fixed value for the type of a table: every row of the sheet without a type gets it. */
+    private void registerMetaType(Row row, int sheetIdCol, int sheetNameCol, Integer canonicalCol, Integer valueCol,
+                                  Map<String, String> sheetTypes) {
+        if (row == null || canonicalCol == null || valueCol == null) return;
+        String id = getStringCellOrNull(row, sheetIdCol);
+        String name = getStringCellOrNull(row, sheetNameCol);
+        String field = getStringCellOrNull(row, canonicalCol);
+        String value = getStringCellOrNull(row, valueCol);
+        if (id == null || name == null || field == null || value == null || value.isBlank()) return;
+        String tableId = tableIdOf(id);
+        if (columnKey(tableId, field.trim()).equals(ImportSchema.typeKeyOf(tableId))) {
+            sheetTypes.put(name.trim(), value.trim());
+        }
     }
 
     /** A column of the mapping sheet, under its readable header or under the technical one it had before. */
@@ -220,9 +277,15 @@ public class OOXMLImportService {
     public ImportResult importFromExcel(InputStream is, ImportScope scope, ActionUnitDTO actionUnitDTO, ImportProgress progress,
                                         @Nullable SheetMetadata imposedMeta) throws IOException {
         progress.start(ImportProgress.Phase.OPENING, 0);
+        // terms are looked for in the lists of the project imported into
+        importedProject.set(actionUnitDTO == null ? null : actionUnitDTO.getId());
         try (Workbook workbook = WorkbookFactory.create(is)) {
 
-            SheetMetadata meta = readSheetMetadata(workbook, imposedMeta);
+            SheetMetadata chosen = readSheetMetadata(workbook, imposedMeta);
+            // read before the sheet types are written into the workbook, which may add a column
+            Map<String, List<String>> allSheetColumns = collectAllSheetColumns(workbook);
+            SheetMetadata meta = ColumnRuleApplier.apply(workbook, chosen);
+            SheetTypeFiller.fill(workbook, meta);
             List<ImportError> errors = new ArrayList<>();
 
             List<Sheet> institutionSheets  = scope == ImportScope.ALL ? getSheetsForTable(workbook, meta, INSTITUTION) : List.of();
@@ -232,6 +295,9 @@ public class OOXMLImportService {
             List<Sheet> recordingUnitSheets = getSheetsForTable(workbook, meta, "recording_unit");
             List<Sheet> specimenSheets     = getSheetsForTable(workbook, meta, "specimen");
             List<Sheet> phaseSheets        = getSheetsForTable(workbook, meta, "phase");
+            List<Sheet> containerSheets    = getSheetsForTable(workbook, meta, ImportSchema.CONTAINER);
+            List<Sheet> documentSheets     = getSheetsForTable(workbook, meta, ImportSchema.DOCUMENT);
+            List<Sheet> studySheets        = getSheetsForTable(workbook, meta, ImportSchema.STUDY);
             List<Sheet> recordingRelSheets = getSheetsForTable(workbook, meta, "recordingRel");
             List<Sheet> stratiRelSheets    = getSheetsForTable(workbook, meta, "stratiRel");
             List<Sheet> spatialUnitRelSheets = getSheetsForTable(workbook, meta, SPATIAL_UNIT_REL);
@@ -242,7 +308,7 @@ public class OOXMLImportService {
             int spatialUnitRows = sumDataRows(spatialUnitSheets);
             int recordingUnitRows = sumDataRows(recordingUnitSheets);
             int specimenRows = sumDataRows(specimenSheets);
-            int phaseRows = sumDataRows(phaseSheets);
+            int phaseRows = sumDataRows(phaseSheets) + sumDataRows(containerSheets) + sumDataRows(documentSheets) + sumDataRows(studySheets);
             int recordingRelRows = sumDataRows(recordingRelSheets);
             int stratiRelRows = sumDataRows(stratiRelSheets);
             int spatialUnitRelRows = sumDataRows(spatialUnitRelSheets);
@@ -270,12 +336,29 @@ public class OOXMLImportService {
             List<SpatialUnitRelSeeder.SpatialUnitRelDTO>                      spatialUnitRels = parseSpatialUnitRels(spatialUnitRelSheets, meta, errors, progress);
             spatialUnitRels.addAll(0, spatialUnitChildRels);
 
+            List<StudySeeder.StudySpecs> studies = parseStudies(studySheets, actionUnitDTO, meta, errors, progress);
+            Map<Integer, String> studyIdentifiers = new HashMap<>();
+            studies.forEach(study -> studyIdentifiers.put(study.excelRowNumber(), study.identifier()));
+            List<ProjectFieldValues> fieldValues = new ArrayList<>();
+            fieldValues.addAll(parseFieldValues(getSheetsForTable(workbook, meta, ImportSchema.CURRENT_PROJECT),
+                    ImportSchema.CURRENT_PROJECT, meta, Map.of()));
+            fieldValues.addAll(parseFieldValues(recordingUnitSheets, ImportSchema.RECORDING_UNIT, meta, Map.of()));
+            fieldValues.addAll(parseFieldValues(specimenSheets, ImportSchema.SPECIMEN, meta, Map.of()));
+            fieldValues.addAll(parseFieldValues(phaseSheets, ImportSchema.PHASE, meta, Map.of()));
+            fieldValues.addAll(parseFieldValues(containerSheets, ImportSchema.CONTAINER, meta, Map.of()));
+            fieldValues.addAll(parseFieldValues(documentSheets, ImportSchema.DOCUMENT, meta, Map.of()));
+            fieldValues.addAll(parseFieldValues(studySheets, ImportSchema.STUDY, meta, studyIdentifiers));
+
             ImportSpecs specs = new ImportSpecs(institutions, persons, spatialUnits, actionUnits,
-                    recordingUnits, specimenSpecs, phaseSpecs, recordingRels, stratiRels, spatialUnitRels);
+                    recordingUnits, specimenSpecs, phaseSpecs, recordingRels, stratiRels, spatialUnitRels,
+                    parseContainers(containerSheets, actionUnitDTO, meta, errors, progress),
+                    parseDocuments(documentSheets, actionUnitDTO, meta, errors, progress),
+                    studies, fieldValues);
 
-            Map<String, List<String>> allSheetColumns = collectAllSheetColumns(workbook);
-
-            return new ImportResult(specs, errors, meta, allSheetColumns, workbook.getSheet(META_SHEET) != null);
+            return new ImportResult(specs, errors, chosen, allSheetColumns, workbook.getSheet(META_SHEET) != null);
+        } finally {
+            importedProject.remove();
+            lineType.remove();
         }
     }
 
@@ -701,7 +784,7 @@ public class OOXMLImportService {
 
         List<String> phaseIdentifiers = parsePersonList(getStringCellOrNull(row, cols, "phases"));
 
-        String comments = getStringCellOrNull(row, cols, "commentaire");
+        String comments = getStringCellOrNull(row, cols, COMMENT);
         Integer taq = getIntegerCellOrNull(row, cols, "taq");
         Integer tpq = getIntegerCellOrNull(row, cols, "tpq");
 
@@ -713,7 +796,7 @@ public class OOXMLImportService {
                 RecordingUnit.EROSION_ORIENTATION_FIELD_CODE, institutionDbId);
         ConceptSeeder.ConceptKey erosionProfile = conceptKeyFromColumnOrLabel(row, cols, "erosion profil uri", "erosion profil label",
                 RecordingUnit.EROSION_PROFILE_FIELD_CODE, institutionDbId);
-        ConceptSeeder.ConceptKey chronologicalAttribution = conceptKeyFromColumnOrLabel(row, cols, "chronologie uri", "chronologie label",
+        Set<ConceptSeeder.ConceptKey> chronologicalAttribution = conceptKeySetFromUriAndLabelColumns(row, cols, "chronologie uri", "chronologie label",
                 RecordingUnit.CHRONOLOGICAL_ATTRIBUTION_FIELD_CODE, institutionDbId);
 
         return Optional.of(new RecordingUnitSeeder.RecordingUnitSpecs(
@@ -815,21 +898,22 @@ public class OOXMLImportService {
         String auteurFiche   = getStringCellOrNull(row, cols, "auteur fiche email");
         List<String> authors = (auteurFiche == null || auteurFiche.isBlank()) ? List.of() : List.of(auteurFiche.trim());
 
-        ConceptSeeder.ConceptKey material = conceptKeyFromColumnOrLabelWithLegacy(row, cols, "matiere uri", "matiere", "matiere label",
-                Specimen.MATIERE_FIELD, institutionDbId);
         ConceptSeeder.ConceptKey category = conceptKeyFromColumnOrLabelWithLegacy(row, cols, "categorie uri", "categorie", "categorie label",
                 Specimen.TYPE_FIELD, institutionDbId);
+        Set<ConceptSeeder.ConceptKey> material = conceptKeySetFromUriAndLabelColumns(row, cols,
+                cols.containsKey("matiere uri") ? "matiere uri" : "matiere", "matiere label",
+                Specimen.MATIERE_FIELD, institutionDbId);
         ConceptSeeder.ConceptKey interpretation = conceptKeyFromColumnOrLabelWithLegacy(row, cols, "designation uri", "designation", "designation label",
                 Specimen.INTERPRETATION_FIELD, institutionDbId);
-        ConceptSeeder.ConceptKey chronologicalAttribution = conceptKeyFromColumnOrLabel(row, cols, "chronologie uri", "chronologie label",
+        Set<ConceptSeeder.ConceptKey> chronologicalAttribution = conceptKeySetFromUriAndLabelColumns(row, cols, "chronologie uri", "chronologie label",
                 Specimen.CHRONOLOGICAL_ATTRIBUTION_FIELD, institutionDbId);
         ConceptSeeder.ConceptKey sanitaryState = conceptKeyFromColumnOrLabel(row, cols, "etat sanitaire uri", "etat sanitaire label",
                 Specimen.SANITARY_STATE_FIELD, institutionDbId);
-        ConceptSeeder.ConceptKey materialClass = conceptKeyFromColumnOrLabel(row, cols, "classe matiere uri", "classe matiere label",
+        Set<ConceptSeeder.ConceptKey> materialClass = conceptKeySetFromUriAndLabelColumns(row, cols, "classe matiere uri", "classe matiere label",
                 Specimen.CLASS_FIELD, institutionDbId);
 
         String description = getStringCellOrNull(row, cols, DESCRIPTION);
-        String comments = getStringCellOrNull(row, cols, "commentaire");
+        String comments = getStringCellOrNull(row, cols, COMMENT);
         String isolationNumber = getStringCellOrNull(row, cols, "numero isolat");
         Integer taq = getIntegerCellOrNull(row, cols, "taq");
         Integer tpq = getIntegerCellOrNull(row, cols, "tpq");
@@ -860,7 +944,9 @@ public class OOXMLImportService {
                 collectionDate,
                 sanitaryState,
                 materialClass,
-                row.getRowNum() + 1
+                row.getRowNum() + 1,
+                parseContainerList(getStringCellOrNull(row, cols, ImportSchema.KEY_CONTAINERS)),
+                parsePersonNames(getStringCellOrNull(row, cols, "collecteurs noms"))
         ));
     }
 
@@ -914,6 +1000,250 @@ public class OOXMLImportService {
             }
         }
         return result;
+    }
+
+    public List<ContainerSeeder.ContainerSpecs> parseContainers(List<Sheet> sheets, ActionUnitDTO actionUnit, SheetMetadata meta,
+                                                                List<ImportError> errors, ImportProgress progress) {
+        List<ContainerSeeder.ContainerSpecs> result = new ArrayList<>();
+        Long institutionDbId = actionUnit != null ? actionUnit.getCreatedByInstitution().getId() : null;
+        for (Sheet sheet : sheets) {
+            try {
+                Map<String, Integer> cols = indexRequiredColumns(sheet, meta, IDENTIFIANT);
+                if (cols == null) continue;
+                forEachDataRow(sheet, errors, progress, typeLabelReader(cols, TYPE_LABEL1), row -> {
+                    String identifier = getStringCellOrNull(row, cols, IDENTIFIANT);
+                    if (identifier == null || identifier.isBlank()) return;
+                    result.add(new ContainerSeeder.ContainerSpecs(identifier.trim(),
+                            conceptKeyFromColumnOrLabel(row, cols, TYPE_URI, TYPE_LABEL1, Container.TYPE_FIELD, institutionDbId),
+                            row.getRowNum() + 1));
+                });
+            } catch (Exception e) {
+                errors.add(new ImportError(sheet.getSheetName(), 0, "", HEADER_READ_ERROR_PREFIX + e.getMessage()));
+            }
+        }
+        return result;
+    }
+
+    public List<DocumentSeeder.DocumentSpecs> parseDocuments(List<Sheet> sheets, ActionUnitDTO actionUnit, SheetMetadata meta,
+                                                             List<ImportError> errors, ImportProgress progress) {
+        List<DocumentSeeder.DocumentSpecs> result = new ArrayList<>();
+        Long institutionDbId = actionUnit != null ? actionUnit.getCreatedByInstitution().getId() : null;
+        for (Sheet sheet : sheets) {
+            try {
+                Map<String, Integer> cols = indexRequiredColumns(sheet, meta, IDENTIFIANT);
+                if (cols == null) continue;
+                forEachDataRow(sheet, errors, progress, typeLabelReader(cols, TYPE_LABEL1),
+                        row -> parseRowToDocument(row, cols, institutionDbId).ifPresent(result::add));
+            } catch (Exception e) {
+                errors.add(new ImportError(sheet.getSheetName(), 0, "", HEADER_READ_ERROR_PREFIX + e.getMessage()));
+            }
+        }
+        return result;
+    }
+
+    private Optional<DocumentSeeder.DocumentSpecs> parseRowToDocument(Row row, Map<String, Integer> cols, Long institutionDbId) {
+        String identifier = getStringCellOrNull(row, cols, IDENTIFIANT);
+        if (identifier == null || identifier.isBlank()) return Optional.empty();
+
+        ConceptSeeder.ConceptKey type = conceptKeyFromColumnOrLabel(row, cols, TYPE_URI, TYPE_LABEL1, Document.TYPE_FIELD, institutionDbId);
+        Set<ConceptSeeder.ConceptKey> natures = new LinkedHashSet<>();
+        for (String label : parseContainerList(getStringCellOrNull(row, cols, "nature support"))) {
+            natures.add(conceptKeyOfLabel(label, "nature support", Document.NATURE_FIELD_CODE, institutionDbId));
+        }
+        return Optional.of(new DocumentSeeder.DocumentSpecs(
+                identifier.trim(),
+                getStringCellOrNull(row, cols, "titre"),
+                type,
+                conceptKeyFromColumnOrLabel(row, cols, "categorie document uri", "categorie document label", Document.CATEGORY_FIELD, institutionDbId),
+                getStringCellOrNull(row, cols, DESCRIPTION),
+                natures,
+                getStringCellOrNull(row, cols, "format"),
+                parsePersonNames(getStringCellOrNull(row, cols, "auteurs")),
+                parsePersonNames(getStringCellOrNull(row, cols, "contributeurs")),
+                getStringCellOrNull(row, cols, "editeur"),
+                parseDateOrYear(row, cols, "date de realisation"),
+                getIntegerCellOrNull(row, cols, "nombre d'elements"),
+                parseContainerList(getStringCellOrNull(row, cols, "elements associes")),
+                parseContainerList(getStringCellOrNull(row, cols, ImportSchema.KEY_CONTAINERS)),
+                getStringCellOrNull(row, cols, COMMENT),
+                row.getRowNum() + 1));
+    }
+
+    private ConceptSeeder.ConceptKey conceptKeyOfLabel(String label, String column, String fieldCode, Long institutionId) {
+        try {
+            return resolveLabel(institutionId, fieldCode, label);
+        } catch (Exception e) {
+            throw new VocabularyResolutionException(fieldCode, "[colonne '" + columnLabel(column) + "'] : " + e.getMessage(), e);
+        }
+    }
+
+    /** A full date, or a year alone (read as its first day). */
+    private OffsetDateTime parseDateOrYear(Row row, Map<String, Integer> cols, String key) {
+        String raw = getStringCellOrNull(row, cols, key);
+        if (raw != null && raw.matches("\\d{4}")) {
+            return LocalDate.of(Integer.parseInt(raw), Month.JANUARY, 1).atStartOfDay().atOffset(ZoneOffset.UTC);
+        }
+        return parseOptionalDate(row, cols, key);
+    }
+
+    /**
+     * The persons of a cell, separated by « | » or « ; ». « Nom &amp; Prénom », as the national inventory writes them,
+     * else « Prénom Nom ».
+     */
+    static List<DocumentSeeder.PersonName> parsePersonNames(String raw) {
+        if (raw == null || raw.isBlank()) return List.of();
+        List<DocumentSeeder.PersonName> names = new ArrayList<>();
+        for (String part : raw.split("[|;]")) {
+            String text = part.trim();
+            if (text.isEmpty()) continue;
+            int and = text.indexOf('&');
+            int space = text.lastIndexOf(' ');
+            String first = null;
+            String last = null;
+            if (and >= 0) {
+                last = text.substring(0, and).trim();
+                first = text.substring(and + 1).trim();
+            } else if (space > 0) {
+                first = text.substring(0, space).trim();
+                last = text.substring(space + 1).trim();
+            }
+            boolean complete = first != null && !first.isEmpty() && !last.isEmpty();
+            names.add(new DocumentSeeder.PersonName(complete ? first : null, complete ? last : null, text));
+        }
+        return names;
+    }
+
+    public List<StudySeeder.StudySpecs> parseStudies(List<Sheet> sheets, ActionUnitDTO actionUnit, SheetMetadata meta,
+                                                     List<ImportError> errors, ImportProgress progress) {
+        List<StudySeeder.StudySpecs> result = new ArrayList<>();
+        Long institutionDbId = actionUnit != null ? actionUnit.getCreatedByInstitution().getId() : null;
+        Map<String, Integer> generated = new HashMap<>();
+        for (Sheet sheet : sheets) {
+            try {
+                Row header = sheet.getRow(0);
+                if (header == null) continue;
+                Map<String, Integer> cols = indexColumns(header, meta.columnAliases().getOrDefault(sheet.getSheetName(), Map.of()));
+                forEachDataRow(sheet, errors, progress, typeLabelReader(cols, TYPE_LABEL1),
+                        row -> parseRowToStudy(row, cols, institutionDbId, generated).ifPresent(result::add));
+            } catch (Exception e) {
+                errors.add(new ImportError(sheet.getSheetName(), 0, "", HEADER_READ_ERROR_PREFIX + e.getMessage()));
+            }
+        }
+        return result;
+    }
+
+    private Optional<StudySeeder.StudySpecs> parseRowToStudy(Row row, Map<String, Integer> cols, Long institutionDbId,
+                                                             Map<String, Integer> generated) {
+        String identifier = getStringCellOrNull(row, cols, IDENTIFIANT);
+        List<String> elements = parseContainerList(getStringCellOrNull(row, cols, "elements associes"));
+        if (identifier == null || identifier.isBlank()) {
+            if (elements.isEmpty()) return Optional.empty();
+            identifier = studyIdentifier(elements.get(0), generated);
+        }
+        String period = getStringCellOrNull(row, cols, "periode traitement");
+        String[] bounds = period == null ? new String[0] : period.split("&");
+        List<DocumentSeeder.PersonName> managers = parsePersonNames(getStringCellOrNull(row, cols, "responsable traitement"));
+
+        return Optional.of(new StudySeeder.StudySpecs(
+                identifier.trim(),
+                conceptKeyFromColumnOrLabel(row, cols, TYPE_URI, TYPE_LABEL1, Study.TYPE_FIELD, institutionDbId),
+                parseDateOrYear(row, cols, "date etude"),
+                getStringCellOrNull(row, cols, "code rapport"),
+                bounds.length > 0 ? parseBound(bounds[0]) : null,
+                bounds.length > 1 ? parseBound(bounds[1]) : null,
+                getStringCellOrNull(row, cols, "lieu traitement"),
+                managers.isEmpty() ? null : managers.get(0),
+                getStringCellOrNull(row, cols, "identifiant traitement"),
+                elements,
+                getStringCellOrNull(row, cols, COMMENT),
+                row.getRowNum() + 1));
+    }
+
+    /**
+     * The identifier of a study whose line has none, made of the first element it is about, so that importing the same
+     * file again updates it instead of creating another one.
+     */
+    private static String studyIdentifier(String element, Map<String, Integer> generated) {
+        int rank = generated.merge(element, 1, Integer::sum);
+        return "ETU-" + element + (rank > 1 ? "-" + rank : "");
+    }
+
+    /** One end of a period: a full date or a year. */
+    private static OffsetDateTime parseBound(String raw) {
+        String text = raw.trim();
+        if (text.isEmpty()) return null;
+        try {
+            LocalDate date = text.matches("\\d{4}") ? LocalDate.of(Integer.parseInt(text), Month.JANUARY, 1) : LocalDate.parse(text);
+            return date.atStartOfDay().atOffset(ZoneOffset.UTC);
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new IllegalStateException("[colonne 'Période du traitement'] : date illisible '" + text + "'", e);
+        }
+    }
+
+    /**
+     * The cells mapped to fields of the project, per record.
+     *
+     * @param identifiersByRow row number → identifier, for the lines that have none of their own
+     */
+    List<ProjectFieldValues> parseFieldValues(List<Sheet> sheets, String tableId, SheetMetadata meta,
+                                              Map<Integer, String> identifiersByRow) {
+        List<ProjectFieldValues> result = new ArrayList<>();
+        sheets.stream()
+                .filter(sheet -> sheet.getRow(0) != null)
+                .forEach(sheet -> addFieldValues(sheet, tableId, meta, identifiersByRow, result));
+        return result;
+    }
+
+    private void addFieldValues(Sheet sheet, String tableId, SheetMetadata meta, Map<Integer, String> identifiersByRow,
+                                List<ProjectFieldValues> result) {
+        Map<String, Integer> cols = indexColumns(sheet.getRow(0),
+                meta.columnAliases().getOrDefault(sheet.getSheetName(), Map.of()));
+        boolean project = ImportSchema.CURRENT_PROJECT.equals(tableId);
+        List<String> keys = cols.keySet().stream()
+                .filter(key -> project ? ImportSchema.EXPECTED_COLUMNS.get(tableId).contains(key)
+                        : ProjectFieldKeys.isProjectField(key))
+                .toList();
+        for (int r = 1; !keys.isEmpty() && r <= sheet.getLastRowNum(); r++) {
+            Row row = sheet.getRow(r);
+            if (row != null) {
+                String identifier = project ? tableId : identifierOf(row, cols, identifiersByRow);
+                Map<String, String> values = writtenValues(row, cols, keys);
+                if (identifier != null && !values.isEmpty()) {
+                    result.add(new ProjectFieldValues(tableId, identifier.trim(), values, sheet.getSheetName(), r + 1));
+                }
+            }
+        }
+    }
+
+    /** The line's identifier, or the one that was made for it when the file gives none. */
+    private String identifierOf(Row row, Map<String, Integer> cols, Map<Integer, String> identifiersByRow) {
+        String identifier = getStringCellOrNull(row, cols, IDENTIFIANT);
+        return identifier == null || identifier.isBlank() ? identifiersByRow.get(row.getRowNum() + 1) : identifier;
+    }
+
+    private Map<String, String> writtenValues(Row row, Map<String, Integer> cols, List<String> keys) {
+        Map<String, String> values = new LinkedHashMap<>();
+        for (String key : keys) {
+            String value = cellAsWritten(row, cols, key);
+            if (value != null && !value.isBlank()) values.put(key, value.trim());
+        }
+        return values;
+    }
+
+    /** The text of a cell; a date cell as {@code AAAA-MM-JJ}. */
+    private String cellAsWritten(Row row, Map<String, Integer> cols, String key) {
+        org.apache.poi.ss.usermodel.Cell cell = row.getCell(cols.get(key));
+        if (cell != null && cell.getCellType() == org.apache.poi.ss.usermodel.CellType.NUMERIC
+                && org.apache.poi.ss.usermodel.DateUtil.isCellDateFormatted(cell)) {
+            return cell.getLocalDateTimeCellValue().toLocalDate().toString();
+        }
+        return getStringCellOrNull(row, cols, key);
+    }
+
+    /** The containers of a cell, separated by « & » as the national inventory writes them, or by « ; ». */
+    static List<String> parseContainerList(String raw) {
+        if (raw == null || raw.isBlank()) return List.of();
+        return Arrays.stream(raw.split("[&;]")).map(String::trim).filter(v -> !v.isEmpty()).distinct().toList();
     }
 
     // -------------------------------------------------------------------------
@@ -1009,8 +1339,7 @@ public class OOXMLImportService {
             throw new IllegalStateException("[colonne '" + columnLabel(labelKey) + "'] : résolution par label indisponible hors contexte projet");
         }
         try {
-            Concept concept = conceptService.resolveConceptByLabel(institutionId, fieldCode, label);
-            return new ConceptSeeder.ConceptKey(concept.getVocabulary().getExternalVocabularyId(), concept.getExternalId(), label);
+            return resolveLabel(institutionId, fieldCode, label);
         } catch (Exception e) {
             throw new VocabularyResolutionException(fieldCode, "[colonne '" + columnLabel(labelKey) + "'] : " + e.getMessage(), e);
         }
@@ -1056,14 +1385,81 @@ public class OOXMLImportService {
         }
         for (String label : labels) {
             try {
-                Concept concept = conceptService.resolveConceptByLabel(institutionId, fieldCode, label);
-                result.add(new ConceptSeeder.ConceptKey(concept.getVocabulary().getExternalVocabularyId(), concept.getExternalId(), label));
+                result.add(resolveLabel(institutionId, fieldCode, label));
             } catch (Exception e) {
                 throw new VocabularyResolutionException(fieldCode, "[colonne '" + columnLabel(labelKey) + "'] : " + e.getMessage(), e);
             }
         }
 
         return result;
+    }
+
+    /** Every line starts without a known type. */
+    private void forEachDataRow(Sheet sheet, List<ImportError> errors, ImportProgress progress, Consumer<Row> consumer) {
+        forEachDataRow(sheet, errors, progress, row -> null, consumer);
+    }
+
+    private void forEachDataRow(Sheet sheet, List<ImportError> errors, ImportProgress progress,
+                                Function<Row, String> typeLabelOf, Consumer<Row> consumer) {
+        ExcelCellHelper.forEachDataRow(sheet, errors, progress, typeLabelOf, row -> {
+            lineType.remove();
+            consumer.accept(row);
+        });
+    }
+
+    /** The term in the list set up for the field: on the project and the line's type, else where its code is read. */
+    private ConceptSeeder.ConceptKey resolveLabel(Long institutionId, String fieldCode, String label) {
+        try {
+            return resolveExactLabel(institutionId, fieldCode, label);
+        } catch (IllegalStateException e) {
+            // a cell written as a sentence, whose term has no full stop
+            if (!label.endsWith(".")) throw e;
+            return resolveExactLabel(institutionId, fieldCode, label.substring(0, label.length() - 1).trim());
+        }
+    }
+
+    private ConceptSeeder.ConceptKey resolveExactLabel(Long institutionId, String fieldCode, String label) {
+        Long project = importedProject.get();
+        if (project == null) {
+            return keyOf(conceptService.resolveConceptByLabel(institutionId, fieldCode, label), label);
+        }
+        boolean isType = TYPE_FIELD_CODES.contains(fieldCode);
+        CustomFieldConcept field = isType ? null : VOCABULARY_FIELDS.get(fieldCode);
+        if (field != null && fieldConfigurationService != null) {
+            Optional<List<ConceptDTO>> offered =
+                    fieldConfigurationService.findOfferedByLabel(field, project, lineType.get(), label);
+            if (offered.isPresent()) {
+                if (offered.get().size() != 1) {
+                    throw new IllegalStateException(offered.get().isEmpty()
+                            ? "Concept '" + label + "' introuvable dans la liste du champ"
+                            : "Label '" + label + "' ambigu dans la liste du champ");
+                }
+                ConceptDTO found = offered.get().get(0);
+                return new ConceptSeeder.ConceptKey(found.getVocabulary().getExternalVocabularyId(), found.getExternalId(), label);
+            }
+        }
+        Concept concept = conceptService.resolveConceptByLabel(institutionId, project, fieldCode, label);
+        if (isType) {
+            lineType.set(concept.getId());
+        }
+        return keyOf(concept, label);
+    }
+
+    private static ConceptSeeder.ConceptKey keyOf(Concept concept, String label) {
+        return new ConceptSeeder.ConceptKey(concept.getVocabulary().getExternalVocabularyId(), concept.getExternalId(), label);
+    }
+
+    private static Map<String, CustomFieldConcept> vocabularyFields() {
+        Map<String, CustomFieldConcept> fields = new HashMap<>();
+        for (ConfigurableTable table : ConfigurableTable.projectScopedTables()) {
+            SystemFieldCatalog.specsOf(table).stream()
+                    .map(spec -> spec.field())
+                    .filter(CustomFieldConceptFromFieldCode.class::isInstance)
+                    .map(CustomFieldConceptFromFieldCode.class::cast)
+                    .filter(field -> field.getFieldCode() != null)
+                    .forEach(field -> fields.putIfAbsent(field.getFieldCode(), field));
+        }
+        return Map.copyOf(fields);
     }
 
 }

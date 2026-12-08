@@ -109,7 +109,6 @@
 
             <div class="ptc-drawer-section">
                 <h3 class="ptc-drawer-section-title">#{langBean.msg('relation.rules.title')}</h3>
-                <p class="ptc-drawer-section-hint">#{relationFieldDrawerBean.rulesOriginLabel}</p>
 
                 <h:panelGroup layout="block" styleClass="ptc-drawer-messages" rendered="#{not empty relationFieldDrawerBean.errorMessage}">
                     <div class="ptc-drawer-error">
@@ -193,13 +192,6 @@
                     <p:commandButton value="#{langBean.msg('relation.rules.addPair')}" icon="bi bi-plus" styleClass="ui-button-flat"
                                      process="@form" actionListener="#{relationFieldDrawerBean.addPair()}"
                                      update=":fieldEditForm:relationPairs"/>
-                </h:panelGroup>
-
-                <h:panelGroup rendered="#{relationFieldDrawerBean.ownRules}" layout="block" styleClass="ptc-drawer-field">
-                    <p:commandButton value="#{langBean.msg('relation.rules.reset')}" icon="bi bi-arrow-counterclockwise"
-                                     styleClass="ui-button-secondary" process="@this"
-                                     actionListener="#{relationFieldDrawerBean.resetRules()}"
-                                     update=":fieldEditForm:relationBlock"/>
                 </h:panelGroup>
             </div>
         </h:panelGroup>

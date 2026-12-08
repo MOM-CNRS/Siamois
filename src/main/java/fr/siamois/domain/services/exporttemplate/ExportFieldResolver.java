@@ -81,7 +81,7 @@ public class ExportFieldResolver {
 
     /** Nature de la valeur d'un champ, pour fabriquer un exemple quand le projet n'en donne pas. */
     public enum SampleKind {
-        TEXT, INTEGER, DECIMAL, DATE, BOOLEAN;
+        TEXT, INTEGER, DECIMAL, DATE, BOOLEAN, PERSON;
 
         static SampleKind of(CustomField field) {
             if (field instanceof fr.siamois.domain.models.form.customfield.basetypes.CustomFieldInteger) {
@@ -96,6 +96,10 @@ public class ExportFieldResolver {
             }
             if (field instanceof fr.siamois.domain.models.form.customfield.basetypes.CustomFieldBoolean) {
                 return BOOLEAN;
+            }
+            if (field instanceof fr.siamois.domain.models.form.customfield.person.CustomFieldSelectOnePerson
+                    || field instanceof fr.siamois.domain.models.form.customfield.person.CustomFieldSelectMultiplePerson) {
+                return PERSON;
             }
             return TEXT;
         }

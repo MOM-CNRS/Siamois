@@ -57,7 +57,7 @@ personne, et la cible est le format d'import de SIAMOIS.
 Règles :
 
 - Les tables acceptées sont celles d'un import de projet : Lieu, Relations entre lieux, Unité d'enregistrement,
-  Relations entre UE, Stratigraphie, Mobilier, Phase. Les noms de table et de colonne sont tolérants sur la casse et
+  Relations entre UE, Stratigraphie, Mobilier, Phase, Contenant, Document, Étude. Les noms de table et de colonne sont tolérants sur la casse et
   les accents (`ImportSchema.tableIdOf`, `columnKey`).
 - Les colonnes cibles sont celles de `ImportSchema.EXPECTED_COLUMNS` pour la table. Les colonnes Institution et Projet
   ne sont pas proposées : elles sont ignorées dans un import de projet.
@@ -67,12 +67,68 @@ Règles :
 - Une règle peut viser une source précise, quand le nom de colonne diffère d'une feuille du fichier à l'autre.
 - Sont rejetés, comme dans toute la grammaire, les clés inconnues ; et, par le contrôle propre à l'import, les sources
   qui ne sont pas des feuilles de fichier, les tables et colonnes inconnues, et tout ce qui n'est pas un mapping direct
-  (`constant`, `concat`, `list`, jointure, chemin).
+  (`constant` hors type par défaut, `concat`, `list`, jointure, chemin).
 - La direction ne s'écrit pas dans le JSON : un modèle d'import est un modèle dont toutes les sources sont des
   feuilles de fichier. Un JSON d'export est donc refusé à l'import d'un modèle, et inversement par le contrôle de
   l'export (`ExportTemplateChecker` rejette les sources `TABLE`).
 
 Le même fichier peut servir à ShareQ3, qui lit les sources `TABLE` et les champs nommés (cœur commun du langage).
+
+### Type par défaut d'une feuille
+
+Une feuille peut donner un type à ses lignes qui n'en ont pas (par exemple une feuille `prelevement` lue dans Mobilier).
+Tables concernées : Lieu, Unité d'enregistrement, Mobilier, Phase. Une ligne qui porte son propre type le garde.
+
+- Écran d'import : champ « Type par défaut » à côté de la table de la feuille.
+- Modèle JSON : cible `"<Table>.Type par défaut"` avec `"constant": "Prélèvement"` ; c'est la seule valeur fixe acceptée.
+- Feuille `_meta` : une ligne avec la table, la feuille, `Champ dans SIAMOIS` = `Type` et la colonne `Valeur fixe`.
+
+La valeur est le libellé du concept ; `SheetTypeFiller` l'écrit dans le classeur en mémoire avant les parseurs.
+
+### Contenants
+
+- Table **Contenants** (feuille `Contenants`) : `Identifiant` (obligatoire) et `Type`.
+- Colonne **Contenants** du Mobilier : un ou plusieurs identifiants séparés par `&` ou `;`.
+- Un contenant cité sans ligne dans la feuille Contenants est créé avec son seul identifiant.
+- Un mobilier présent sur plusieurs lignes est rattaché à tous les contenants cités. Une cellule vide ne détache rien ;
+  une cellule remplie remplace les contenants du mobilier.
+
+### Champs du projet
+
+Une colonne peut aussi aller dans un champ système ou additionnel configuré dans le projet (UE, Mobilier, Phase,
+Contenant, Document, Étude). Le champ est désigné par son concept, `@thesaurus/concept` : c'est la clé à l'écran, dans
+`_meta` (`Champ dans SIAMOIS`) et la cible dans un modèle. Un champ sans concept n'est pas proposé.
+
+Les valeurs sont écrites après la création des fiches, par `ImportFieldValuesWriter`, via `FieldAnswerPatchService`
+(mêmes règles que la fiche). Pris en charge : texte, nombre, date, oui/non, termes (plusieurs : `&` ou `;`), mesure
+(dans l'unité choisie sur la colonne, à défaut celle du champ ; l'unité doit être proposée par le champ, et le
+modèle la garde sous `unit`). Pas encore : personnes et liens vers d'autres fiches. Une valeur non écrite est signalée dans
+le résumé de l'import sans l'interrompre.
+
+### Fiche projet
+
+La table « Projet » met à jour le projet dans lequel l'import est lancé, à partir d'une seule ligne (sinon rien n'est
+modifié). Une cellule remplie remplace la valeur, une cellule vide la conserve, l'identifiant ne change jamais.
+Colonnes : Intitulé, Type, Code OA, Début et Fin de terrain, Périodes, Sujets, Responsable scientifique,
+Structure de rattachement, Informations complémentaires.
+
+### Découper, réunir, lister
+
+Réglés à l'écran d'import et gardés dans les modèles, jamais dans `_meta`.
+
+- **Découper** : une colonne coupée sur un séparateur, chaque partie vers un champ ; la dernière prend le reste. Un séparateur `,|&` coupe au premier de `,` ou `&`. Avec un seul champ, seule la première partie est gardée.
+- **Réunir** : plusieurs colonnes dirigées vers le même champ sont mises bout à bout.
+- **Liste** : le séparateur des valeurs d'une colonne, pour un champ qui en accepte plusieurs.
+
+Pour une colonne de personnes (Collecteurs (nom et prénom), Auteurs, Contributeurs, Responsables), le séparateur est
+celui entre le nom et le prénom, nom d'abord (`&` par défaut) ; les personnes sont séparées par `|` ou `;`.
+
+La matière, la classe et l'attribution chronologique prennent plusieurs valeurs : leur colonne se règle en liste (ex.
+séparateur `&`). Les parcelles d'un mobilier se désignent par le nom du lieu, qui est créé s'il manque ; plusieurs
+parcelles se séparent par `;` (un nom comme `AP & 24` contient déjà un `&`).
+
+Un champ reçoit soit des colonnes entières, soit des parties découpées : s'il a les deux, les parties sont ignorées.
+Dans le JSON : `split` (`separator`, `part`), `concat` et `list`. Application : `ColumnRuleApplier`.
 
 ## 3. Code
 
@@ -121,8 +177,9 @@ Unicités : (institution, `template_uuid`) et (institution, nom, version).
 - Toute définition est vérifiée par `ImportTemplateMapper.check` avant d'être enregistrée ; la publication exige en
   plus un modèle complet (chaque table alimentée par une feuille, chaque colonne par une colonne du fichier).
 - Un JSON importé dont l'identifiant global existe déjà dans l'institution est enregistré sous un nouvel identifiant.
-- `findAll` ajoute à l'institution le modèle livré « SIAMOIS standard » s'il manque, publié, et le remet à jour s'il a
-  changé dans l'application.
+- `findAll` ajoute à l'institution les modèles livrés s'ils manquent, publiés, et les remet à jour s'ils ont changé
+  dans l'application : « SIAMOIS standard » et « Inventaire détaillé OA »
+  (`src/main/resources/import-templates/inventaire-detaille-oa.json`).
 
 ## 5. Dans l'écran d'import d'un projet
 
@@ -179,3 +236,9 @@ Points ouverts :
 - Colonnes `champ:` des champs additionnels, et import en portée institution (ALL), absents de l'écran de projet.
 - Règles de valeur (table de correspondance vers le thésaurus) : un chantier à part, comme pour l'export.
 - Le nom de la feuille dans les alias est sensible à la casse (voir §5).
+
+### Où un terme est cherché
+
+Dans la liste réglée sur le champ, comme sur la fiche : celle du type de la ligne dans le projet, sinon celle du champ
+dans le projet. Sans réglage, là où son code de champ est lu (projet, puis organisation).
+

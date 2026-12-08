@@ -160,6 +160,15 @@ public class ProjectUploadSettingsBean {
     private final ImportVocabularyLinkService vocabularyLinkService;
     private final ImportTemplateCatalog templateCatalog;
     private final SessionSettingsBean sessionSettingsBean;
+    private final fr.siamois.domain.services.exporttemplate.ExportFieldResolver fieldResolver;
+    private final fr.siamois.ui.bean.LangBean langBean;
+    private final fr.siamois.domain.services.vocabulary.FieldConfigurationService fieldConfigurationService;
+    /** Type field code → the labels of its values. */
+    private final Map<String, List<String>> typeLabels = new HashMap<>();
+    /** Table → the fields of the project its columns can also go to. */
+    private final Map<String, List<Choice>> projectFieldChoices = new HashMap<>();
+    /** Field key → the unit symbols of a measurement field, filled with the field choices. */
+    private final Map<String, List<String>> fieldUnits = new HashMap<>();
     private final ImportTemplateService importTemplateService;
     private final Map<String, ImportVocabularyLinkService.VocabularyLinks> vocabularyLinksCache = new HashMap<>();
 
@@ -184,7 +193,13 @@ public class ProjectUploadSettingsBean {
     Map<String, String> columnFields = new HashMap<>();
     /** The two maps above as the loaded analysis has them, to tell what was picked since. */
     Map<String, String> analysedSheetTables = new HashMap<>();
+    /** Sheet name → type given to its rows that have none. */
+    Map<String, String> sheetTypes = new HashMap<>();
+    Map<String, String> analysedSheetTypes = new HashMap<>();
     Map<String, String> analysedColumnFields = new HashMap<>();
+    /** What the split, list and concat inputs hold, under the keys of {@link #ruleKey}. */
+    Map<String, String> ruleInputs = new HashMap<>();
+    Map<String, String> analysedRuleInputs = new HashMap<>();
     // Interface state, kept here rather than in the page so that refreshing the panels folds and opens nothing.
     Boolean mappingOpenChoice;
     Map<String, Boolean> sheetOpenChoices = new HashMap<>();
@@ -257,6 +272,8 @@ public class ProjectUploadSettingsBean {
      * the just-set {@link #importDone} summary before it can be rendered.
      */
     private void clearImportState() {
+        projectFieldChoices.clear();
+        typeLabels.clear();
         readyToUpload = false;
         clearMapping();
         uploadedBytes = null;
@@ -357,6 +374,10 @@ public class ProjectUploadSettingsBean {
         String norm = ExcelCellHelper.normalize(col);
         String editKey = sheetName + EDIT_KEY_SEPARATOR + col;
         String key = aliases.get(norm);
+        if (importResult != null && importResult.meta().rules().containsKey(sheetName)
+                && importResult.meta().rules().get(sheetName).splits().containsKey(norm)) {
+            return new ColumnAliasView(col, "découpée", false, false, editKey);
+        }
         if (key == null) {
             return new ColumnAliasView(col, "", true, false, editKey);
         }
@@ -457,7 +478,14 @@ public class ProjectUploadSettingsBean {
         savePrefilled = false;
         saveMessage = "";
         saveFailed = false;
+        showSelectedTemplate();
         startParse(imposed);
+    }
+
+    /** The save fields show the template picked, or nothing for the file's own mapping. */
+    private void showSelectedTemplate() {
+        saveName = selectedOption().map(ImportTemplateCatalog.Option::name).orElse("");
+        saveVersion = selectedOption().map(ImportTemplateCatalog.Option::version).orElse("");
     }
 
     /** A menu of the mapping changed: the save fields are filled the first time something differs. */
@@ -478,7 +506,8 @@ public class ProjectUploadSettingsBean {
             Map<String, String> assignable = table == null ? Map.of() : ImportTemplateMapper.assignableFields(table);
             for (String col : columns) {
                 String key = aliases.get(ExcelCellHelper.normalize(col));
-                boolean usable = key != null && assignable.containsKey(key);
+                boolean usable = key != null && (assignable.containsKey(key)
+                        || (table != null && projectFieldChoices(table).stream().anyMatch(c -> c.key().equals(key))));
                 fields.put(sheet + EDIT_KEY_SEPARATOR + col, usable ? key : "");
             }
         });
@@ -486,6 +515,12 @@ public class ProjectUploadSettingsBean {
         columnFields = fields;
         analysedSheetTables = new HashMap<>(tables);
         analysedColumnFields = new HashMap<>(fields);
+        Map<String, String> types = new HashMap<>();
+        importResult.allSheetColumns().keySet().forEach(sheet ->
+                types.put(sheet, meta.sheetTypes().getOrDefault(sheet, "")));
+        sheetTypes = types;
+        analysedSheetTypes = new HashMap<>(types);
+        initRuleInputs(meta);
     }
 
     private void clearMapping() {
@@ -498,6 +533,10 @@ public class ProjectUploadSettingsBean {
         columnFields = new HashMap<>();
         analysedSheetTables = new HashMap<>();
         analysedColumnFields = new HashMap<>();
+        sheetTypes = new HashMap<>();
+        analysedSheetTypes = new HashMap<>();
+        ruleInputs = new HashMap<>();
+        analysedRuleInputs = new HashMap<>();
         mappingOpenChoice = null;
         sheetOpenChoices = new HashMap<>();
         validationTab = 0;
@@ -550,9 +589,68 @@ public class ProjectUploadSettingsBean {
     public List<Choice> fieldChoices(String sheetName) {
         String table = sheetTables.get(sheetName);
         if (table == null || table.isBlank()) return List.of();
-        return ImportTemplateMapper.assignableFields(table).entrySet().stream()
+        List<Choice> choices = new ArrayList<>(ImportTemplateMapper.assignableFields(table).entrySet().stream()
                 .map(e -> new Choice(e.getKey(), e.getValue()))
+                .toList());
+        choices.addAll(projectFieldChoices(table));
+        return choices;
+    }
+
+    /** The system and additional fields configured for the table in this project, named by their concept. */
+    private List<Choice> projectFieldChoices(String tableId) {
+        fr.siamois.domain.models.exporttemplate.ExportSubject subject = switch (tableId) {
+            case ImportSchema.RECORDING_UNIT -> fr.siamois.domain.models.exporttemplate.ExportSubject.RECORDING_UNIT;
+            case ImportSchema.SPECIMEN -> fr.siamois.domain.models.exporttemplate.ExportSubject.SPECIMEN;
+            case ImportSchema.PHASE -> fr.siamois.domain.models.exporttemplate.ExportSubject.PHASE;
+            case ImportSchema.CONTAINER -> fr.siamois.domain.models.exporttemplate.ExportSubject.CONTAINER;
+            case ImportSchema.DOCUMENT -> fr.siamois.domain.models.exporttemplate.ExportSubject.DOCUMENT;
+            case ImportSchema.STUDY -> fr.siamois.domain.models.exporttemplate.ExportSubject.STUDY;
+            default -> null;
+        };
+        if (subject == null || project == null || fieldResolver == null) return List.of();
+        return projectFieldChoices.computeIfAbsent(tableId, id -> offeredFields(id, subject));
+    }
+
+    /** Without the system fields an import column already fills, nor those the import cannot write. */
+    private List<Choice> offeredFields(String tableId, fr.siamois.domain.models.exporttemplate.ExportSubject subject) {
+        Set<String> hidden = fieldResolver.systemFields(subject).stream()
+                .filter(f -> f.getConcept() != null && f.getConcept().getVocabulary() != null)
+                .filter(f -> fr.siamois.infrastructure.dataimport.ImportedFields.isCovered(tableId, f)
+                        || !fr.siamois.infrastructure.dataimport.ImportedFields.isWritable(f))
+                .map(f -> fr.siamois.infrastructure.dataimport.ProjectFieldKeys.of(
+                        f.getConcept().getVocabulary().getExternalVocabularyId(), f.getConcept().getExternalId()))
+                .collect(java.util.stream.Collectors.toSet());
+        List<Choice> choices = new ArrayList<>();
+        for (var option : fieldResolver.listFields(subject, project.getId())) {
+            String key = fr.siamois.infrastructure.dataimport.ProjectFieldKeys.of(
+                    option.concept().thesaurusId(), option.concept().conceptId());
+            if (!hidden.contains(key)) {
+                choices.add(new Choice(key,
+                        option.system() ? langBean.msg(option.label()) : option.label()));
+                if (option.measurement()) {
+                    fieldUnits.put(key, unitsOf(subject, option.concept()));
+                }
+            }
+        }
+        return choices;
+    }
+
+    private List<String> unitsOf(fr.siamois.domain.models.exporttemplate.ExportSubject subject,
+                                 fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.ConceptRef concept) {
+        return fieldResolver.resolve(subject, concept, project.getId(), List.of()).stream()
+                .map(org.hibernate.Hibernate::unproxy)
+                .filter(fr.siamois.domain.models.form.customfield.recordingunit.CustomFieldMeasurement.class::isInstance)
+                .flatMap(f -> ((fr.siamois.domain.models.form.customfield.recordingunit.CustomFieldMeasurement) f)
+                        .unitsToChooseFrom().stream())
+                .map(fr.siamois.domain.models.form.measurement.UnitDefinition::getSymbol)
+                .distinct()
                 .toList();
+    }
+
+    /** The units the column can be read in: none unless its field is a measurement. */
+    public List<String> unitChoices(String editKey) {
+        String field = columnFields.get(editKey);
+        return isSplit(editKey) || field == null ? List.of() : fieldUnits.getOrDefault(field, List.of());
     }
 
     /** True when the sheet was attached to another table in the menu, so its columns have to be read again first. */
@@ -562,29 +660,265 @@ public class ProjectUploadSettingsBean {
 
     /** True when something picked in the mapping menus has not been applied yet. */
     public boolean isHasPendingEdits() {
-        return !sheetTables.equals(analysedSheetTables) || !columnFields.equals(analysedColumnFields);
+        return !sheetTables.equals(analysedSheetTables) || !columnFields.equals(analysedColumnFields)
+                || !sheetTypes.equals(analysedSheetTypes)
+                || !filled(ruleInputs).equals(filled(analysedRuleInputs));
     }
 
     /** Drops what was picked in the menus since the last reading. */
     public void discardPendingEdits() {
         sheetTables = new HashMap<>(analysedSheetTables);
         columnFields = new HashMap<>(analysedColumnFields);
+        sheetTypes = new HashMap<>(analysedSheetTypes);
+        ruleInputs = new HashMap<>(analysedRuleInputs);
     }
 
-    /** The mapping the menus show, complete: it is read as is. */
+    /** Whether the table chosen for the sheet has a type, so one can be given to the whole sheet. */
+    public boolean hasType(String sheetName) {
+        String table = sheetTables.get(sheetName);
+        return table != null && ImportSchema.typeKeyOf(table) != null;
+    }
+
+    /**
+     * The types a whole sheet can be given: every value of the type field of its table, in French as the import reads
+     * them. A type already chosen (by a template) stays listed even if the vocabulary does not have it.
+     */
+    public List<String> typeChoices(String sheetName) {
+        String fieldCode = typeFieldCode(sheetTables.get(sheetName));
+        if (fieldCode == null) return List.of();
+        List<String> labels = typeLabels.computeIfAbsent(fieldCode, this::loadTypeLabels);
+        String chosen = sheetTypes.get(sheetName);
+        if (chosen == null || chosen.isBlank() || labels.contains(chosen)) return labels;
+        List<String> withChosen = new ArrayList<>(labels);
+        withChosen.add(0, chosen);
+        return withChosen;
+    }
+
+    private static String typeFieldCode(String tableId) {
+        if (tableId == null) return null;
+        return switch (tableId) {
+            case ImportSchema.SPATIAL_UNIT -> fr.siamois.domain.models.spatialunit.SpatialUnit.TYPE_FIELD_CODE;
+            case ImportSchema.RECORDING_UNIT -> fr.siamois.domain.models.recordingunit.RecordingUnit.TYPE_FIELD_CODE;
+            case ImportSchema.SPECIMEN -> fr.siamois.domain.models.specimen.Specimen.TYPE_FIELD;
+            case ImportSchema.PHASE -> fr.siamois.domain.models.phase.Phase.TYPE_FIELD;
+            case ImportSchema.CONTAINER -> fr.siamois.domain.models.container.Container.TYPE_FIELD;
+            case ImportSchema.DOCUMENT -> fr.siamois.domain.models.document.Document.TYPE_FIELD;
+            case ImportSchema.STUDY -> fr.siamois.domain.models.study.Study.TYPE_FIELD;
+            default -> null;
+        };
+    }
+
+    private List<String> loadTypeLabels(String fieldCode) {
+        fr.siamois.domain.models.UserInfo user = sessionSettingsBean.getUserInfo();
+        if (user == null || fieldConfigurationService == null) return List.of();
+        try {
+            return fieldConfigurationService
+                    .fetchAllValues(new fr.siamois.domain.models.UserInfo(user.getInstitution(), user.getUser(), "fr"), fieldCode)
+                    .stream()
+                    .map(value -> value.getConceptLabelToDisplay().getLabel())
+                    .distinct()
+                    .sorted(String.CASE_INSENSITIVE_ORDER)
+                    .toList();
+        } catch (fr.siamois.domain.models.exceptions.vocabulary.NoConfigForFieldException e) {
+            return List.of();
+        }
+    }
+
+    // ─── Split, list and concat ─────────────────────────────────────────────
+
+    private static final String RULE_SPLIT_ON = "on";
+    private static final String RULE_PARTS = "n";
+    private static final String RULE_SPLIT = "split";
+    private static final String RULE_LIST = "list";
+    private static final String RULE_JOIN = "join";
+    private static final String DEFAULT_SPLIT_SEPARATOR = "&";
+    private static final String RULE_COPIES = "copies";
+    private static final String RULE_UNIT = "unit";
+
+    /** The numbers of the other fields a column also goes to, from 0. */
+    public List<Integer> copyNumbers(String editKey) {
+        int count = Integer.parseInt(ruleInputs.getOrDefault(ruleKey(RULE_COPIES, editKey), "0"));
+        return java.util.stream.IntStream.range(0, count).boxed().toList();
+    }
+
+    public String copyKey(String editKey, int copy) {
+        return ruleKey("copy" + copy, editKey);
+    }
+
+    public void addCopy(String editKey) {
+        ruleInputs.put(ruleKey(RULE_COPIES, editKey), String.valueOf(copyNumbers(editKey).size() + 1));
+        onMappingMenuChange();
+    }
+
+    public String ruleKey(String kind, String editKey) {
+        return kind + EDIT_KEY_SEPARATOR + editKey;
+    }
+
+    public String partKey(String editKey, int part) {
+        return ruleKey("part" + part, editKey);
+    }
+
+    public boolean isSplit(String editKey) {
+        return "1".equals(ruleInputs.get(ruleKey(RULE_SPLIT_ON, editKey)));
+    }
+
+    /** The numbers of the parts of a split column, from 0. */
+    public List<Integer> splitParts(String editKey) {
+        int count = Integer.parseInt(ruleInputs.getOrDefault(ruleKey(RULE_PARTS, editKey), "2"));
+        return java.util.stream.IntStream.range(0, count).boxed().toList();
+    }
+
+    public void toggleSplit(String editKey) {
+        if (isSplit(editKey)) {
+            ruleInputs.remove(ruleKey(RULE_SPLIT_ON, editKey));
+        } else {
+            ruleInputs.put(ruleKey(RULE_SPLIT_ON, editKey), "1");
+        }
+        onMappingMenuChange();
+    }
+
+    public void addSplitPart(String editKey) {
+        ruleInputs.put(ruleKey(RULE_PARTS, editKey), String.valueOf(splitParts(editKey).size() + 1));
+        onMappingMenuChange();
+    }
+
+    /** Whether the field chosen for the column can hold several values, so their separator can be set. */
+    public boolean takesList(String editKey) {
+        String field = columnFields.get(editKey);
+        return !isSplit(editKey) && field != null && !field.isEmpty()
+                && fr.siamois.infrastructure.dataimport.ColumnRules.takesList(field) && !isShared(editKey);
+    }
+
+    public String separatorTitle(String editKey) {
+        return fr.siamois.infrastructure.dataimport.ColumnRules.isPersonName(columnFields.getOrDefault(editKey, ""))
+                ? "Le texte entre le nom et le prénom (nom d'abord) ; les personnes sont séparées par | ou ;"
+                : "Liste : le texte qui sépare les valeurs de la cellule";
+    }
+
+    /** Whether another column of the sheet goes to the same field: their values are put together. */
+    public boolean isShared(String editKey) {
+        String field = columnFields.get(editKey);
+        if (field == null || field.isEmpty() || isSplit(editKey)) return false;
+        String sheet = editKey.substring(0, editKey.indexOf(EDIT_KEY_SEPARATOR) + 1);
+        return columnFields.entrySet().stream().anyMatch(other -> !other.getKey().equals(editKey)
+                && other.getKey().startsWith(sheet) && field.equals(other.getValue()) && !isSplit(other.getKey()));
+    }
+
+    /** One separator per field and sheet, whichever of its columns it is typed on. */
+    public String joinKey(String editKey) {
+        String sheet = editKey.substring(0, editKey.indexOf(EDIT_KEY_SEPARATOR));
+        return ruleKey(RULE_JOIN, sheet + EDIT_KEY_SEPARATOR + columnFields.getOrDefault(editKey, ""));
+    }
+
+    private static Map<String, String> filled(Map<String, String> inputs) {
+        Map<String, String> filled = new HashMap<>(inputs);
+        filled.values().removeIf(value -> value == null || value.isEmpty());
+        return filled;
+    }
+
+    private Map<String, fr.siamois.infrastructure.dataimport.ColumnRules> editedRules() {
+        Map<String, fr.siamois.infrastructure.dataimport.ColumnRules> rules = new HashMap<>();
+        columnFields.forEach((editKey, field) -> {
+            int cut = editKey.indexOf(EDIT_KEY_SEPARATOR);
+            if (cut <= 0) return;
+            String sheet = editKey.substring(0, cut);
+            String column = ExcelCellHelper.normalize(editKey.substring(cut + 1));
+            var sheetRules = rules.computeIfAbsent(sheet, k -> new fr.siamois.infrastructure.dataimport.ColumnRules(
+                    new HashMap<>(), new HashMap<>(), new HashMap<>()));
+            List<String> copies = copyNumbers(editKey).stream()
+                    .map(i -> java.util.Objects.toString(ruleInputs.get(copyKey(editKey, i)), ""))
+                    .filter(copy -> !copy.isEmpty())
+                    .toList();
+            if (!copies.isEmpty()) {
+                sheetRules.copies().put(column, copies);
+            }
+            if (!isSplit(editKey)) {
+                putIfFilled(sheetRules.units(), column, ruleInputs.get(ruleKey(RULE_UNIT, editKey)));
+            }
+            if (isSplit(editKey)) {
+                String separator = ruleInputs.get(ruleKey(RULE_SPLIT, editKey));
+                sheetRules.splits().put(column, new fr.siamois.infrastructure.dataimport.ColumnRules.Split(
+                        separator == null || separator.isEmpty() ? DEFAULT_SPLIT_SEPARATOR : separator,
+                        splitParts(editKey).stream()
+                                .map(i -> java.util.Objects.toString(ruleInputs.get(partKey(editKey, i)), ""))
+                                .toList()));
+            } else if (takesList(editKey)) {
+                putIfFilled(sheetRules.lists(), column, ruleInputs.get(ruleKey(RULE_LIST, editKey)));
+            } else if (isShared(editKey)) {
+                putIfFilled(sheetRules.joins(), field, ruleInputs.get(joinKey(editKey)));
+            }
+        });
+        return rules;
+    }
+
+    private static void putIfFilled(Map<String, String> map, String key, String value) {
+        if (value != null && !value.isEmpty()) map.put(key, value);
+    }
+
+    private void initRuleInputs(SheetMetadata meta) {
+        Map<String, String> inputs = new HashMap<>();
+        importResult.allSheetColumns().forEach((sheet, columns) -> {
+            var rules = meta.rules().get(sheet);
+            if (rules == null) return;
+            for (String col : columns) {
+                String editKey = sheet + EDIT_KEY_SEPARATOR + col;
+                String column = ExcelCellHelper.normalize(col);
+                var split = rules.splits().get(column);
+                if (split != null) {
+                    putSplitInputs(inputs, editKey, split);
+                }
+                putCopyInputs(inputs, editKey, rules.copies().getOrDefault(column, List.of()), split != null);
+                putIfFilled(inputs, ruleKey(RULE_LIST, editKey), rules.lists().get(column));
+                putIfFilled(inputs, ruleKey(RULE_UNIT, editKey), rules.units().get(column));
+                String field = columnFields.getOrDefault(editKey, "");
+                putIfFilled(inputs, joinKey(editKey), rules.joins().get(field));
+            }
+        });
+        ruleInputs = inputs;
+        analysedRuleInputs = new HashMap<>(inputs);
+    }
+
+    private void putSplitInputs(Map<String, String> inputs, String editKey, ColumnRules.Split split) {
+        inputs.put(ruleKey(RULE_SPLIT_ON, editKey), "1");
+        inputs.put(ruleKey(RULE_SPLIT, editKey), split.separator());
+        inputs.put(ruleKey(RULE_PARTS, editKey), String.valueOf(Math.max(2, split.fields().size())));
+        for (int i = 0; i < split.fields().size(); i++) {
+            inputs.put(partKey(editKey, i), split.fields().get(i));
+        }
+    }
+
+    private void putCopyInputs(Map<String, String> inputs, String editKey, List<String> ruleCopies, boolean split) {
+        List<String> copies = new ArrayList<>(ruleCopies);
+        String own = columnFields.getOrDefault(editKey, "");
+        if (split && !own.isEmpty()) {
+            // a split column has no field of its own on screen
+            copies.add(0, own);
+            columnFields.put(editKey, "");
+            analysedColumnFields.put(editKey, "");
+        }
+        if (copies.isEmpty()) {
+            return;
+        }
+        inputs.put(ruleKey(RULE_COPIES, editKey), String.valueOf(copies.size()));
+        for (int i = 0; i < copies.size(); i++) {
+            inputs.put(copyKey(editKey, i), copies.get(i));
+        }
+    }
+
     private SheetMetadata editedMeta() {
         Set<String> retabled = new java.util.HashSet<>();
         sheetTables.keySet().forEach(sheet -> {
             if (isSheetRetabled(sheet)) retabled.add(sheet);
         });
         Map<String, Map<String, String>> columns = new HashMap<>();
-        columnFields.forEach((editKey, field) -> {
+        columnFields.forEach((editKey, chosen) -> {
+            String field = isSplit(editKey) ? "" : chosen;
             int cut = editKey.indexOf(EDIT_KEY_SEPARATOR);
             if (cut > 0) {
                 columns.computeIfAbsent(editKey.substring(0, cut), k -> new HashMap<>()).put(editKey.substring(cut + 1), field);
             }
         });
-        return ImportTemplateMapper.exactMapping(sheetTables, columns, importResult.allSheetColumns(), retabled);
+        return ImportTemplateMapper.exactMapping(sheetTables, columns, importResult.allSheetColumns(), retabled, sheetTypes, editedRules());
     }
 
     /** Reads the loaded file again with the mapping the menus show. */
@@ -594,6 +928,24 @@ public class ProjectUploadSettingsBean {
         mappingEdited = true;
         if (!savePrefilled) prefillSave();
         startParse(edited);
+    }
+
+    /**
+     * Reads the file again with the mapping in use, once the cause of its errors is fixed (a term added to the
+     * thesaurus, a list reconfigured): what was read of the project's lists is forgotten.
+     */
+    public void refreshValidation() {
+        if (importResult == null || uploadedBytes == null || progress.isRunning()) return;
+        if (isHasPendingEdits()) {
+            applyMappingEdits();
+            return;
+        }
+        SheetMetadata meta = mappingEdited ? editedMeta()
+                : templateCatalog.metadataOf(sessionSettingsBean.getUserInfo(), selectedTemplateKey);
+        projectFieldChoices.clear();
+        typeLabels.clear();
+        vocabularyLinksCache.clear();
+        startParse(meta);
     }
 
     // ─── Saving the mapping ─────────────────────────────────────────────────
@@ -764,6 +1116,9 @@ public class ProjectUploadSettingsBean {
             case "relations lieu", "spatialunitrel", "spatialUnitRel" -> LIEU_REL;
             case "specimen", "mobilier"                          -> "mob";
             case PHASE -> PHASE;
+            case ImportSchema.CONTAINER, "contenants" -> ImportSchema.CONTAINER;
+            case ImportSchema.DOCUMENT, "documents" -> ImportSchema.DOCUMENT;
+            case ImportSchema.STUDY, "etudes" -> ImportSchema.STUDY;
             default                                              -> tableId;
         };
     }
@@ -779,6 +1134,9 @@ public class ProjectUploadSettingsBean {
             case LIEU_REL -> specs.spatialUnitRelSpecs().size();
             case "mob"    -> specs.specimenSpecs().size();
             case PHASE -> specs.phaseSpecs().size();
+            case ImportSchema.CONTAINER -> specs.containerSpecs().size();
+            case ImportSchema.DOCUMENT -> specs.documentSpecs().size();
+            case ImportSchema.STUDY -> specs.studySpecs().size();
             default       -> 0;
         };
     }
@@ -792,7 +1150,10 @@ public class ProjectUploadSettingsBean {
              + s.recordingUnitStratiRelSpecs().size()
              + s.spatialUnitRelSpecs().size()
              + s.specimenSpecs().size()
-             + s.phaseSpecs().size();
+             + s.phaseSpecs().size()
+             + s.containerSpecs().size()
+             + s.documentSpecs().size()
+             + s.studySpecs().size();
     }
 
     public String getSummaryText() {
@@ -808,6 +1169,11 @@ public class ProjectUploadSettingsBean {
         return "Importer " + rows + LIGNE + (rows > 1 ? "s" : "");
     }
 
+    /** What the import left out without failing. */
+    public List<String> getImportWarnings() {
+        return seedCounts.getWarnings();
+    }
+
     // ─── Post-import summary ────────────────────────────────────────────────
 
     private List<ImportSummaryRow> buildImportSummary() {
@@ -819,6 +1185,9 @@ public class ProjectUploadSettingsBean {
         addSummaryRow(rows, "Stratigraphie", getSpecCountForKey(STRATI));
         addUpsertSummaryRow(rows, "Mobilier", ImportSchema.SPECIMEN);
         addUpsertSummaryRow(rows, "Phase", ImportSchema.PHASE);
+        addUpsertSummaryRow(rows, "Contenant", ImportSchema.CONTAINER);
+        addUpsertSummaryRow(rows, "Document", ImportSchema.DOCUMENT);
+        addUpsertSummaryRow(rows, "Étude", ImportSchema.STUDY);
         return rows;
     }
 
@@ -903,6 +1272,9 @@ public class ProjectUploadSettingsBean {
     public ValidationTabView getStratiTab()  { return buildTabForKey(STRATI, "Stratigraphie"); }
     public ValidationTabView getMobTab()     { return buildTabForKey("mob",    "Mobilier"); }
     public ValidationTabView getPhaseTab()   { return buildTabForKey(PHASE,  "Phase"); }
+    public ValidationTabView getDocumentTab() { return buildTabForKey(ImportSchema.DOCUMENT, "Documents"); }
+    public ValidationTabView getStudyTab() { return buildTabForKey(ImportSchema.STUDY, "Études"); }
+    public ValidationTabView getContainerTab() { return buildTabForKey(ImportSchema.CONTAINER, "Contenants"); }
 
     private ValidationTabView buildTabForKey(String key, String label) {
         Map<String, String> sheetToKey = buildSheetToKeyMap();
@@ -938,11 +1310,14 @@ public class ProjectUploadSettingsBean {
         // response if the background thread hasn't reached its own progress.start(...) call yet,
         // and nothing would ever refresh the view again.
         progress.start(ImportProgress.Phase.PERSISTING, 0);
-        asyncRunner.persistAsync(importResult.specs(), project, progress, seedCounts, this::onPersistSuccess, this::onPersistError);
+        asyncRunner.persistAsync(importResult.specs(), project, progress, seedCounts, sessionSettingsBean.getUserInfo(),
+                this::onPersistSuccess, this::onPersistError);
     }
 
     private static final List<String> UPSERT_TABLE_IDS = List.of(
-            ImportSchema.SPATIAL_UNIT, ImportSchema.RECORDING_UNIT, ImportSchema.SPECIMEN, ImportSchema.PHASE);
+            ImportSchema.SPATIAL_UNIT, ImportSchema.RECORDING_UNIT, ImportSchema.SPECIMEN, ImportSchema.PHASE,
+            ImportSchema.CONTAINER, ImportSchema.DOCUMENT,
+            ImportSchema.STUDY);
 
     /** Sums created/updated/skipped-duplicate counts across the 4 upsert-aware entity types. */
     private SeedCounts.Counts sumUpsertCounts() {

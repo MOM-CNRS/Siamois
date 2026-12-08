@@ -1,5 +1,6 @@
 package fr.siamois.domain.services.vocabulary;
 
+import fr.siamois.domain.models.settings.tableconfig.ConfigurableTable;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import fr.siamois.domain.events.publisher.ConceptChangeEventPublisher;
 import fr.siamois.domain.models.UserInfo;
@@ -73,11 +74,34 @@ public class ConceptService {
      */
     @NonNull
     public Concept resolveConceptByLabel(@NonNull Long institutionId, @NonNull String fieldCode, @NonNull String label) {
-        ConceptFieldConfig config = fieldCodeResolver.find(institutionId, null, fieldCode)
+        return resolveConceptByLabel(institutionId, null, fieldCode, label);
+    }
+
+    /**
+     * Same, in the list the project reads the field in, when it has chosen one. For the type of a table, the types the
+     * project configured come first: one of them may come from another thesaurus than the list.
+     */
+    public Concept resolveConceptByLabel(@NonNull Long institutionId, @Nullable Long actionUnitId,
+                                         @NonNull String fieldCode, @NonNull String label) {
+        if (actionUnitId != null) {
+            for (ConfigurableTable table : ConfigurableTable.projectScopedTables()) {
+                if (!fieldCode.equals(table.getFieldCode())) continue;
+                List<Concept> types = conceptRepository.findProjectTypesByExactLabel(
+                        actionUnitId, table.name(), DEFAULT_LABEL_RESOLUTION_LANG, label);
+                if (types.size() == 1) {
+                    return types.get(0);
+                }
+            }
+        }
+        ConceptFieldConfig config = fieldCodeResolver.find(institutionId, actionUnitId, fieldCode)
                 .orElseThrow(() -> new IllegalStateException("Aucun thésaurus configuré pour ce champ"));
 
         List<Concept> matches = conceptRepository.findAllByFieldContextAndExactLabel(
                 config.getConcept().getId(), DEFAULT_LABEL_RESOLUTION_LANG, label);
+        if (matches.isEmpty()) {
+            matches = conceptRepository.findAllInBranchByExactLabel(
+                    config.getConcept().getId(), DEFAULT_LABEL_RESOLUTION_LANG, label);
+        }
 
         if (matches.isEmpty()) {
             throw new IllegalStateException("Concept '" + label + "' introuvable dans le thésaurus configuré");

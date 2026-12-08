@@ -2,7 +2,9 @@ package fr.siamois.domain.models.exporttemplate;
 
 import org.springframework.lang.Nullable;
 
+import java.io.Serializable;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Partie partageable d'un modèle d'export : la structure du classeur à produire. Purement déclarative —
@@ -116,12 +118,39 @@ public record ExportTemplateDefinition(
     /**
      * Valeur d'un champ, éventuellement après navigation ({@code path} : suite de navigations à
      * cardinalité 1, par exemple {@code ["project"]}). {@code list} s'applique si le champ est multi-valué.
+     * À l'export, {@code format} est le gabarit d'écriture d'une personne ({@code {firstName}}, {@code {lastName}}) et
+     * {@code values} la table de correspondance : texte lu → texte écrit (un booléen se lit {@code true} ou {@code false}).
      */
     public record DirectRule(
             List<Integer> sources,
             FieldRef field,
             List<String> path,
-            @Nullable ListOptions list) implements Rule {
+            @Nullable ListOptions list,
+            @Nullable SplitOptions split,
+            @Nullable String unit,
+            @Nullable String format,
+            Map<String, String> values) implements Rule {
+
+        /** Écriture d'une personne quand le modèle n'en demande pas d'autre. */
+        public static final String DEFAULT_PERSON_FORMAT = "{lastName} & {firstName}";
+
+        public DirectRule(List<Integer> sources, FieldRef field, List<String> path, @Nullable ListOptions list,
+                          @Nullable SplitOptions split, @Nullable String unit) {
+            this(sources, field, path, list, split, unit, null, Map.of());
+        }
+
+        public DirectRule(List<Integer> sources, FieldRef field, List<String> path, @Nullable ListOptions list,
+                          @Nullable SplitOptions split) {
+            this(sources, field, path, list, split, null, null, Map.of());
+        }
+
+        public DirectRule(List<Integer> sources, FieldRef field, List<String> path, @Nullable ListOptions list) {
+            this(sources, field, path, list, null, null, null, Map.of());
+        }
+    }
+
+    /** Une partie d'une valeur découpée ({@code part} compte à partir de 1) ; imports seulement. */
+    public record SplitOptions(String separator, int part) implements Serializable {
     }
 
     public record ConstantRule(List<Integer> sources, String value) implements Rule {

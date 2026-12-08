@@ -1,6 +1,7 @@
 package fr.siamois.infrastructure.database.initializer.seeder;
 
 import fr.siamois.domain.models.auth.Person;
+import fr.siamois.domain.models.container.Container;
 import fr.siamois.domain.models.institution.Institution;
 import fr.siamois.domain.models.misc.ImportProgress;
 import fr.siamois.domain.models.misc.SeedCounts;
@@ -11,6 +12,7 @@ import fr.siamois.infrastructure.database.repositories.institution.InstitutionRe
 import fr.siamois.infrastructure.database.repositories.specimen.SpecimenRepository;
 import fr.siamois.infrastructure.database.repositories.vocabulary.ConceptRepository;
 import fr.siamois.infrastructure.dataimport.ImportSchema;
+import java.util.stream.Stream;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +34,8 @@ public class SpecimenSeeder {
     private final RecordingUnitSeeder recordingUnitSeeder;
     private final SpecimenRepository specimenRepository;
     private final fr.siamois.domain.services.SpecimenOriginLinks originLinks;
+    private final fr.siamois.domain.services.ContainerSpecimenLinks containerSpecimenLinks;
+    private final fr.siamois.infrastructure.database.repositories.ContainerRepository containerRepository;
     private final PersonSeeder personSeeder;
     private final ConceptRepository conceptRepository;
     private final ConceptSeeder conceptSeeder;
@@ -40,7 +44,7 @@ public class SpecimenSeeder {
     private EntityManager entityManager;
 
     public record SpecimenSpecs(String fullIdentifier, Integer identifier,
-                                     ConceptSeeder.ConceptKey material,
+                                     Set<ConceptSeeder.ConceptKey> material,
                                      ConceptSeeder.ConceptKey type,
                                      ConceptSeeder.ConceptKey interpretation,
                                      String authorEmail,
@@ -55,13 +59,51 @@ public class SpecimenSeeder {
                                      Integer taq,
                                      Integer tpq,
                                      String otherIdentifier,
-                                     ConceptSeeder.ConceptKey chronologicalAttribution,
+                                     Set<ConceptSeeder.ConceptKey> chronologicalAttribution,
                                      Integer numberOfElements,
                                      OffsetDateTime collectionDate,
                                      ConceptSeeder.ConceptKey sanitaryState,
-                                     ConceptSeeder.ConceptKey materialClass,
-                                     Integer excelRowNumber) {
+                                     Set<ConceptSeeder.ConceptKey> materialClass,
+                                     Integer excelRowNumber,
+                                     List<String> containers,
+                                     List<DocumentSeeder.PersonName> collectorNames) {
+        /** A find naming no container. */
+        public SpecimenSpecs(String fullIdentifier,
+                             Integer identifier,
+                             Set<ConceptSeeder.ConceptKey> material,
+                             ConceptSeeder.ConceptKey type,
+                             ConceptSeeder.ConceptKey interpretation,
+                             String authorEmail,
+                             String institutionIdentifier,
+                             List<String> authors,
+                             List<String> collectors,
+                             OffsetDateTime creationTime,
+                             RecordingUnitSeeder.RecordingUnitKey recordingUnitKey,
+                             String description,
+                             String comments,
+                             String isolationNumber,
+                             Integer taq,
+                             Integer tpq,
+                             String otherIdentifier,
+                             Set<ConceptSeeder.ConceptKey> chronologicalAttribution,
+                             Integer numberOfElements,
+                             OffsetDateTime collectionDate,
+                             ConceptSeeder.ConceptKey sanitaryState,
+                             Set<ConceptSeeder.ConceptKey> materialClass,
+                             Integer excelRowNumber) {
+            this(fullIdentifier, identifier, material, type, interpretation, authorEmail, institutionIdentifier, authors, collectors, creationTime, recordingUnitKey, description, comments, isolationNumber, taq, tpq, otherIdentifier, chronologicalAttribution, numberOfElements, collectionDate, sanitaryState, materialClass, excelRowNumber,
+                    List.of(), List.of());
+        }
+    }
 
+    /** The persons a file names without an address; a name that is not a first and a last name is left out. */
+    private void addByName(List<Person> persons, List<DocumentSeeder.PersonName> names, Institution institution) {
+        for (DocumentSeeder.PersonName name : names) {
+            if (name.firstname() != null) {
+                Person person = personSeeder.findOrCreateByName(name.firstname(), name.lastname(), institution);
+                if (!persons.contains(person)) persons.add(person);
+            }
+        }
     }
 
     private List<Person> buildPersonList(Map<String, Person> personCache, List<String> emails, String fieldPrefix, Institution institution) {
@@ -130,6 +172,7 @@ public class SpecimenSeeder {
 
         flushInBatches(toInsert, progress);
         flushInBatches(toUpdate, progress);
+        linkContainers(specs, built, toInsert, toUpdate);
         // specs skipped as in-batch duplicates never went into toInsert/toUpdate,
         // so they'd otherwise never be accounted for in the running total.
         progress.advance(specs.size() - toInsert.size() - toUpdate.size());
@@ -180,15 +223,16 @@ public class SpecimenSeeder {
                 if (c == null) throw MissingConceptException.of(conceptSeeder, s.type(), institutionId);
                 return c;
             });
-            Concept material = resolveOptionalConcept(conceptsByKey, "material", s.material(), institutionId);
+            Set<Concept> material = resolveConcepts(conceptsByKey, "material", s.material(), institutionId);
             Concept interpretation = resolveOptionalConcept(conceptsByKey, "interpretation", s.interpretation(), institutionId);
-            Concept chronologicalAttribution = resolveOptionalConcept(conceptsByKey, "chronologicalAttribution", s.chronologicalAttribution(), institutionId);
+            Set<Concept> chronologicalAttribution = resolveConcepts(conceptsByKey, "chronologicalAttribution", s.chronologicalAttribution(), institutionId);
             Concept sanitaryState = resolveOptionalConcept(conceptsByKey, "sanitaryState", s.sanitaryState(), institutionId);
-            Concept materialClass = resolveOptionalConcept(conceptsByKey, "materialClass", s.materialClass(), institutionId);
+            Set<Concept> materialClass = resolveConcepts(conceptsByKey, "materialClass", s.materialClass(), institutionId);
             Person author = SeederUtils.field("authorEmail", () -> personSeeder.resolveCached(personCache, s.authorEmail(), institution));
 
             List<Person> authors    = buildPersonList(personCache, s.authors,    "authors", institution);
             List<Person> collectors = buildPersonList(personCache, s.collectors, "collectors", institution);
+            addByName(collectors, s.collectorNames(), institution);
 
             RecordingUnit ru = SeederUtils.field("UE", () -> {
                 RecordingUnit found = recordingUnitsByKey.get(s.recordingUnitKey());
@@ -200,7 +244,7 @@ public class SpecimenSeeder {
             toGetOrCreate.setCreatedByInstitution(institution);
             toGetOrCreate.setIdentifier(s.identifier);
             toGetOrCreate.setType(cat);
-            toGetOrCreate.setCreatedBy(author);
+            toGetOrCreate.setCreatedBy(ImportActor.creatorOr(() -> author));
             toGetOrCreate.setFullIdentifier(s.fullIdentifier);
             toGetOrCreate.setRecordingUnit(ru);
             toGetOrCreate.setActionUnit(ru.getActionUnit());
@@ -209,7 +253,7 @@ public class SpecimenSeeder {
             toGetOrCreate.setCreationTime(s.creationTime);
             // mutable — Hibernate needs to write into this collection when merging onto an already-
             // persisted specimen during a re-import (Set.of() throws UnsupportedOperationException then)
-            toGetOrCreate.setMaterial(material != null ? new HashSet<>(Set.of(material)) : new HashSet<>());
+            toGetOrCreate.setMaterial(material);
             toGetOrCreate.setNormalizedInterpretation(interpretation);
             toGetOrCreate.setDescription(s.description());
             toGetOrCreate.setComments(s.comments());
@@ -221,12 +265,23 @@ public class SpecimenSeeder {
             toGetOrCreate.setNumberOfElements(s.numberOfElements());
             toGetOrCreate.setCollectionDate(s.collectionDate());
             toGetOrCreate.setSanitaryState(sanitaryState);
-            toGetOrCreate.setMaterialClass(materialClass != null ? new HashSet<>(Set.of(materialClass)) : new HashSet<>());
+            toGetOrCreate.setMaterialClass(materialClass);
             return toGetOrCreate;
         } catch (Exception e) {
             throw new IllegalStateException(
                     "[Spécimen ligne " + SeederUtils.lineNumber(s.excelRowNumber(), index) + "] '" + s.fullIdentifier() + "' : " + e.getMessage(), e);
         }
+    }
+
+    private static Set<ConceptSeeder.ConceptKey> orEmpty(Set<ConceptSeeder.ConceptKey> keys) {
+        return keys == null ? Set.of() : keys;
+    }
+
+    private Set<Concept> resolveConcepts(Map<ConceptSeeder.ConceptKey, Concept> conceptsByKey, String fieldName,
+                                         Set<ConceptSeeder.ConceptKey> keys, Long institutionId) {
+        Set<Concept> result = new HashSet<>();
+        orEmpty(keys).forEach(key -> result.add(resolveOptionalConcept(conceptsByKey, fieldName, key, institutionId)));
+        return result;
     }
 
     private Concept resolveOptionalConcept(Map<ConceptSeeder.ConceptKey, Concept> conceptsByKey, String fieldName, ConceptSeeder.ConceptKey key, Long institutionId) {
@@ -258,6 +313,35 @@ public class SpecimenSeeder {
             originLinks.relation().setParentsUnchecked(sp.getId(), Set.of(sp.getRecordingUnit().getId()),
                     sp.getCreatedByInstitution().getId(), projectId);
         }
+    }
+
+    /**
+     * The containers the lines name, for the finds just saved; a find on several lines is in all of their containers.
+     * A find whose lines name none keeps the ones it has.
+     */
+    private void linkContainers(List<SpecimenSpecs> specs, List<Specimen> built, List<Specimen> inserted,
+                                List<Specimen> updated) {
+        Map<String, Set<String>> namedByFind = new HashMap<>();
+        for (int i = 0; i < built.size(); i++) {
+            List<String> named = specs.get(i).containers();
+            if (!named.isEmpty()) {
+                namedByFind.computeIfAbsent(dedupKey(built.get(i)), k -> new LinkedHashSet<>()).addAll(named);
+            }
+        }
+        if (namedByFind.isEmpty()) return;
+
+        Map<Long, Map<String, Long>> containersByProject = new HashMap<>();
+        Stream.concat(inserted.stream(), updated.stream()).forEach(sp -> {
+            Set<String> named = namedByFind.get(dedupKey(sp));
+            if (named == null || sp.getId() == null) return;
+            Long projectId = sp.getRecordingUnit().getActionUnit().getId();
+            Map<String, Long> ids = containersByProject.computeIfAbsent(projectId, id -> containerRepository
+                    .findAllByActionUnitId(id).stream()
+                    .collect(Collectors.toMap(Container::getIdentifier, Container::getId, (a, b) -> a)));
+            Set<Long> parents = named.stream().map(ids::get).filter(Objects::nonNull).collect(Collectors.toSet());
+            containerSpecimenLinks.relation().setParentsUnchecked(sp.getId(), parents,
+                    sp.getCreatedByInstitution().getId(), projectId);
+        });
     }
 
     private String dedupKey(Specimen sp) {
@@ -311,11 +395,11 @@ public class SpecimenSeeder {
         Map<String, Set<String>> lowerIdcsByVocab = new HashMap<>();
         for (SpecimenSpecs s : specs) {
             addConceptKey(lowerIdcsByVocab, s.type());
-            addConceptKey(lowerIdcsByVocab, s.material());
+            orEmpty(s.material()).forEach(key -> addConceptKey(lowerIdcsByVocab, key));
             addConceptKey(lowerIdcsByVocab, s.interpretation());
-            addConceptKey(lowerIdcsByVocab, s.chronologicalAttribution());
+            orEmpty(s.chronologicalAttribution()).forEach(key -> addConceptKey(lowerIdcsByVocab, key));
             addConceptKey(lowerIdcsByVocab, s.sanitaryState());
-            addConceptKey(lowerIdcsByVocab, s.materialClass());
+            orEmpty(s.materialClass()).forEach(key -> addConceptKey(lowerIdcsByVocab, key));
         }
         Map<ConceptSeeder.ConceptKey, Concept> result = new HashMap<>();
         for (var entry : lowerIdcsByVocab.entrySet()) {

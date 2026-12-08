@@ -66,6 +66,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import fr.siamois.domain.models.vocabulary.Concept;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -331,7 +332,11 @@ public class RecordingUnitService implements ArkEntityService {
         }
 
 
-        managedRecordingUnit.setChronologicalAttribution(recordingUnit.getChronologicalAttribution());
+        // the incoming set may be the managed one itself: copy before clearing
+        Set<Concept> chronology = recordingUnit.getChronologicalAttribution() == null
+                ? new HashSet<>() : new HashSet<>(recordingUnit.getChronologicalAttribution());
+        managedRecordingUnit.getChronologicalAttribution().clear();
+        managedRecordingUnit.getChronologicalAttribution().addAll(chronology);
         managedRecordingUnit.setGeomorphologicalAgent(recordingUnit.getGeomorphologicalAgent());
 
     }

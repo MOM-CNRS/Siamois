@@ -1,5 +1,6 @@
 package fr.siamois.ui.api.openapi.v1.service;
 
+import fr.siamois.domain.models.form.customfield.CustomFieldRelation;
 import fr.siamois.domain.models.form.customfield.CustomField;
 import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldBoolean;
 import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldDateTime;
@@ -130,7 +131,7 @@ public class SpecimenAnswersProjector {
 
     private static Object readBinding(SpecimenDTO row, CustomField field) {
         String binding = field.getValueBinding();
-        if (binding == null || binding.isBlank()) {
+        if (binding == null || binding.isBlank() || field instanceof CustomFieldRelation) {
             return null;
         }
         PropertyDescriptor descriptor = BeanUtils.getPropertyDescriptor(SpecimenDTO.class, binding);

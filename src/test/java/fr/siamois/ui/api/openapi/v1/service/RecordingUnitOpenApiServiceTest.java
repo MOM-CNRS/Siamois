@@ -307,6 +307,27 @@ class RecordingUnitOpenApiServiceTest {
         assertThatCode(() -> service.requireEditable(1026L, personDto, SCOPE, "fr")).doesNotThrowAnyException();
     }
 
+    /** A token request binds no user by itself: the hierarchy write needs one. */
+    @Test
+    void addExistingChild_writesTheHierarchyAsTheCaller() {
+        InstitutionDTO inst = new InstitutionDTO();
+        inst.setId(10L);
+        ruDto.setCreatedByInstitution(inst);
+        when(recordingUnitService.findAccessibleRecordingUnitWithEntity(eq("1026"), eq(SCOPE), isNull()))
+                .thenReturn(new RecordingUnitService.AccessibleRecordingUnit(ruEntity, ruDto));
+        when(profilePermissionService.hasRecordingUnitWritePermission(any(UserInfo.class), same(ruDto))).thenReturn(true);
+        java.util.concurrent.atomic.AtomicReference<UserInfo> bound = new java.util.concurrent.atomic.AtomicReference<>();
+        org.mockito.Mockito.doAnswer(invocation -> {
+            bound.set(fr.siamois.utils.context.ExecutionContextHolder.get());
+            return null;
+        }).when(recordingUnitService).addHierarchyChild(org.mockito.ArgumentMatchers.anyLong(), eq(7L));
+
+        service.addExistingChild("1026", 7L, personDto, SCOPE);
+
+        assertThat(bound.get()).isNotNull();
+        assertThat(bound.get().getUser()).isSameAs(personDto);
+    }
+
     @Test
     void buildMobileDetail_setsPermissionsFromWritePermissionCheck() {
         InstitutionDTO inst = new InstitutionDTO();

@@ -54,9 +54,9 @@ public class ImportAsyncRunner {
 
     @Async("importTaskExecutor")
     public void persistAsync(ImportSpecs specs, ActionUnitDTO project, ImportProgress progress, SeedCounts seedCounts,
-                              Runnable onSuccess, Consumer<Exception> onError) {
+                              fr.siamois.domain.models.UserInfo userInfo, Runnable onSuccess, Consumer<Exception> onError) {
         try {
-            seeder.seedAll(specs, project, progress, seedCounts);
+            seeder.seedAll(specs, project, progress, seedCounts, userInfo);
             onSuccess.run();
             progress.complete();
         } catch (Exception e) {

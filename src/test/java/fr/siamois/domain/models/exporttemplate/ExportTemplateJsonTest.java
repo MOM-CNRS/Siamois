@@ -267,4 +267,20 @@ class ExportTemplateJsonTest {
         assertThatThrownBy(() -> ExportTemplateJson.parse(unknownProperty))
                 .isInstanceOf(InvalidExportTemplateException.class).hasMessageContaining("Unknown field property");
     }
+
+    @org.junit.jupiter.api.Test
+    void targetOrder_givesTheOrderOfSheetsAndColumns_whateverTheOrderOfTheSchema() {
+        String json = """
+                {"version":3,"id":"x","templateVersion":"1","name":"n","sources":{},
+                 "schema_target":{"b.y":{"type":"text"},"a.z":{"type":"text"},"a.a":{"type":"text"}},
+                 "target_order":["a.z","a.a","b.y"],"fields":[]}
+                """;
+        var definition = ExportTemplateJson.parse(json);
+        org.assertj.core.api.Assertions.assertThat(definition.sheets())
+                .extracting(ExportTemplateDefinition.Sheet::name).containsExactly("a", "b");
+        org.assertj.core.api.Assertions.assertThat(definition.sheets().get(0).columns())
+                .extracting(ExportTemplateDefinition.Column::header).containsExactly("z", "a");
+        org.assertj.core.api.Assertions.assertThat(ExportTemplateJson.parse(ExportTemplateJson.toJson(definition)))
+                .isEqualTo(definition);
+    }
 }

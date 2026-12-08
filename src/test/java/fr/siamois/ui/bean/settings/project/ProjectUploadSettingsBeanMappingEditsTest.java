@@ -53,7 +53,7 @@ class ProjectUploadSettingsBeanMappingEditsTest {
 
     @BeforeEach
     void setUp() {
-        bean = new ProjectUploadSettingsBean(importService, seeder, asyncRunner, linkService, catalog, session, templateService);
+        bean = new ProjectUploadSettingsBean(importService, seeder, asyncRunner, linkService, catalog, session, null, null, null, templateService);
         // « Contextes » est rattachée aux UE ; « Matériau » n'est pas reconnue, « Couche » l'est.
         SheetMetadata meta = new SheetMetadata(
                 Map.of(ImportSchema.RECORDING_UNIT, List.of("Contextes")),
@@ -146,6 +146,27 @@ class ProjectUploadSettingsBeanMappingEditsTest {
                 .containsEntry("materiau", "nature label")
                 .containsEntry("couche", ImportSchema.IGNORED_COLUMN);
         assertThat(bean.isMappingEdited()).isTrue();
+    }
+
+    @Test
+    void refreshValidation_readsTheFileAgain_thoughNothingWasEdited() {
+        bean.setUploadedBytes(new byte[]{1});
+
+        bean.refreshValidation();
+
+        verify(asyncRunner).parseAsync(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void pickingATemplate_showsItsNameAndVersion() {
+        bean.setUploadedBytes(new byte[]{1});
+        bean.setTemplateOptions(new java.util.ArrayList<>(List.of(option(true))));
+        bean.setSelectedTemplateKey("5");
+
+        bean.onMappingSourceChange();
+
+        assertThat(bean.getSaveName()).isEqualTo("Chartres");
+        assertThat(bean.getSaveVersion()).isEqualTo("1.0.0");
     }
 
     @Test

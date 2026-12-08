@@ -20,6 +20,7 @@ import fr.siamois.domain.services.permissions.ProfilePermissionService;
 import fr.siamois.domain.services.permissions.ProfileService;
 import fr.siamois.domain.services.tree.HierarchyTreeQuery;
 import fr.siamois.domain.services.vocabulary.ConceptService;
+import fr.siamois.domain.services.vocabulary.CustomFieldCandidateService;
 import fr.siamois.dto.FieldQuery;
 import fr.siamois.dto.FilterDTO;
 import fr.siamois.dto.TreePage;
@@ -317,19 +318,22 @@ public class ActionUnitService implements ArkEntityService {
                 .filter(candidate -> candidate.supports(templateId))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Unknown project template: " + templateId));
+        // the fields of a template are not documented in the thesaurus
+        Runnable apply = () -> CustomFieldCandidateService.withoutCandidates(
+                () -> applier.apply(info, templateId, projectId));
         if (applier.transactional()) {
-            applier.apply(info, templateId, projectId);
+            apply.run();
             return;
         }
         // the default configuration is seeded after commit and never cancels the creation
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            applier.apply(info, templateId, projectId);
+            apply.run();
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                applier.apply(info, templateId, projectId);
+                apply.run();
             }
         });
     }

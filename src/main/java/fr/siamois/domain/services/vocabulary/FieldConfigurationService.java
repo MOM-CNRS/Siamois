@@ -1,5 +1,6 @@
 package fr.siamois.domain.services.vocabulary;
 
+import fr.siamois.dto.entity.vocabulary.ConceptDTO;
 import fr.siamois.annotations.ExecutionTimeLogger;
 import fr.siamois.domain.models.UserInfo;
 import fr.siamois.domain.models.exceptions.ErrorProcessingExpansionException;
@@ -667,7 +668,28 @@ public class FieldConfigurationService {
     @ExecutionTimeLogger
     public List<ConceptAutocompleteDTO> fetchAutocomplete(@NonNull UserInfo info, @NonNull String fieldCode, @Nullable String input, @Nullable Long actionUnitId) throws NoConfigForFieldException {
         ConceptFieldConfig config = selfProvider.getObject().findConfigurationForFieldCode(info, fieldCode, actionUnitId);
-        return autocompleteRepository.findMatchingConceptsFor(config.getConcept(), info.getLang(), input, LIMIT_RESULTS);
+        return valuesOfFieldCode(config.getConcept(), info.getLang(), input, LIMIT_RESULTS);
+    }
+
+    /**
+     * The values of a field code's concept: the concepts imported in its context, else, for a branch taken from
+     * another thesaurus (whose labels carry no context), the concept's descendants.
+     */
+    private List<ConceptAutocompleteDTO> valuesOfFieldCode(Concept field, String lang, @Nullable String input, int limit) {
+        List<ConceptAutocompleteDTO> values = autocompleteRepository.findMatchingConceptsFor(field, lang, input, limit);
+        return values.isEmpty()
+                ? autocompleteRepository.findMatchingConceptsInBranchOf(field, lang, input, limit)
+                : values;
+    }
+
+    /**
+     * Every value of a field code for the institution, not only the first {@link #LIMIT_RESULTS}: for a list a
+     * person picks from.
+     */
+    @NonNull
+    public List<ConceptAutocompleteDTO> fetchAllValues(@NonNull UserInfo info, @NonNull String fieldCode) throws NoConfigForFieldException {
+        ConceptFieldConfig config = selfProvider.getObject().findConfigurationForFieldCode(info, fieldCode, (Long) null);
+        return valuesOfFieldCode(config.getConcept(), info.getLang(), null, FROZEN_SCAN_LIMIT);
     }
 
     /**
@@ -725,6 +747,31 @@ public class FieldConfigurationService {
         int limit = scanLimit(conceptFieldFormConfig, states);
         List<ConceptAutocompleteDTO> candidates = findCandidates(conceptFieldFormConfig, info.getLang(), input, limit);
         return applyStates(candidates, conceptFieldFormConfig, states);
+    }
+
+    /**
+     * The values a field offers under exactly this label, in the list set up for it on the project and the type: the
+     * same list as on the record's page. Empty when no list is set up for the field there, which is then read where its
+     * field code is.
+     */
+    @NonNull
+    @Transactional(readOnly = true)
+    public Optional<List<ConceptDTO>> findOfferedByLabel(@NonNull CustomFieldConcept conceptField, @Nullable Long actionUnitId,
+                                                         @Nullable Long valueConceptId, @NonNull String label) {
+        return findFieldFormConfig(conceptField, actionUnitId, valueConceptId)
+                .filter(config -> !config.isNotValid())
+                .map(config -> selfProvider.getObject()
+                        .fetchValuesPage(conceptField, config, "fr", label, 0, FROZEN_SCAN_LIMIT).items().stream()
+                        .filter(value -> isLabelled(value, label))
+                        .map(value -> value.getConceptLabelToDisplay().getConcept())
+                        .distinct()
+                        .toList());
+    }
+
+    private static boolean isLabelled(ConceptAutocompleteDTO value, String label) {
+        return label.equalsIgnoreCase(value.getOriginalPrefLabel())
+                || label.equalsIgnoreCase(value.getConceptLabelToDisplay().getLabel())
+                || value.getAltLabels() != null && value.getAltLabels().stream().anyMatch(label::equalsIgnoreCase);
     }
 
     /**

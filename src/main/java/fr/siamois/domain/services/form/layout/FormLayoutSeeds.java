@@ -39,6 +39,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class FormLayoutSeeds {
 
+    private static final String VOCABULARY_EXT_ID = "vocabularyExtId";
+    private static final String CONCEPT_EXT_ID = "conceptExtId";
+
     private static final String FIELD_ID = "fieldId";
 
     private static final String FIELDS = "fields";
@@ -95,6 +98,34 @@ public class FormLayoutSeeds {
         return ids;
     }
 
+    /**
+     * The fields of the sections the initial layout does not give the type: those kept for other types only
+     * ({@code "onlyForTypes"}) and those that exclude it ({@code "exceptForTypes"}). What a type configured by a
+     * project template does not show.
+     */
+    public Set<Long> fieldIdsNotForType(ConfigurableTable table, String vocabularyExtId, String conceptExtId) {
+        Set<Long> ids = new HashSet<>();
+        for (JsonNode group : rawOf(table).get(GROUPS)) {
+            JsonNode only = group.get("onlyForTypes");
+            boolean hidden = only != null && !cites(only, vocabularyExtId, conceptExtId)
+                    || cites(group.path("exceptForTypes"), vocabularyExtId, conceptExtId);
+            if (hidden) {
+                group.get(FIELDS).forEach(field -> ids.add(field.get(FIELD_ID).asLong()));
+            }
+        }
+        return ids;
+    }
+
+    private static boolean cites(JsonNode types, String vocabularyExtId, String conceptExtId) {
+        for (JsonNode type : types) {
+            if (type.get(VOCABULARY_EXT_ID).asText().equalsIgnoreCase(vocabularyExtId)
+                    && type.get(CONCEPT_EXT_ID).asText().equalsIgnoreCase(conceptExtId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** The rules the initial layout gives a field, {@link FieldRules#NONE} when it has none. */
     public FieldRules rulesOf(ConfigurableTable table, long fieldId) {
         for (JsonNode group : rawOf(table).get(GROUPS)) {
@@ -118,7 +149,7 @@ public class FormLayoutSeeds {
 
     /**
      * The default the initial layout gives a field, null when it has none. Its concepts are cited like the
-     * rules' ({@code {"concepts":[{"vocabularyExtId":…,"conceptExtId":…}]}}); one this instance does not
+     * rules' ({@code {"concepts":[{VOCABULARY_EXT_ID:…,CONCEPT_EXT_ID:…}]}}); one this instance does not
      * have drops the whole default (a warning is logged) rather than a half of it.
      */
     private FieldDefault defaultOf(ConfigurableTable table, long fieldId, JsonNode value) {
@@ -138,8 +169,8 @@ public class FormLayoutSeeds {
     /** Replaces every thesaurus-identified concept by its internal id; null if one is unknown. */
     private JsonNode withInternalConceptIds(JsonNode node) {
         if (node.isObject()) {
-            if (node.has("vocabularyExtId") && node.has("conceptExtId")) {
-                Optional<Long> id = conceptIds.conceptId(node.get("vocabularyExtId").asText(), node.get("conceptExtId").asText());
+            if (node.has(VOCABULARY_EXT_ID) && node.has(CONCEPT_EXT_ID)) {
+                Optional<Long> id = conceptIds.conceptId(node.get(VOCABULARY_EXT_ID).asText(), node.get(CONCEPT_EXT_ID).asText());
                 if (id.isEmpty()) return null;
                 ObjectNode out = MAPPER.createObjectNode();
                 out.put("conceptId", String.valueOf(id.get()));

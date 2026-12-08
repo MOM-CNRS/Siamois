@@ -88,6 +88,12 @@ public final class ExportTemplateJson {
     private static final String PARTS = "parts";
     private static final String CONCAT = "concat";
     private static final String LIST = "list";
+    private static final String SPLIT = "split";
+    private static final String UNIT = "unit";
+    private static final String PART = "part";
+    private static final String TARGET_ORDER = "target_order";
+    private static final String FORMAT = "format";
+    private static final String VALUES = "values";
 
     private ExportTemplateJson() {
         throw new UnsupportedOperationException();
@@ -134,6 +140,8 @@ public final class ExportTemplateJson {
         if (!sheetOptions.isEmpty()) out.put(SHEETS, sheetOptions);
         if (!emptySheets.isEmpty()) out.put(EMPTY_SHEETS, emptySheets);
         out.put(SCHEMA_TARGET, schemaTarget);
+        // L'ordre des feuilles et des colonnes : un objet JSON ne le garde pas (la base le réordonne).
+        out.put(TARGET_ORDER, List.copyOf(schemaTarget.keySet()));
         out.put(FIELDS, fields);
         return out;
     }
@@ -222,24 +230,44 @@ public final class ExportTemplateJson {
                 Map<String, Object> entry = new LinkedHashMap<>();
                 entry.put(TARGET, target);
                 if (rule instanceof DirectRule r) {
-                    entry.put(SOURCE, aliasAt(primary, r.path()));
-                    entry.put(FIELD, fieldToWire(r.field()));
-                    if (r.list() != null) {
-                        entry.put(LIST, Map.of(SEPARATOR, r.list().separator(), SORTED, r.list().sorted()));
-                    }
+                    writeDirect(entry, primary, r);
                 } else if (rule instanceof ConstantRule r) {
                     entry.put(SOURCE, primary);
                     entry.put(CONSTANT, r.value());
                 } else if (rule instanceof ConcatRule r) {
-                    entry.put(SOURCE, primary);
-                    Map<String, Object> concat = new LinkedHashMap<>();
-                    concat.put(SEPARATOR, r.separator());
-                    concat.put(LABEL_SEPARATOR, r.labelSeparator());
-                    concat.put(PARTS, r.parts().stream().map(p -> partToWire(p, primary)).toList());
-                    entry.put(CONCAT, concat);
+                    writeConcat(entry, primary, r);
                 }
                 fields.add(entry);
             }
+        }
+
+        private void writeDirect(Map<String, Object> entry, String primary, DirectRule r) {
+            entry.put(SOURCE, aliasAt(primary, r.path()));
+            entry.put(FIELD, fieldToWire(r.field()));
+            if (r.list() != null) {
+                entry.put(LIST, Map.of(SEPARATOR, r.list().separator(), SORTED, r.list().sorted()));
+            }
+            if (r.split() != null) {
+                entry.put(SPLIT, Map.of(SEPARATOR, r.split().separator(), PART, r.split().part()));
+            }
+            if (r.unit() != null) {
+                entry.put(UNIT, r.unit());
+            }
+            if (r.format() != null) {
+                entry.put(FORMAT, r.format());
+            }
+            if (!r.values().isEmpty()) {
+                entry.put(VALUES, r.values());
+            }
+        }
+
+        private void writeConcat(Map<String, Object> entry, String primary, ConcatRule r) {
+            entry.put(SOURCE, primary);
+            Map<String, Object> concat = new LinkedHashMap<>();
+            concat.put(SEPARATOR, r.separator());
+            concat.put(LABEL_SEPARATOR, r.labelSeparator());
+            concat.put(PARTS, r.parts().stream().map(p -> partToWire(p, primary)).toList());
+            entry.put(CONCAT, concat);
         }
 
         private static List<Integer> allIndexes(int count) {
@@ -321,7 +349,8 @@ public final class ExportTemplateJson {
     public static ExportTemplateDefinition fromJson(@Nullable JsonNode root) {
         JsonNode node = requireObject(root, "template");
         only(node, "template", VERSION, "id", TEMPLATE_VERSION, "name", FILE_NAME_PATTERN, SOURCES,
-                ROOT_CONNECTIONS, SHEETS, EMPTY_SHEETS, SCHEMA_TARGET, FIELDS);
+                ROOT_CONNECTIONS, SHEETS, EMPTY_SHEETS, SCHEMA_TARGET, TARGET_ORDER,
+                FIELDS);
         int version = requireInt(node, VERSION);
         if (version != ExportTemplateDefinition.CURRENT_SCHEMA_VERSION) {
             throw new InvalidExportTemplateException("Unsupported version: " + version);
@@ -331,7 +360,9 @@ public final class ExportTemplateJson {
         addSourcelessSheets(required(node, SCHEMA_TARGET), sheetSources);
         addEmptySheets(node, sheetSources);
         Map<String, JsonNode> sheetOptions = readSheetOptions(node, sheetSources);
-        Map<String, Map<String, OutputType>> columns = readSchemaTarget(required(node, SCHEMA_TARGET), sheetSources);
+        Map<String, Map<String, OutputType>> columns = ordered(
+                readSchemaTarget(required(node, SCHEMA_TARGET), sheetSources),
+                readList(node, TARGET_ORDER, false, n -> requireString(n, "target_order entry")));
         Map<String, Map<String, List<Rule>>> rules = readFields(required(node, FIELDS), declared, sheetSources, columns);
 
         List<Sheet> sheets = new ArrayList<>();
@@ -476,6 +507,24 @@ public final class ExportTemplateJson {
         return out;
     }
 
+    /** Feuilles et colonnes dans l'ordre de {@code target_order} ; ce qu'il ne cite pas suit. */
+    private static Map<String, Map<String, OutputType>> ordered(Map<String, Map<String, OutputType>> columns,
+                                                              List<String> order) {
+        Map<String, Map<String, OutputType>> out = new LinkedHashMap<>();
+        for (String target : order) {
+            int dot = target.indexOf('.');
+            String sheet = dot > 0 ? target.substring(0, dot) : "";
+            OutputType type = columns.getOrDefault(sheet, Map.of()).get(target.substring(dot + 1));
+            if (type == null) {
+                throw new InvalidExportTemplateException("'target_order' cites unknown target '" + target + "'");
+            }
+            out.computeIfAbsent(sheet, k -> new LinkedHashMap<>()).put(target.substring(dot + 1), type);
+        }
+        columns.forEach((sheet, headers) -> headers.forEach((header, type) ->
+                out.computeIfAbsent(sheet, k -> new LinkedHashMap<>()).putIfAbsent(header, type)));
+        return out;
+    }
+
     private static String[] splitTarget(String target, Map<String, List<String>> sheetSources) {
         int dot = target.indexOf('.');
         if (dot <= 0 || dot == target.length() - 1) {
@@ -496,7 +545,7 @@ public final class ExportTemplateJson {
         if (!node.isArray()) throw new InvalidExportTemplateException("'fields' must be an array");
         for (JsonNode f : node) {
             requireObject(f, "field entry");
-            only(f, "field entry", TARGET, SOURCE, FIELD, LIST, CONSTANT, CONCAT, "status");
+            only(f, "field entry", TARGET, SOURCE, FIELD, LIST, SPLIT, UNIT, FORMAT, VALUES, CONSTANT, CONCAT, "status");
             String target = requireText(f, TARGET);
             String[] t = splitTarget(target, sheetSources);
             if (!columns.getOrDefault(t[0], Map.of()).containsKey(t[1])) {
@@ -516,6 +565,18 @@ public final class ExportTemplateJson {
         return out;
     }
 
+    /** The options that shape the value read from a field: a constant or a concat takes none. */
+    private static void requireNoFieldOption(JsonNode f) {
+        for (String option : List.of(LIST, SPLIT, UNIT)) {
+            if (f.has(option)) {
+                throw new InvalidExportTemplateException("'" + option + "' only applies to a 'field' entry");
+            }
+        }
+        if (f.has(FORMAT) || f.has(VALUES)) {
+            throw new InvalidExportTemplateException("'format' and 'values' only apply to a 'field' entry");
+        }
+    }
+
     private static Rule ruleFromEntry(JsonNode f, Resolved resolved, Map<String, Declared> declared, List<Integer> sources) {
         boolean hasField = f.has(FIELD);
         boolean hasConstant = f.has(CONSTANT);
@@ -523,11 +584,12 @@ public final class ExportTemplateJson {
         if ((hasField ? 1 : 0) + (hasConstant ? 1 : 0) + (hasConcat ? 1 : 0) != 1) {
             throw new InvalidExportTemplateException("A field entry needs exactly one of 'field', 'constant' or 'concat'");
         }
-        if (f.has(LIST) && !hasField) {
-            throw new InvalidExportTemplateException("'list' only applies to a 'field' entry");
+        if (!hasField) {
+            requireNoFieldOption(f);
         }
         if (hasField) {
-            return new DirectRule(sources, fieldFromJson(f.get(FIELD)), resolved.path(), listOptions(f.get(LIST)));
+            return new DirectRule(sources, fieldFromJson(f.get(FIELD)), resolved.path(), listOptions(f.get(LIST)),
+                    splitOptions(f.get(SPLIT)), optionalText(f, UNIT), optionalText(f, FORMAT), values(f.get(VALUES)));
         }
         if (hasConstant) {
             if (!resolved.path().isEmpty()) {
@@ -592,6 +654,22 @@ public final class ExportTemplateJson {
     }
 
     @Nullable
+    private static SplitOptions splitOptions(@Nullable JsonNode node) {
+        if (node == null || node.isNull()) return null;
+        requireObject(node, SPLIT);
+        only(node, SPLIT, SEPARATOR, PART);
+        int part = node.path(PART).asInt(0);
+        if (part < 1) throw new InvalidExportTemplateException("'part' starts at 1");
+        return new SplitOptions(requireString(node.get(SEPARATOR), SEPARATOR), part);
+    }
+
+    private static Map<String, String> values(@Nullable JsonNode node) {
+        if (node == null || node.isNull()) return Map.of();
+        Map<String, String> out = new LinkedHashMap<>();
+        requireObject(node, VALUES).fields().forEachRemaining(e -> out.put(e.getKey(), requireString(e.getValue(), VALUES)));
+        return out;
+    }
+
     private static ListOptions listOptions(@Nullable JsonNode node) {
         if (node == null || node.isNull()) return null;
         requireObject(node, LIST);
@@ -670,7 +748,7 @@ public final class ExportTemplateJson {
     }
 
     private static Rule withSources(Rule rule, List<Integer> sources) {
-        if (rule instanceof DirectRule r) return new DirectRule(sources, r.field(), r.path(), r.list());
+        if (rule instanceof DirectRule r) return new DirectRule(sources, r.field(), r.path(), r.list(), r.split(), r.unit(), r.format(), r.values());
         if (rule instanceof ConstantRule r) return new ConstantRule(sources, r.value());
         ConcatRule r = (ConcatRule) rule;
         return new ConcatRule(sources, r.parts(), r.separator(), r.labelSeparator());

@@ -168,6 +168,29 @@ public class RelationLinkQueries {
         return Boolean.TRUE.equals(result);
     }
 
+    /**
+     * Whether the definition already links the source to the target, in that direction, with that qualifier (or with
+     * none when it is null).
+     *
+     * @param ignoredLinkId the link being modified, null for a new one
+     */
+    public boolean linkedAs(long definitionId, RelationEndKind sourceKind, long sourceId,
+                            RelationEndKind targetKind, long targetId, Long qualifierId, Long ignoredLinkId) {
+        Object result = entityManager.createNativeQuery("""
+                        SELECT EXISTS (SELECT 1 FROM relation_link l WHERE l.fk_relation_definition_id = :definition
+                          AND l.source_kind = :source_kind AND l.source_id = :source_id
+                          AND l.target_kind = :target_kind AND l.target_id = :target_id
+                          AND COALESCE(l.fk_qualifier_concept_id, 0) = :qualifier AND l.relation_link_id <> :ignored)
+                        """)
+                .setParameter(DEFINITION, definitionId)
+                .setParameter("source_kind", sourceKind.name()).setParameter("source_id", sourceId)
+                .setParameter("target_kind", targetKind.name()).setParameter("target_id", targetId)
+                .setParameter("qualifier", qualifierId == null ? 0L : qualifierId)
+                .setParameter("ignored", ignoredLinkId == null ? 0L : ignoredLinkId)
+                .getSingleResult();
+        return Boolean.TRUE.equals(result);
+    }
+
     private static final String COUNT_AT_EITHER_END_SQL = """
             SELECT count(*) FROM relation_link l WHERE l.fk_relation_definition_id = :definition
               AND ((l.source_kind = :kind AND l.source_id = :id) OR (l.target_kind = :kind AND l.target_id = :id))""";

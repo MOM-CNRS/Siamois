@@ -368,7 +368,8 @@ function unitCells(display: Map<string, Tile>, rowOf: (id: string) => number): M
 }
 
 // A link down more than one row keeps a pass on each row between its ends, in its older unit's lane: the tiles make
-// room for it, so that it crosses the rows between them. Each link's chain, from its more recent end down, orders the
+// room for it, so that it crosses the rows between them. The links of a lane share one pass on a row, so they run down
+// as one line rather than side by side (the pointer tells them apart). Each link's chain, from its more recent end down, orders the
 // rows.
 function addPasses(edges: HarrisEdge[], display: Map<string, Tile>, cells: Map<string, string[]>,
                    passRow: Map<string, number>, rowOf: (id: string) => number) {
@@ -384,10 +385,13 @@ function addPasses(edges: HarrisEdge[], display: Map<string, Tile>, cells: Map<s
     let upper = top;
     const passes: string[] = [];
     for (let row = from + 1; row < to; row++) {
-      const id = `pass:${e.id}:${row}`;
-      passRow.set(id, row);
+      const key = cellKey(display.get(bottom)!, row);
+      const id = `pass:${e.kind}:${key}`;
+      if (!passRow.has(id)) {
+        passRow.set(id, row);
+        push(cells, key, id);
+      }
       passes.push(id);
-      push(cells, cellKey(display.get(bottom)!, row), id);
       chains.push([upper, id]);
       upper = id;
     }
@@ -541,8 +545,8 @@ function markRedundant(edges: HarrisEdge[]) {
 }
 
 // The bridges of the links drawn: where a link's stretch across crosses another's upright, neither at its end; by
-// link id.
-export function bridges(edges: Array<Pick<HarrisEdge, "id" | "points">>): Map<string, Hop[]> {
+// link id. Links to the same unit join: none between them.
+export function bridges(edges: Array<Pick<HarrisEdge, "id" | "points"> & { target?: string }>): Map<string, Hop[]> {
   const uprights = uprightsOf(edges);
   const out = new Map<string, Hop[]>();
   for (const e of edges) {
@@ -554,38 +558,39 @@ export function bridges(edges: Array<Pick<HarrisEdge, "id" | "points">>): Map<st
 
 interface Upright {
   edge: string;
+  target?: string;
   x: number;
   top: number;
   bottom: number;
 }
 
-function uprightsOf(edges: Array<Pick<HarrisEdge, "id" | "points">>): Upright[] {
+function uprightsOf(edges: Array<Pick<HarrisEdge, "id" | "points"> & { target?: string }>): Upright[] {
   const uprights: Upright[] = [];
   for (const e of edges) {
     for (let i = 1; i < e.points.length; i++) {
       const [p, q] = [e.points[i - 1], e.points[i]];
-      if (p.x === q.x && p.y !== q.y) uprights.push({ edge: e.id, x: p.x, top: Math.min(p.y, q.y), bottom: Math.max(p.y, q.y) });
+      if (p.x === q.x && p.y !== q.y) uprights.push({ edge: e.id, target: e.target, x: p.x, top: Math.min(p.y, q.y), bottom: Math.max(p.y, q.y) });
     }
   }
   return uprights;
 }
 
-function hopsOf(e: Pick<HarrisEdge, "id" | "points">, uprights: Upright[]): Hop[] {
+function hopsOf(e: Pick<HarrisEdge, "id" | "points"> & { target?: string }, uprights: Upright[]): Hop[] {
   const hops: Hop[] = [];
   for (let i = 1; i < e.points.length; i++) {
     const [p, q] = [e.points[i - 1], e.points[i]];
     if (p.y !== q.y) continue;
-    for (const x of spaced(crossings(e.id, p, q, uprights))) hops.push({ segment: i - 1, x });
+    for (const x of spaced(crossings(e, p, q, uprights))) hops.push({ segment: i - 1, x });
   }
   return hops;
 }
 
 // Where a stretch across crosses the uprights of the other links, neither at its end.
-function crossings(edge: string, p: Point, q: Point, uprights: Upright[]): number[] {
+function crossings(edge: { id: string; target?: string }, p: Point, q: Point, uprights: Upright[]): number[] {
   const [left, right] = [Math.min(p.x, q.x), Math.max(p.x, q.x)];
   const xs = new Set<number>();
   for (const u of uprights) {
-    if (u.edge === edge || u.x <= left + 2 * HOP_RADIUS || u.x >= right - 2 * HOP_RADIUS) continue;
+    if (u.edge === edge.id || (edge.target && u.target === edge.target) || u.x <= left + 2 * HOP_RADIUS || u.x >= right - 2 * HOP_RADIUS) continue;
     if (u.top < p.y - 1 && u.bottom > p.y + 1) xs.add(u.x);
   }
   return [...xs];

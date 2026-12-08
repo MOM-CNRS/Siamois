@@ -372,7 +372,7 @@
                                                             minQueryLength="0" dropdown="false" scrollHeight="220" style="width:100%" forceSelection="true"
                                                             showEmptyMessage="true"
                                                             emptyMessage="#{langBean.msg('projectTables.drawer.params.typeAtLeastOne')}"
-                                                            onfocus="var w=PF('acBrancheW'); if (!w.panel.is(':visible')) w.search('')" onclick="var w=PF('acBrancheW'); if (!w.panel.is(':visible')) w.search('')"
+                                                            onfocus="var w=PF('acBrancheW'); if (!w.panel.is(':visible') &amp;&amp; !w.input.val()) w.search('')" onclick="var w=PF('acBrancheW'); if (!w.panel.is(':visible') &amp;&amp; !w.input.val()) w.search('')"
                                                             placeholder="#{langBean.msg('projectTables.drawer.params.brancheConceptPlaceholder')}">
                                                 <p:ajax event="itemSelect" update=":fieldEditForm:brancheRow" process="@this"/>
                                                 <p:ajax event="clear" update=":fieldEditForm:brancheRow" process="@this"/>
@@ -383,6 +383,11 @@
                                                 <i class="bi bi-box-arrow-up-right"/>
                                             </h:outputLink>
                                         </h:panelGroup>
+                                        <p:commandButton value="#{langBean.msg('projectTables.drawer.params.synchronize')}" icon="pi pi-sync"
+                                                         styleClass="ui-button-sm ui-button-outlined" style="margin-top:6px;"
+                                                         title="#{langBean.msg('projectTables.drawer.params.synchronizeHint')}"
+                                                         actionListener="#{projectTableFieldSettingsBean.synchronizeBranch()}"
+                                                         process="@form" update="@form"/>
                                     </div>
                                 </h:panelGroup>
 

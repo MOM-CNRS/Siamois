@@ -3,6 +3,7 @@ package fr.siamois.domain.models.exporttemplate;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import fr.siamois.domain.models.form.customfield.CustomField;
+import fr.siamois.domain.services.actionunit.DefaultProjectDefinition;
 import fr.siamois.domain.services.exporttemplate.ExportFieldResolver;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -16,13 +17,18 @@ import java.util.TreeSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Every concept a delivered template designates is the concept of a system field: no column silently stays empty. */
+/**
+ * Every concept a delivered template designates is the concept of a system field, or of an additional field the project
+ * templates create: no column silently stays empty.
+ */
 class DeliveredTemplatesConceptsTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @ParameterizedTest
-    @ValueSource(strings = {"rapport-operation-national", "rapport-operation-national-sous-marin"})
+    @ValueSource(strings = {"rapport-operation-national", "rapport-operation-national-sous-marin",
+            "rapport-operation-national-inventaires-simplifies",
+            "rapport-operation-national-contenants"})
     void everyDesignatedConceptBelongsToASystemField(String template) throws IOException {
         Set<String> known = new TreeSet<>();
         ExportFieldResolver resolver = new ExportFieldResolver(null, null);
@@ -33,6 +39,10 @@ class DeliveredTemplatesConceptsTest {
                 }
             }
         }
+
+        new DefaultProjectDefinition().tables().forEach(table -> table.types().forEach(type -> type.fields().stream()
+                .filter(field -> field.alignedOn() != null)
+                .forEach(field -> known.add(field.alignedOn()))));
 
         List<String> designated = new ArrayList<>();
         try (InputStream in = getClass().getResourceAsStream("/export-templates/" + template + ".json")) {

@@ -438,4 +438,7 @@ public interface TableFieldConfigService {
     /** The same, for a measurement whose form configuration offers {@code units} (null: the field's own). */
     TypeFieldFormConfig describe(CustomField field, boolean active, boolean mandatory, boolean institutionLocked,
                                  @Nullable FieldUnits units);
+
+    /** Gives an additional field of the type the concept by which import and export templates name it. */
+    void alignField(Long projectId, ConfigurableTable table, String typeName, String fieldName, Concept concept);
 }

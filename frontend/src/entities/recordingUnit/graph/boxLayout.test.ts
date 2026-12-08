@@ -180,3 +180,22 @@ describe("layoutBoxes", () => {
     expect(layoutBoxes(strat, labels, { parentUnits }).nodes.some((n) => n.sameParent)).toBe(false);
   });
 });
+
+describe("layoutBoxes connectors", () => {
+  it("draws upright lines to the posterior and anterior zones and double level ones to the synchronous", () => {
+    const { nodes, connectors } = layout(strat);
+    const center = find(nodes, "unit:42");
+    const of = (id: string) => connectors.find((c) => c.id === id)!;
+    expect(of("posterior").from.x).toBe(of("posterior").to.x);
+    expect(of("posterior").to.y).toBe(center.y);
+    expect(of("anterior").from.y).toBe(center.y + center.height);
+    for (const id of ["synchronous", "synchronous-left"]) {
+      expect(of(id).double).toBe(true);
+      expect(of(id).from.y).toBe(of(id).to.y);
+    }
+  });
+
+  it("draws none to an empty zone", () => {
+    expect(layout(graph({}), true).connectors).toEqual([]);
+  });
+});

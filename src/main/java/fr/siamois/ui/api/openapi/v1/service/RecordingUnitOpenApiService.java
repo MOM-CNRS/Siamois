@@ -873,10 +873,10 @@ public class RecordingUnitOpenApiService {
         RecordingUnitService.AccessibleRecordingUnit parent =
                 recordingUnitService.findAccessibleRecordingUnitWithEntity(
                         recordingUnitKey, accessibleInstitutionIds, null);
-        assertWritePermission(parent.dto(), personDto);
+        UserInfo userInfo = assertWritePermission(parent.dto(), personDto);
         recordingUnitService.requireAccessibleRecordingUnitByPrimaryKey(
                 relatedRecordingUnitId, accessibleInstitutionIds);
-        mutateHierarchy(() -> recordingUnitService.addHierarchyChild(
+        mutateHierarchy(userInfo, () -> recordingUnitService.addHierarchyChild(
                 parent.entity().getId(), relatedRecordingUnitId));
     }
 
@@ -888,10 +888,10 @@ public class RecordingUnitOpenApiService {
         RecordingUnitService.AccessibleRecordingUnit child =
                 recordingUnitService.findAccessibleRecordingUnitWithEntity(
                         recordingUnitKey, accessibleInstitutionIds, null);
-        assertWritePermission(child.dto(), personDto);
+        UserInfo userInfo = assertWritePermission(child.dto(), personDto);
         recordingUnitService.requireAccessibleRecordingUnitByPrimaryKey(
                 relatedRecordingUnitId, accessibleInstitutionIds);
-        mutateHierarchy(() -> recordingUnitService.addHierarchyChild(
+        mutateHierarchy(userInfo, () -> recordingUnitService.addHierarchyChild(
                 relatedRecordingUnitId, child.entity().getId()));
     }
 
@@ -903,10 +903,10 @@ public class RecordingUnitOpenApiService {
         RecordingUnitService.AccessibleRecordingUnit parent =
                 recordingUnitService.findAccessibleRecordingUnitWithEntity(
                         recordingUnitKey, accessibleInstitutionIds, null);
-        assertWritePermission(parent.dto(), personDto);
+        UserInfo userInfo = assertWritePermission(parent.dto(), personDto);
         recordingUnitService.requireAccessibleRecordingUnitByPrimaryKey(
                 relatedRecordingUnitId, accessibleInstitutionIds);
-        mutateHierarchy(() -> recordingUnitService.removeHierarchyChild(
+        mutateHierarchy(userInfo, () -> recordingUnitService.removeHierarchyChild(
                 parent.entity().getId(), relatedRecordingUnitId));
     }
 
@@ -918,14 +918,14 @@ public class RecordingUnitOpenApiService {
         RecordingUnitService.AccessibleRecordingUnit child =
                 recordingUnitService.findAccessibleRecordingUnitWithEntity(
                         recordingUnitKey, accessibleInstitutionIds, null);
-        assertWritePermission(child.dto(), personDto);
+        UserInfo userInfo = assertWritePermission(child.dto(), personDto);
         recordingUnitService.requireAccessibleRecordingUnitByPrimaryKey(
                 relatedRecordingUnitId, accessibleInstitutionIds);
-        mutateHierarchy(() -> recordingUnitService.removeHierarchyChild(
+        mutateHierarchy(userInfo, () -> recordingUnitService.removeHierarchyChild(
                 relatedRecordingUnitId, child.entity().getId()));
     }
 
-    private void assertWritePermission(RecordingUnitDTO dto, PersonDTO personDto) {
+    private UserInfo assertWritePermission(RecordingUnitDTO dto, PersonDTO personDto) {
         InstitutionDTO institution = dto.getCreatedByInstitution();
         if (institution == null || institution.getId() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unité sans organisation");
@@ -934,11 +934,13 @@ public class RecordingUnitOpenApiService {
         if (!profilePermissionService.hasRecordingUnitWritePermission(userInfo, dto)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Modification non autorisée");
         }
+        return userInfo;
     }
 
-    private void mutateHierarchy(Runnable mutation) {
+    /** The hierarchy is written as the user of the context, which a token request does not bind by itself. */
+    private void mutateHierarchy(UserInfo userInfo, Runnable mutation) {
         try {
-            mutation.run();
+            OpenApiExecutionContext.runWithUserInfo(userInfo, mutation);
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
         } catch (IllegalStateException e) {
@@ -1008,7 +1010,7 @@ public class RecordingUnitOpenApiService {
         // project, cycle) rolls the creation back too. Its parent, if any, is already linked by the save.
         if (request.getChildRecordingUnitId() != null) {
             long childId = request.getChildRecordingUnitId();
-            mutateHierarchy(() -> recordingUnitService.addHierarchyChild(created.getId(), childId));
+            mutateHierarchy(userInfo, () -> recordingUnitService.addHierarchyChild(created.getId(), childId));
         }
 
         String key = created.getId() != null ? String.valueOf(created.getId()) : created.getFullIdentifier();

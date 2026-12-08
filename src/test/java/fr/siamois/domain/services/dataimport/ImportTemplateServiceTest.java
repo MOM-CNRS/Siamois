@@ -108,19 +108,22 @@ class ImportTemplateServiceTest {
     }
 
     @Test
-    void findAll_addsThePublishedStandardTemplateWhenMissing() {
+    void findAll_addsTheShippedTemplatesPublishedWhenMissing() {
         allowView();
-        when(repository.findByInstitutionAndTemplateUuid(institution, ImportTemplateMapper.STANDARD_ID)).thenReturn(Optional.empty());
-        when(repository.existsByInstitutionAndTemplateUuid(institution, ImportTemplateMapper.STANDARD_ID)).thenReturn(false);
         when(repository.findByInstitutionOrderByNameAsc(institution)).thenReturn(List.of());
 
         service.findAll(userInfo);
 
         ArgumentCaptor<ImportTemplate> saved = ArgumentCaptor.forClass(ImportTemplate.class);
         verify(repository, atLeastOnce()).save(saved.capture());
-        ImportTemplate last = saved.getAllValues().get(saved.getAllValues().size() - 1);
-        assertThat(last.getTemplateUuid()).isEqualTo(ImportTemplateMapper.STANDARD_ID);
-        assertThat(last.isPublished()).isTrue();
+        assertThat(saved.getAllValues().stream().filter(ImportTemplate::isPublished).map(ImportTemplate::getName).distinct())
+                .containsExactly("SIAMOIS standard", "Inventaire détaillé OA", "Inventaire des contenants");
+    }
+
+    @Test
+    void shippedTemplates_areCompleteEnoughToBePublished() {
+        assertThat(ImportTemplateService.shippedTemplates())
+                .allSatisfy(t -> assertThat(ImportTemplateMapper.check(t, false)).isEmpty());
     }
 
     @Test

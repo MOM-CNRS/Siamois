@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!-- The chronological attribution of recording units and finds takes several concepts: it moves from a column to a
+         link table, as the material of a find. -->
+    <changeSet id="2026-12-18-1-chronology-link-tables" author="Gregory Bliault">
+        <sql>
+            CREATE TABLE public.recording_unit_chronology (
+                fk_recording_unit_id bigint NOT NULL REFERENCES public.recording_unit(recording_unit_id) ON DELETE CASCADE,
+                fk_concept_id bigint NOT NULL REFERENCES public.concept(concept_id),
+                PRIMARY KEY (fk_recording_unit_id, fk_concept_id)
+            );
+            CREATE TABLE public.recording_unit_chronology_aud (
+                rev bigint NOT NULL REFERENCES public.revinfo(rev_id),
+                fk_recording_unit_id bigint NOT NULL,
+                fk_concept_id bigint NOT NULL,
+                revtype smallint,
+                PRIMARY KEY (rev, fk_recording_unit_id, fk_concept_id)
+            );
+            INSERT INTO public.recording_unit_chronology (fk_recording_unit_id, fk_concept_id)
+            SELECT recording_unit_id, fk_chronological_attribution FROM public.recording_unit WHERE fk_chronological_attribution IS NOT NULL;
+            INSERT INTO public.recording_unit_chronology_aud (rev, fk_recording_unit_id, fk_concept_id, revtype)
+            SELECT rev, recording_unit_id, fk_chronological_attribution, 0 FROM public.recording_unit_aud
+            WHERE fk_chronological_attribution IS NOT NULL;
+            ALTER TABLE public.recording_unit DROP COLUMN fk_chronological_attribution;
+            ALTER TABLE public.recording_unit_aud DROP COLUMN fk_chronological_attribution;
+            CREATE TABLE public.specimen_chronology (
+                fk_specimen_id bigint NOT NULL REFERENCES public.specimen(specimen_id) ON DELETE CASCADE,
+                fk_concept_id bigint NOT NULL REFERENCES public.concept(concept_id),
+                PRIMARY KEY (fk_specimen_id, fk_concept_id)
+            );
+            CREATE TABLE public.specimen_chronology_aud (
+                rev bigint NOT NULL REFERENCES public.revinfo(rev_id),
+                fk_specimen_id bigint NOT NULL,
+                fk_concept_id bigint NOT NULL,
+                revtype smallint,
+                PRIMARY KEY (rev, fk_specimen_id, fk_concept_id)
+            );
+            INSERT INTO public.specimen_chronology (fk_specimen_id, fk_concept_id)
+            SELECT specimen_id, fk_chronological_attribution FROM public.specimen WHERE fk_chronological_attribution IS NOT NULL;
+            INSERT INTO public.specimen_chronology_aud (rev, fk_specimen_id, fk_concept_id, revtype)
+            SELECT rev, specimen_id, fk_chronological_attribution, 0 FROM public.specimen_aud
+            WHERE fk_chronological_attribution IS NOT NULL;
+            ALTER TABLE public.specimen DROP COLUMN fk_chronological_attribution;
+            ALTER TABLE public.specimen_aud DROP COLUMN fk_chronological_attribution;
+
+            UPDATE public.custom_field SET answer_type = 'SELECT_MULTIPLE_FROM_FIELD_CODE'
+            WHERE custom_field_id IN (-314, -416);
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

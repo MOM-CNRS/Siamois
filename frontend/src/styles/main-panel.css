@@ -839,6 +839,11 @@ body .entity-detail-panel .p-tabview .p-tabview-panels .p-tabview-panel:has(> .s
   min-width: 0;
 }
 
+/* More room under a field than between its label and its value, so the two read as one block. */
+.sia-fiche-tab .project-fiche-tab-col {
+  padding-bottom: 1.25rem;
+}
+
 .sia-fiche-tab {
   /* Matches JSF's own .sia-form { max-width: 1200px } (primefaces-themes/.../others/styles.scss)
      so the fiche doesn't stretch full-width on a large screen, same as before the React port. */
@@ -909,9 +914,8 @@ body .entity-detail-panel .p-tabview .p-tabview-panels .p-tabview-panel:has(> .s
   background: transparent;
   border: 1px solid transparent;
   border-radius: 3px;
-  /* JSF puts .5rem 1rem on the inner .ui-button-text span; PrimeReact has no equivalent inner
-     padding, so the same box is produced on the button itself. */
-  padding: 0.5rem 1rem;
+  /* Little vertical padding: the label sits close to its own value, and further from the field above. */
+  padding: 0.1rem 1rem;
   /* Lines the label's icon up with the value below it. The value's own box reaches 0.4rem into the
      gutter (.field-value-cell-editable's margin), so its text starts that much further left than a
      padded button's; pulling the label the same distance puts both on one left edge, and both hover
@@ -996,7 +1000,7 @@ body .entity-detail-panel .p-tabview .p-tabview-panels .p-tabview-panel:has(> .s
 .sia-fiche-tab .field-value-cell-editable,
 .sia-fiche-tab .field-value-cell-readonly[role="button"] {
   margin: 0 -0.4rem;
-  padding: 0.2rem 0.4rem;
+  padding: 0.05rem 0.4rem;
   border: 1px solid transparent;
   border-radius: 3px;
   cursor: pointer;
@@ -2640,6 +2644,14 @@ body .p-overlaypanel.panel-bc-paths-overlay .panel-bc-paths-truncated {
 }
 
 /* The relations of the unit under the pointer: drawn over everything, from a layer of their own. */
+.sia-graph-connectors {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+  stroke: #000;
+  stroke-width: 2;
+}
+
 .sia-graph-focus {
   position: absolute;
   top: 0;

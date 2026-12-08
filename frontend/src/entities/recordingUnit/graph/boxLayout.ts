@@ -41,7 +41,20 @@ const FRAME_PADDING = 10;
 export interface BoxLayout {
   nodes: LayoutNode[];
   links: LayoutLink[];
+  connectors: Connector[];
 }
+
+// A line from the center to a stratigraphic zone that has units: upright to the posterior one (above) and the anterior
+// one (below), double and level to the synchronous one.
+export interface Connector {
+  id: string;
+  double?: boolean;
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+}
+
+// How far from a tile's or a frame's corner an upright line stays.
+const CONNECTOR_INSET = 16;
 
 export interface BoxLayoutOptions {
   editable?: boolean;
@@ -271,7 +284,32 @@ export function layoutBoxes(graph: RelationGraph, labels: LayoutLabels, options:
   nodes.unshift(...frameNodes(frames));
 
   const links = relationLinks(graph, nodes, labels);
-  return { nodes, links };
+  return { nodes, links, connectors: connectorsOf(graph, nodes) };
+}
+
+function connectorsOf(graph: RelationGraph, nodes: LayoutNode[]): Connector[] {
+  const center = nodes.find((n) => n.kind === "center")!;
+  const frameOf = (zone: string) => nodes.find((n) => n.id === `frame:strati:${zone}`);
+  const out: Connector[] = [];
+  const upright = (zone: "posterior" | "anterior") => {
+    const frame = frameOf(zone);
+    if (!frame || graph[zone].total === 0) return;
+    // Under (or over) the center's middle, moved aside when the zone's frame doesn't reach it.
+    const left = Math.max(center.x, frame.x) + CONNECTOR_INSET;
+    const right = Math.min(center.x + center.width, frame.x + frame.width) - CONNECTOR_INSET;
+    const x = Math.min(Math.max(0, left), right);
+    const above = zone === "posterior";
+    out.push({ id: zone, from: { x, y: above ? frame.y + frame.height : center.y + center.height }, to: { x, y: above ? center.y : frame.y } });
+  };
+  upright("posterior");
+  upright("anterior");
+  if (graph.synchronous.total > 0) {
+    const right = frameOf("synchronous");
+    const left = frameOf("synchronous-left");
+    if (right) out.push({ id: "synchronous", double: true, from: { x: center.x + center.width, y: 0 }, to: { x: right.x, y: 0 } });
+    if (left) out.push({ id: "synchronous-left", double: true, from: { x: left.x + left.width, y: 0 }, to: { x: center.x, y: 0 } });
+  }
+  return out;
 }
 
 // The center's size: a box around its children (its label, "Contient", then their grid) when it holds them, else a tile.

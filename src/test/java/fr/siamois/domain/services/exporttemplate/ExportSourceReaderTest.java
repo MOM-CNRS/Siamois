@@ -50,6 +50,10 @@ class ExportSourceReaderTest {
     @Mock private fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
     @Mock private fr.siamois.domain.services.SpecimenOriginLinks originLinks;
 
+    @Mock private ExportLinks exportLinks;
+
+    @org.mockito.Mock
+    private fr.siamois.infrastructure.database.repositories.relation.RelationDefinitionRepository relationDefinitionRepository;
     private ExportSourceReader reader;
     private ActionUnit project;
 
@@ -57,7 +61,8 @@ class ExportSourceReaderTest {
     void setUp() {
         reader = new ExportSourceReader(actionUnitRepository, recordingUnitRepository, specimenRepository,
                 phaseRepository, documentRepository, containerRepository, studyRepository, relationLinkRepository,
-                spatialUnitRepository, spatialUnitHierarchy, originLinks, spatialContextLinks);
+                spatialUnitRepository, spatialUnitHierarchy, originLinks, spatialContextLinks, exportLinks,
+                relationDefinitionRepository);
         project = new ActionUnit();
         project.setId(PROJECT_ID);
     }
@@ -219,11 +224,37 @@ class ExportSourceReaderTest {
     }
 
     @Test
-    void read_hierarchy_isEmptyUntilTheExportIsPortedToRelationLink() {
-        // Pending export rework: the hierarchy lives on relation_link now; the export of it is ignored for the moment.
-        when(recordingUnitRepository.findAllByActionUnitId(PROJECT_ID)).thenReturn(List.of(unit(1L, null), unit(2L, null)));
+    void read_hierarchyAndPhases_readTheirLinks() {
+        RecordingUnit parent = unit(1L, null);
+        RecordingUnit child = unit(2L, null);
+        fr.siamois.domain.models.phase.Phase phase = new fr.siamois.domain.models.phase.Phase();
+        phase.setId(9L);
+        phase.setIdentifier("P1");
+        when(recordingUnitRepository.findAllByActionUnitId(PROJECT_ID)).thenReturn(List.of(parent, child));
+        when(phaseRepository.findAllByActionUnitId(PROJECT_ID)).thenReturn(List.of(phase));
+        link(-320L, 20L, fr.siamois.domain.models.relation.RelationEndKind.RECORDING_UNIT, 1L, 2L);
+        link(-511L, 21L, fr.siamois.domain.models.relation.RelationEndKind.PHASE, 9L, 2L);
 
-        assertThat(reader.read(new TechnicalSource("RECORDING_UNIT_HIERARCHY"), PROJECT_ID)).isEmpty();
+        assertThat(reader.read(new TechnicalSource("RECORDING_UNIT_HIERARCHY"), PROJECT_ID)).singleElement().satisfies(r -> {
+            assertThat(r.ends().get("parent").entity()).isSameAs(parent);
+            assertThat(r.ends().get("child").entity()).isSameAs(child);
+        });
+        assertThat(reader.read(new TechnicalSource("PHASE_MEMBERSHIP"), PROJECT_ID)).singleElement().satisfies(r -> {
+            assertThat(r.ends().get("unit").entity()).isSameAs(child);
+            assertThat(r.values()).containsEntry("phaseIdentifier", "P1");
+        });
+    }
+
+    private void link(long field, long definitionId, fr.siamois.domain.models.relation.RelationEndKind sourceKind,
+                      long source, long target) {
+        RelationDefinition definition = new RelationDefinition();
+        definition.setId(definitionId);
+        when(relationDefinitionRepository.findByField(field)).thenReturn(Optional.of(definition));
+        RelationLink link = new RelationLink();
+        link.setSourceKind(sourceKind);
+        link.setSourceId(source);
+        link.setTargetId(target);
+        when(relationLinkRepository.findOfProjects(definitionId, List.of(PROJECT_ID))).thenReturn(List.of(link));
     }
 
     @Test
@@ -248,8 +279,9 @@ class ExportSourceReaderTest {
         List<ExportRow> rows = reader.read(new TechnicalSource("STRATIGRAPHIC_RELATIONSHIP"), PROJECT_ID);
 
         assertThat(rows).singleElement().satisfies(r -> {
-            assertThat(r.ends().get("unit1").entity()).isSameAs(u1);
-            assertThat(r.ends().get("unit2").entity()).isSameAs(u2);
+            // "2 sur 1": the posterior unit comes first, as the qualifier reads
+            assertThat(r.ends().get("unit1").entity()).isSameAs(u2);
+            assertThat(r.ends().get("unit2").entity()).isSameAs(u1);
             assertThat(r.values()).containsEntry("relationType", relation).containsEntry("uncertain", true)
                     .containsEntry("asynchronous", true);
         });

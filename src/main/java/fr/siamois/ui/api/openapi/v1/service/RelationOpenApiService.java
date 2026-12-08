@@ -198,12 +198,6 @@ public class RelationOpenApiService {
         return rulesOf(definitionId, ruleService.save(definitionId, scope, specOf(body), caller.person()), true);
     }
 
-    @Transactional(rollbackFor = Exception.class)
-    public void deleteRules(Long definitionId, @Nullable Long institutionId, @Nullable Long projectId,
-                            ProjectApiCaller caller) {
-        ruleService.delete(definitionId, scopeOf(institutionId, projectId, caller), caller.person());
-    }
-
     // ---- mapping ----
 
     private RelationLinkResponse responseOf(RelationLinkService.Result result) {

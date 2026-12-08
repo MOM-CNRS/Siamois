@@ -129,7 +129,7 @@ class SpecimenSeederTest {
         when(conceptSeeder.describeMissingConcept(any(), any())).thenReturn("Concept non chargé dans Siamois (test)");
         SpecimenSeeder.SpecimenSpecs base = toInsert.get(0);
         var withMaterial = List.of(new SpecimenSeeder.SpecimenSpecs(base.fullIdentifier(), base.identifier(),
-                new ConceptSeeder.ConceptKey(VOCABULARY_ID, "unknown"), base.type(), null, base.authorEmail(),
+                java.util.Set.of(new ConceptSeeder.ConceptKey(VOCABULARY_ID, "unknown")), base.type(), null, base.authorEmail(),
                 base.institutionIdentifier(), base.authors(), base.collectors(), base.creationTime(), base.recordingUnitKey(),
                 null, null, null, null, null, null, null, null, null, null, null, null));
 

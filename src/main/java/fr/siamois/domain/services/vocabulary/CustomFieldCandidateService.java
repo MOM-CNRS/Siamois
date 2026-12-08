@@ -46,6 +46,8 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class CustomFieldCandidateService {
 
+    private static final ThreadLocal<Boolean> SUPPRESSED = new ThreadLocal<>();
+
     private final CandidateApi candidateApi;
     private final ConceptApi conceptApi;
     private final ConceptService conceptService;
@@ -56,6 +58,22 @@ public class CustomFieldCandidateService {
     private final VocabularyKeyRepository vocabularyKeyRepository;
 
     /**
+     * Runs an action whose new fields are not documented: no candidate is submitted, searched or left pending. For
+     * the fields a project template creates, which the user did not name.
+     */
+    public static void withoutCandidates(@NonNull Runnable action) {
+        Boolean previous = SUPPRESSED.get();
+        SUPPRESSED.set(Boolean.TRUE);
+        try {
+            action.run();
+        } finally {
+            if (previous == null) {
+                SUPPRESSED.remove();
+            }
+        }
+    }
+
+    /**
      * Submits a candidate for a field just created in a project, to the documentation thesaurus of the project or,
      * failing that, of the current user's organisation. A field already documented by a concept is left alone.
      * Never throws: the thesaurus being unreachable must not prevent the field's
@@ -63,7 +81,7 @@ public class CustomFieldCandidateService {
      */
     @Transactional
     public void submitCandidateFor(@NonNull CustomField field, @Nullable Long projectId) {
-        if (field.getConcept() != null) return;
+        if (field.getConcept() != null || SUPPRESSED.get() != null) return;
         UserInfo user = ExecutionContextHolder.getNonNull();
         Optional<Vocabulary> thesaurus = documentationThesaurusOf(user.getInstitution().getId(), projectId);
         if (thesaurus.isEmpty()) {

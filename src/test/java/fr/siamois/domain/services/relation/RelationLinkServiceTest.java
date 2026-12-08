@@ -233,6 +233,16 @@ class RelationLinkServiceTest {
     }
 
     @Test
+    void refusesAQualifiedLinkStoredAlreadyWithTheSameQualifierOnly() {
+        when(linkQueries.linkedAs(10L, RelationEndKind.RECORDING_UNIT, 12L, RelationEndKind.RECORDING_UNIT, 5L,
+                201L, null)).thenReturn(true);
+
+        assertRefused(new CreateRequest(10L, RelationSide.SOURCE, end(us12), end(us5), 201L, false), Reason.DUPLICATE);
+        assertThat(service.create(new CreateRequest(10L, RelationSide.SOURCE, end(us12), end(us5), 202L, false),
+                caller, REACH).link().getQualifier().getId()).isEqualTo(202L);
+    }
+
+    @Test
     void refusesASimpleLinkStoredAlready() {
         RelationDefinition inclusion = definition(12L, RelationKind.SIMPLE, false);
         rules(inclusion, RelationRuleSet.none(inclusion));

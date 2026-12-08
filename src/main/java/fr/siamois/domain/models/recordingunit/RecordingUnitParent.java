@@ -1,5 +1,7 @@
 package fr.siamois.domain.models.recordingunit;
 
+import java.util.HashSet;
+import java.util.Set;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import fr.siamois.domain.models.TraceableEntity;
 import fr.siamois.domain.models.actionunit.ActionUnit;
@@ -32,9 +34,8 @@ public abstract class RecordingUnitParent extends TraceableEntity {
     @JoinColumn(name = "fk_ark_id")
     protected Ark ark;
 
-    @NotNull
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "fk_author_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "fk_author_id")
     @JsonIgnore
     @Audited(targetAuditMode = NOT_AUDITED)
     protected Person author;
@@ -65,7 +66,7 @@ public abstract class RecordingUnitParent extends TraceableEntity {
     @Column(name = "end_date")
     protected OffsetDateTime closingDate;
 
-    @Column(name = "description", length = 5000)
+    @Column(name = "description", length = 10000)
     protected String description;
 
     @Column(name = "matrix_composition")
@@ -74,7 +75,7 @@ public abstract class RecordingUnitParent extends TraceableEntity {
     @Column(name = "matrix_color")
     protected String matrixColor;
 
-    @Column(name = "comments")
+    @Column(name = "comments", length = 10000)
     protected String comments;
 
     @Column(name = "matrix_texture")
@@ -98,9 +99,12 @@ public abstract class RecordingUnitParent extends TraceableEntity {
     @Column(name = "tpq")
     protected Integer tpq;
 
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "fk_chronological_attribution")
-    protected Concept chronologicalAttribution;
+    @ManyToMany
+    @JoinTable(
+            name = "recording_unit_chronology",
+            joinColumns = @JoinColumn(name = "fk_recording_unit_id"),
+            inverseJoinColumns = @JoinColumn(name = "fk_concept_id"))
+    private Set<Concept> chronologicalAttribution = new HashSet<>();
 
     @NotNull
     @ManyToOne(fetch = FetchType.EAGER, optional = false)

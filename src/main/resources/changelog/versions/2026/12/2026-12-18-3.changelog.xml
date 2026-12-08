@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!-- The author a unit states is a field of its record, which a source (an imported file) may not give. Who entered
+         the row stays in fk_created_by. -->
+    <changeSet id="2026-12-18-3-recording-unit-author-optional" author="Gregory Bliault">
+        <dropNotNullConstraint tableName="recording_unit" columnName="fk_author_id" columnDataType="bigint"/>
+    </changeSet>
+
+</databaseChangeLog>
