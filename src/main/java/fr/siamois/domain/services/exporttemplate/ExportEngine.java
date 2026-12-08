@@ -378,7 +378,7 @@ public class ExportEngine {
             return t.text();
         }
         if (raw instanceof RawValues v) {
-            return join(strings(v.values(), column.output(), v.format(), v.mapping(), formatter, sheet, column, warnings), v.list());
+            return join(strings(v.values(), v.format(), v.mapping(), formatter, new Cell(sheet, column, warnings)), v.list());
         }
         RawConcat concat = (RawConcat) raw;
         List<String> pieces = new ArrayList<>();
@@ -388,7 +388,7 @@ public class ExportEngine {
                 pieces.add(part.literal());
                 continue;
             }
-            String value = join(strings(part.values(), column.output(), null, Map.of(), formatter, sheet, column, warnings), null);
+            String value = join(strings(part.values(), null, Map.of(), formatter, new Cell(sheet, column, warnings)), null);
             if (!value.isEmpty()) {
                 anyField = true;
                 pieces.add(part.label() == null || part.label().isEmpty() ? value : part.label() + concat.labelSeparator() + value);
@@ -397,14 +397,17 @@ public class ExportEngine {
         return anyField ? String.join(concat.separator(), pieces) : "";
     }
 
-    private static List<String> strings(List<Object> values, OutputType output, @Nullable String format,
-                                        Map<String, String> mapping, ExportValueFormatter formatter,
-                                        Sheet sheet, Column column, List<ExportWarning> warnings) {
+    /** Where a value is being written, and where to say it cannot be. */
+    private record Cell(Sheet sheet, Column column, List<ExportWarning> warnings) {
+    }
+
+    private static List<String> strings(List<Object> values, @Nullable String format, Map<String, String> mapping,
+                                        ExportValueFormatter formatter, Cell cell) {
         List<String> out = new ArrayList<>();
         for (Object value : values) {
-            Optional<String> text = formatter.format(value, output, format, mapping);
+            Optional<String> text = formatter.format(value, cell.column().output(), format, mapping);
             if (text.isEmpty()) {
-                warnings.add(new ExportWarning(ExportWarning.Code.UNSUPPORTED_VALUE, sheet.name(), column.header(),
+                cell.warnings().add(new ExportWarning(ExportWarning.Code.UNSUPPORTED_VALUE, cell.sheet().name(), cell.column().header(),
                         value.getClass().getSimpleName()));
             } else if (!text.get().isBlank()) {
                 out.add(text.get());

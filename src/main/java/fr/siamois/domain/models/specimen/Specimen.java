@@ -200,7 +200,7 @@ public class Specimen extends TraceableEntity implements ArkEntity {
             name = "specimen_chronology",
             joinColumns = @JoinColumn(name = "fk_specimen_id"),
             inverseJoinColumns = @JoinColumn(name = "fk_concept_id"))
-    protected Set<Concept> chronologicalAttribution = new HashSet<>();
+    private Set<Concept> chronologicalAttribution = new HashSet<>();
 
     @Column(name = "number_of_element")
     protected Integer numberOfElements;

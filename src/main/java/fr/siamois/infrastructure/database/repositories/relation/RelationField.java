@@ -230,7 +230,6 @@ public enum RelationField implements RelationSource {
         }
     }
 
-    /** The joins that keep the links of the two stratigraphic definitions, found by their system fields. */
     /** The units of a phase: a hierarchical relation whose source is the phase. */
     public static final class Phases {
         public static final long UNITS_FIELD = -511L;
@@ -239,6 +238,7 @@ public enum RelationField implements RelationSource {
         }
     }
 
+    /** The joins that keep the links of the two stratigraphic definitions, found by their system fields. */
     public static final class Stratigraphy {
         /** The order's source field: on a unit, the units anterior to it. */
         public static final long ORDER_SOURCE_FIELD = -328L;

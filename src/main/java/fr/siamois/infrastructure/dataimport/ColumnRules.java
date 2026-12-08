@@ -1,5 +1,6 @@
 package fr.siamois.infrastructure.dataimport;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -62,5 +63,16 @@ public record ColumnRules(Map<String, Split> splits, Map<String, String> lists, 
 
     public static String defaultJoin(String key) {
         return takesList(key) && !ProjectFieldKeys.isProjectField(key) ? canonicalSeparator(key) : " ";
+    }
+
+    /** The fields a column feeds whole: its own, unless it is split, then those it is copied to. */
+    List<String> wholeKeys(String column, Map<String, String> aliases) {
+        List<String> keys = new ArrayList<>(copies().getOrDefault(column, List.of()));
+        String own = aliases.get(column);
+        if (!splits().containsKey(column) && own != null) {
+            keys.add(0, own);
+        }
+        keys.removeIf(key -> key.isEmpty() || ImportSchema.IGNORED_COLUMN.equals(key));
+        return keys;
     }
 }

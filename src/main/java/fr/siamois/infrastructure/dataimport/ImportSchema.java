@@ -29,6 +29,14 @@ public final class ImportSchema {
     private static final String KEY_CHRONOLOGY_LABEL = "chronologie label";
     private static final String KEY_PARENT = "parent";
     private static final String KEY_CHILD = "enfant";
+    private static final String HEADER_COMMENT = "Informations complémentaires";
+    private static final String HEADER_CONTAINERS = "Contenants";
+    private static final String HEADER_PROJECT = "Projet";
+    private static final String KEY_PERIODS_LABEL = "periodes label";
+    private static final String KEY_TITLE = "titre";
+    private static final String KEY_CATEGORY_LABEL = "categorie label";
+    private static final String KEY_ELEMENT_COUNT = "nombre d'elements";
+    private static final String KEY_ELEMENTS = "elements associes";
 
     public static final String ACTION_UNIT = "action_unit";
     public static final String SPATIAL_UNIT = "spatial_unit";
@@ -62,7 +70,7 @@ public final class ImportSchema {
             Map.entry(RECORDING_UNIT, HEADER_RECORDING_UNIT),
             Map.entry(SPECIMEN,       "Mobilier"),
             Map.entry(PHASE,          "Phase"),
-            Map.entry(CONTAINER,      "Contenants"),
+            Map.entry(CONTAINER,      HEADER_CONTAINERS),
             Map.entry(DOCUMENT,       "Documents"),
             Map.entry(STUDY,          "Etudes"),
             Map.entry(RECORDING_REL,   "Relations entre UE"),
@@ -92,7 +100,7 @@ public final class ImportSchema {
             Map.entry(PERSON,           "Personne"),
             Map.entry("code",           "Code"),
             Map.entry(ACTION_UNIT,    "Unité d'action"),
-            Map.entry(CURRENT_PROJECT, "Projet"),
+            Map.entry(CURRENT_PROJECT, HEADER_PROJECT),
             Map.entry(SPATIAL_UNIT,   "Lieu"),
             Map.entry(RECORDING_UNIT, HEADER_RECORDING_UNIT),
             Map.entry(SPECIMEN,       "Mobilier"),
@@ -115,7 +123,7 @@ public final class ImportSchema {
     /** Internal key of the column holding the type label of a table's rows; null for a table without a type. */
     public static String typeKeyOf(String tableId) {
         if (SPECIMEN.equals(tableId)) {
-            return "categorie label";
+            return KEY_CATEGORY_LABEL;
         }
         return SPATIAL_UNIT.equals(tableId) || RECORDING_UNIT.equals(tableId) || PHASE.equals(tableId)
                 || CONTAINER.equals(tableId) || DOCUMENT.equals(tableId) || STUDY.equals(tableId) ? TYPE_LABEL : null;
@@ -147,30 +155,30 @@ public final class ImportSchema {
                                                 "chronologie uri", KEY_CHRONOLOGY_LABEL)),
             Map.entry(SPECIMEN,       List.of(IDENTIFIANT, INSTITUTION, "auteur fiche email",
                                                 "matiere", "matiere uri", "matiere label",
-                                                "categorie", "categorie uri", "categorie label",
+                                                "categorie", "categorie uri", KEY_CATEGORY_LABEL,
                                                 "designation", "designation uri", "designation label",
                                                 "collecteurs emails", "collecteurs noms", "unite d'enregistrement",
                                                 DESCRIPTION, KEY_COMMENT, "numero isolat", "taq", "tpq",
                                                 "autre identifiant", "chronologie uri", KEY_CHRONOLOGY_LABEL,
-                                                "nombre d'elements", "date de collecte",
+                                                KEY_ELEMENT_COUNT, "date de collecte",
                                                 "methode de collecte uri", "methode de collecte label",
                                                 "etat sanitaire uri", "etat sanitaire label",
                                                 "classe matiere uri", "classe matiere label", KEY_CONTAINERS)),
             Map.entry(CURRENT_PROJECT, List.of("nom", TYPE_LABEL, "code oa", "debut terrain", "fin terrain",
-                                                "periodes label", "sujets", "responsable scientifique",
+                                                KEY_PERIODS_LABEL, "sujets", "responsable scientifique",
                                                 "structure rattachement", "facade maritime", "document georeferencement", KEY_COMMENT)),
             Map.entry(CONTAINER,      List.of(IDENTIFIANT, TYPE_URI, TYPE_LABEL)),
             Map.entry(STUDY,          List.of(IDENTIFIANT, TYPE_URI, TYPE_LABEL, "date etude", "code rapport",
                                                 "periode traitement", "lieu traitement", "responsable traitement",
-                                                "identifiant traitement", "elements associes", KEY_COMMENT)),
-            Map.entry(DOCUMENT,       List.of(IDENTIFIANT, "titre", TYPE_URI, TYPE_LABEL, "categorie document uri", "categorie document label",
+                                                "identifiant traitement", KEY_ELEMENTS, KEY_COMMENT)),
+            Map.entry(DOCUMENT,       List.of(IDENTIFIANT, KEY_TITLE, TYPE_URI, TYPE_LABEL, "categorie document uri", "categorie document label",
                                                 DESCRIPTION, "nature support", "format", "auteurs", "contributeurs",
-                                                "editeur", "date de realisation", "nombre d'elements",
-                                                "elements associes", KEY_CONTAINERS, KEY_COMMENT)),
-            Map.entry(PHASE,          List.of(IDENTIFIANT, "titre", TYPE_URI, TYPE_LABEL, DESCRIPTION,
+                                                "editeur", "date de realisation", KEY_ELEMENT_COUNT,
+                                                KEY_ELEMENTS, KEY_CONTAINERS, KEY_COMMENT)),
+            Map.entry(PHASE,          List.of(IDENTIFIANT, KEY_TITLE, TYPE_URI, TYPE_LABEL, DESCRIPTION,
                                                 "ordre", "borne inferieure", "borne superieure",
                                                 "auteur", "projet", INSTITUTION,
-                                                "periodes uri", "periodes label", "mots cles uri", "mots cles label")),
+                                                "periodes uri", KEY_PERIODS_LABEL, "mots cles uri", "mots cles label")),
             Map.entry(RECORDING_REL,   List.of(KEY_PARENT, KEY_CHILD)),
             Map.entry(STRATI_REL,      List.of("us1", "us2", "relation", "relation label", "direction vocabulaire", "asynchrone", "incertain")),
             Map.entry(SPATIAL_UNIT_REL, List.of(KEY_PARENT, KEY_CHILD))
@@ -202,11 +210,11 @@ public final class ImportSchema {
      */
     public static final Map<String, Map<String, String>> COLUMN_LABELS = Map.ofEntries(Map.entry(CURRENT_PROJECT, ordered(
                     "nom", "Intitulé", TYPE_LABEL, "Type", "code oa", "Code OA", "debut terrain", "Début de terrain",
-                    "fin terrain", "Fin de terrain", "periodes label", "Périodes", "sujets", "Sujets",
+                    "fin terrain", "Fin de terrain", KEY_PERIODS_LABEL, "Périodes", "sujets", "Sujets",
                     "responsable scientifique", "Responsable scientifique",
                     "structure rattachement", "Structure de rattachement",
                     "facade maritime", "Région / façade maritime",
-                    "document georeferencement", "Document de géoréférencement", KEY_COMMENT, "Informations complémentaires")),
+                    "document georeferencement", "Document de géoréférencement", KEY_COMMENT, HEADER_COMMENT)),
 
             Map.entry(SPATIAL_UNIT, ordered(
                     "nom", "Intitulé", TYPE_LABEL, "Type", INSTITUTION, HEADER_INSTITUTION, "enfants", "Enfants",
@@ -221,40 +229,40 @@ public final class ImportSchema {
                     "author email", "Auteur scientifique/technique", INSTITUTION, HEADER_INSTITUTION,
                     "contributeurs email", "Contributeur(s) scientifique(s)/technique(s)",
                     "date d'ouverture", "Date d'ouverture", "date de fermeture", "Date de fermeture",
-                    "unite spatiale", "Lieu(x)", "unite d'action", "Projet", "phases", "Phases",
+                    "unite spatiale", "Lieu(x)", "unite d'action", HEADER_PROJECT, "phases", "Phases",
                     "couleur de la matrice", "Couleur de la matrice", "texture de la matrice", "Texture de la matrice",
                     "composition de la matrice", "Composition de la matrice",
-                    KEY_COMMENT, "Informations complémentaires", "taq", "TAQ", "tpq", "TPQ",
+                    KEY_COMMENT, HEADER_COMMENT, "taq", "TAQ", "tpq", "TPQ",
                     KEY_GEOMETRY, "Géométrie (WKT)",
                     "erosion forme label", "Forme de l'érosion", "erosion orientation label", "Orientation de l'érosion",
                     "erosion profil label", "Profil de l'érosion", KEY_CHRONOLOGY_LABEL, "Attribution chronologique")),
             Map.entry(SPECIMEN, ordered(
-                    IDENTIFIANT, HEADER_IDENTIFIER, "categorie label", "Type", "matiere label", "Matière",
+                    IDENTIFIANT, HEADER_IDENTIFIER, KEY_CATEGORY_LABEL, "Type", "matiere label", "Matière",
                     "classe matiere label", "Classe", "designation label", "Détermination",
                     INSTITUTION, HEADER_INSTITUTION, "auteur fiche email", "Auteurs", "collecteurs emails", "Collecteurs", "collecteurs noms", "Collecteurs (nom et prénom)",
                     "unite d'enregistrement", HEADER_RECORDING_UNIT, DESCRIPTION, HEADER_DESCRIPTION,
-                    KEY_COMMENT, "Informations complémentaires", "numero isolat", "Identifiant d'isolation",
+                    KEY_COMMENT, HEADER_COMMENT, "numero isolat", "Identifiant d'isolation",
                     "taq", "TAQ", "tpq", "TPQ", "autre identifiant", "Autre identifiant",
-                    KEY_CHRONOLOGY_LABEL, "Attribution chronologique", "nombre d'elements", "Nombre d'éléments",
+                    KEY_CHRONOLOGY_LABEL, "Attribution chronologique", KEY_ELEMENT_COUNT, "Nombre d'éléments",
                     "date de collecte", "Date de collecte", "methode de collecte label", "Nature du prélèvement",
-                    "etat sanitaire label", "État sanitaire", KEY_CONTAINERS, "Contenants")),
+                    "etat sanitaire label", "État sanitaire", KEY_CONTAINERS, HEADER_CONTAINERS)),
             Map.entry(CONTAINER, ordered(IDENTIFIANT, HEADER_IDENTIFIER, TYPE_LABEL, "Type")),
             Map.entry(STUDY, ordered(IDENTIFIANT, HEADER_IDENTIFIER, TYPE_LABEL, "Type", "date etude", "Date de l'étude",
                     "code rapport", "Code du rapport", "periode traitement", "Période du traitement",
                     "lieu traitement", "Lieu du traitement", "responsable traitement", "Responsable du traitement",
-                    "identifiant traitement", "Identifiant lié au traitement", "elements associes", "Éléments associés",
-                    KEY_COMMENT, "Informations complémentaires")),
-            Map.entry(DOCUMENT, ordered(IDENTIFIANT, HEADER_IDENTIFIER, "titre", "Titre", TYPE_LABEL, "Type",
+                    "identifiant traitement", "Identifiant lié au traitement", KEY_ELEMENTS, "Éléments associés",
+                    KEY_COMMENT, HEADER_COMMENT)),
+            Map.entry(DOCUMENT, ordered(IDENTIFIANT, HEADER_IDENTIFIER, KEY_TITLE, "Titre", TYPE_LABEL, "Type",
                     "categorie document label", "Catégorie", DESCRIPTION, HEADER_DESCRIPTION, "nature support", "Nature du support",
                     "format", "Format", "auteurs", "Auteurs", "contributeurs", "Contributeurs", "editeur", "Éditeur",
-                    "date de realisation", "Date de réalisation", "nombre d'elements", "Nombre d'éléments",
-                    "elements associes", "Éléments associés", KEY_CONTAINERS, "Contenants",
-                    KEY_COMMENT, "Informations complémentaires")),
+                    "date de realisation", "Date de réalisation", KEY_ELEMENT_COUNT, "Nombre d'éléments",
+                    KEY_ELEMENTS, "Éléments associés", KEY_CONTAINERS, HEADER_CONTAINERS,
+                    KEY_COMMENT, HEADER_COMMENT)),
             Map.entry(PHASE, ordered(
-                    IDENTIFIANT, HEADER_IDENTIFIER, "titre", "Titre", TYPE_LABEL, "Type", DESCRIPTION, HEADER_DESCRIPTION,
+                    IDENTIFIANT, HEADER_IDENTIFIER, KEY_TITLE, "Titre", TYPE_LABEL, "Type", DESCRIPTION, HEADER_DESCRIPTION,
                     "ordre", "Numéro d'ordre", "borne inferieure", "Borne inférieure", "borne superieure", "Borne supérieure",
-                    "auteur", "Auteur", "projet", "Projet", INSTITUTION, HEADER_INSTITUTION,
-                    "periodes label", "Périodes", "mots cles label", "Mots-clés")),
+                    "auteur", "Auteur", "projet", HEADER_PROJECT, INSTITUTION, HEADER_INSTITUTION,
+                    KEY_PERIODS_LABEL, "Périodes", "mots cles label", "Mots-clés")),
             Map.entry(RECORDING_REL, ordered(KEY_PARENT, "Parent", KEY_CHILD, "Enfant")),
             Map.entry(STRATI_REL, ordered(
                     "us1", "Unité 1", "us2", "Unité 2", "relation label", "Type de relation",

@@ -21,7 +21,7 @@ class ExportTemplateGabaritTypesTest {
         read("export-templates/rapport-operation-national.json").get("sources")
                 .forEach(source -> source.path("types").forEach(type ->
                         exported.add(type.get("thesaurus").asText() + "/" + type.get("id").asText())));
-        String thesaurus = gabarit.get("thesaurus").asText().replaceAll(".*idt=", "");
+        String thesaurus = gabarit.get("thesaurus").asText().split("idt=")[1];
 
         Set<String> offered = new LinkedHashSet<>();
         gabarit.get("tables").forEach(table -> table.get("types").forEach(type -> offered.add(

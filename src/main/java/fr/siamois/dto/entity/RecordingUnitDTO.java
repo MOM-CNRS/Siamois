@@ -48,7 +48,7 @@ public class RecordingUnitDTO extends AbstractEntityDTO {
     protected String comments;
     protected Integer taq;
     protected Integer tpq;
-    protected Set<ConceptDTO> chronologicalPhase;
+    private Set<ConceptDTO> chronologicalPhase;
     protected ConceptDTO erosionShape;
     protected ConceptDTO erosionOrientation;
     protected ConceptDTO erosionProfile;

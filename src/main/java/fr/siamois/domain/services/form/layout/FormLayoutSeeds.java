@@ -39,6 +39,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class FormLayoutSeeds {
 
+    private static final String VOCABULARY_EXT_ID = "vocabularyExtId";
+    private static final String CONCEPT_EXT_ID = "conceptExtId";
+
     private static final String FIELD_ID = "fieldId";
 
     private static final String FIELDS = "fields";
@@ -115,8 +118,8 @@ public class FormLayoutSeeds {
 
     private static boolean cites(JsonNode types, String vocabularyExtId, String conceptExtId) {
         for (JsonNode type : types) {
-            if (type.get("vocabularyExtId").asText().equalsIgnoreCase(vocabularyExtId)
-                    && type.get("conceptExtId").asText().equalsIgnoreCase(conceptExtId)) {
+            if (type.get(VOCABULARY_EXT_ID).asText().equalsIgnoreCase(vocabularyExtId)
+                    && type.get(CONCEPT_EXT_ID).asText().equalsIgnoreCase(conceptExtId)) {
                 return true;
             }
         }
@@ -146,7 +149,7 @@ public class FormLayoutSeeds {
 
     /**
      * The default the initial layout gives a field, null when it has none. Its concepts are cited like the
-     * rules' ({@code {"concepts":[{"vocabularyExtId":…,"conceptExtId":…}]}}); one this instance does not
+     * rules' ({@code {"concepts":[{VOCABULARY_EXT_ID:…,CONCEPT_EXT_ID:…}]}}); one this instance does not
      * have drops the whole default (a warning is logged) rather than a half of it.
      */
     private FieldDefault defaultOf(ConfigurableTable table, long fieldId, JsonNode value) {
@@ -166,8 +169,8 @@ public class FormLayoutSeeds {
     /** Replaces every thesaurus-identified concept by its internal id; null if one is unknown. */
     private JsonNode withInternalConceptIds(JsonNode node) {
         if (node.isObject()) {
-            if (node.has("vocabularyExtId") && node.has("conceptExtId")) {
-                Optional<Long> id = conceptIds.conceptId(node.get("vocabularyExtId").asText(), node.get("conceptExtId").asText());
+            if (node.has(VOCABULARY_EXT_ID) && node.has(CONCEPT_EXT_ID)) {
+                Optional<Long> id = conceptIds.conceptId(node.get(VOCABULARY_EXT_ID).asText(), node.get(CONCEPT_EXT_ID).asText());
                 if (id.isEmpty()) return null;
                 ObjectNode out = MAPPER.createObjectNode();
                 out.put("conceptId", String.valueOf(id.get()));

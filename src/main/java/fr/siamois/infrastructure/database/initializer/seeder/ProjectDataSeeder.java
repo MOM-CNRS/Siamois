@@ -41,7 +41,7 @@ public class ProjectDataSeeder {
     public void seedAll(ImportSpecs spec, ActionUnitDTO project, ImportProgress progress, SeedCounts seedCounts,
                         fr.siamois.domain.models.UserInfo userInfo) {
         ImportActor.run(personRepository.findById(userInfo.getUser().getId()).orElseThrow(),
-                () -> seedAll(spec, project, progress, seedCounts));
+                () -> seed(spec, project, progress, seedCounts));
         java.util.Map<Boolean, java.util.List<ProjectFieldValues>> lines = spec.fieldValues().stream()
                 .collect(java.util.stream.Collectors.partitioningBy(line ->
                         fr.siamois.infrastructure.dataimport.ImportSchema.CURRENT_PROJECT.equals(line.tableId())));
@@ -52,6 +52,10 @@ public class ProjectDataSeeder {
 
     @Transactional
     public void seedAll(ImportSpecs spec, ActionUnitDTO project, ImportProgress progress, SeedCounts seedCounts) {
+        seed(spec, project, progress, seedCounts);
+    }
+
+    private void seed(ImportSpecs spec, ActionUnitDTO project, ImportProgress progress, SeedCounts seedCounts) {
         int total = spec.spatialUnits().size() + spec.phaseSpecs().size() + spec.recordingUnits().size()
                 + spec.specimenSpecs().size() + spec.recordingUnitStratiRelSpecs().size() + spec.recordingUnitRelSpecs().size()
                 + spec.spatialUnitRelSpecs().size() + spec.containerSpecs().size()

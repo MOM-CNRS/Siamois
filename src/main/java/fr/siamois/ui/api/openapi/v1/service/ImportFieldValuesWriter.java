@@ -2,6 +2,7 @@ package fr.siamois.ui.api.openapi.v1.service;
 
 import fr.siamois.domain.models.form.customfield.CustomFieldRelation;
 import fr.siamois.domain.models.UserInfo;
+import fr.siamois.domain.models.exceptions.vocabulary.NoConfigForFieldException;
 import fr.siamois.domain.models.misc.ImportProgress;
 import fr.siamois.domain.models.form.customfield.CustomField;
 import fr.siamois.domain.models.form.customfield.basetypes.CustomFieldBoolean;
@@ -35,6 +36,7 @@ import fr.siamois.infrastructure.database.repositories.vocabulary.dto.ConceptAut
 import fr.siamois.infrastructure.dataimport.ImportSchema;
 import fr.siamois.infrastructure.dataimport.ProjectFieldKeys;
 import fr.siamois.ui.api.openapi.v1.OpenApiExecutionContext;
+import fr.siamois.ui.form.dto.CustomColUiDto;
 import fr.siamois.ui.form.dto.FormUiDto;
 import fr.siamois.ui.table.definitions.SystemFieldCatalog;
 import fr.siamois.ui.viewmodel.fieldanswer.CustomFieldAnswerViewModel;
@@ -187,7 +189,7 @@ public class ImportFieldValuesWriter {
         return form.getLayout().stream()
                 .flatMap(panel -> panel.getRows().stream())
                 .flatMap(row -> row.getColumns().stream())
-                .map(column -> column.getField())
+                .map(CustomColUiDto::getField)
                 .filter(field -> field != null
                         && key.equals(keyOf(system.getOrDefault(field.getId(), field.getConcept()))))
                 .findFirst()
@@ -216,7 +218,7 @@ public class ImportFieldValuesWriter {
 
     /** The cell as the record's page would send it. */
     private Object answerOf(CustomField field, String raw, Long projectId, Long typeId,
-                            Map<TermKey, Long> terms) throws Exception {
+                            Map<TermKey, Long> terms) throws NoConfigForFieldException {
         Object type = Hibernate.unproxy(field);
         if (type instanceof CustomFieldText || type instanceof CustomFieldInteger || type instanceof CustomFieldDecimal
                 || type instanceof CustomFieldDateTime) {
@@ -268,7 +270,7 @@ public class ImportFieldValuesWriter {
 
     /** The term of the field's list written exactly so, whatever the case. */
     private Long conceptId(CustomFieldConcept field, String label, Long projectId, Long lineTypeId,
-                           Map<TermKey, Long> terms) throws Exception {
+                           Map<TermKey, Long> terms) throws NoConfigForFieldException {
         TermKey key = new TermKey(field.getId(), lineTypeId, label);
         Long known = terms.get(key);
         if (known != null) {
@@ -285,7 +287,7 @@ public class ImportFieldValuesWriter {
     }
 
     private Optional<Long> findTerm(CustomFieldConcept field, String label, Long projectId, Long lineTypeId)
-            throws Exception {
+            throws NoConfigForFieldException {
         return fieldConfigurationService.fetchAutocomplete(field, label, projectId, lineTypeId).stream()
                 .filter(c -> label.equalsIgnoreCase(c.getOriginalPrefLabel())
                         || label.equalsIgnoreCase(c.getConceptLabelToDisplay().getLabel()))

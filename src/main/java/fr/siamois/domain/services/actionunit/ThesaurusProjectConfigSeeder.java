@@ -227,17 +227,29 @@ public class ThesaurusProjectConfigSeeder {
         }
         String typeVocabulary = overlaidTypes ? overlay.vocabularyId() : vocabulary.getExternalVocabularyId();
         List<SeededField> vocabularyFields = seededFieldsOf(vocabulary, table);
+        TableSeed context = new TableSeed(info, projectId, vocabulary, table, vocabularyFields, overlay, typeVocabulary);
         for (DefaultProjectDefinition.Type type : definitionTable.types()) {
             try {
-                inNewTransaction(() -> seedType(info, projectId, vocabulary, table, type, vocabularyFields, overlay, typeVocabulary));
+                inNewTransaction(() -> seedType(context, type));
             } catch (RuntimeException e) {
                 log.warn("Could not seed the default {} type '{}' for project {}", table, type.label(), projectId, e);
             }
         }
     }
 
-    private void seedType(UserInfo info, Long projectId, Vocabulary vocabulary, ConfigurableTable table, DefaultProjectDefinition.Type type,
-                          List<SeededField> vocabularyFields, Overlay overlay, String typeVocabulary) {
+    /** What the types of one table are all seeded with. */
+    private record TableSeed(UserInfo info, Long projectId, Vocabulary vocabulary, ConfigurableTable table,
+                             List<SeededField> vocabularyFields, Overlay overlay, String typeVocabulary) {
+    }
+
+    private void seedType(TableSeed seed, DefaultProjectDefinition.Type type) {
+        UserInfo info = seed.info();
+        Long projectId = seed.projectId();
+        Vocabulary vocabulary = seed.vocabulary();
+        ConfigurableTable table = seed.table();
+        List<SeededField> vocabularyFields = seed.vocabularyFields();
+        Overlay overlay = seed.overlay();
+        String typeVocabulary = seed.typeVocabulary();
         Optional<Concept> concept = conceptRepository.findConceptByExternalIdIgnoreCase(
                 type.vocabulary() != null ? type.vocabulary() : typeVocabulary, type.concept());
         if (concept.isEmpty()) {

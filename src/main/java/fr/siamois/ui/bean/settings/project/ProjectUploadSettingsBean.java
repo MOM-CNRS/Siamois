@@ -164,11 +164,11 @@ public class ProjectUploadSettingsBean {
     private final fr.siamois.ui.bean.LangBean langBean;
     private final fr.siamois.domain.services.vocabulary.FieldConfigurationService fieldConfigurationService;
     /** Type field code → the labels of its values. */
-    private final transient Map<String, List<String>> typeLabels = new HashMap<>();
+    private final Map<String, List<String>> typeLabels = new HashMap<>();
     /** Table → the fields of the project its columns can also go to. */
-    private final transient Map<String, List<Choice>> projectFieldChoices = new HashMap<>();
+    private final Map<String, List<Choice>> projectFieldChoices = new HashMap<>();
     /** Field key → the unit symbols of a measurement field, filled with the field choices. */
-    private final transient Map<String, List<String>> fieldUnits = new HashMap<>();
+    private final Map<String, List<String>> fieldUnits = new HashMap<>();
     private final ImportTemplateService importTemplateService;
     private final Map<String, ImportVocabularyLinkService.VocabularyLinks> vocabularyLinksCache = new HashMap<>();
 
@@ -673,7 +673,6 @@ public class ProjectUploadSettingsBean {
         ruleInputs = new HashMap<>(analysedRuleInputs);
     }
 
-    /** The mapping the menus show, complete: it is read as is. */
     /** Whether the table chosen for the sheet has a type, so one can be given to the whole sheet. */
     public boolean hasType(String sheetName) {
         String table = sheetTables.get(sheetName);
@@ -866,27 +865,9 @@ public class ProjectUploadSettingsBean {
                 String column = ExcelCellHelper.normalize(col);
                 var split = rules.splits().get(column);
                 if (split != null) {
-                    inputs.put(ruleKey(RULE_SPLIT_ON, editKey), "1");
-                    inputs.put(ruleKey(RULE_SPLIT, editKey), split.separator());
-                    inputs.put(ruleKey(RULE_PARTS, editKey), String.valueOf(Math.max(2, split.fields().size())));
-                    for (int i = 0; i < split.fields().size(); i++) {
-                        inputs.put(partKey(editKey, i), split.fields().get(i));
-                    }
+                    putSplitInputs(inputs, editKey, split);
                 }
-                List<String> copies = new ArrayList<>(rules.copies().getOrDefault(column, List.of()));
-                String own = columnFields.getOrDefault(editKey, "");
-                if (split != null && !own.isEmpty()) {
-                    // a split column has no field of its own on screen
-                    copies.add(0, own);
-                    columnFields.put(editKey, "");
-                    analysedColumnFields.put(editKey, "");
-                }
-                if (!copies.isEmpty()) {
-                    inputs.put(ruleKey(RULE_COPIES, editKey), String.valueOf(copies.size()));
-                    for (int i = 0; i < copies.size(); i++) {
-                        inputs.put(copyKey(editKey, i), copies.get(i));
-                    }
-                }
+                putCopyInputs(inputs, editKey, rules.copies().getOrDefault(column, List.of()), split != null);
                 putIfFilled(inputs, ruleKey(RULE_LIST, editKey), rules.lists().get(column));
                 putIfFilled(inputs, ruleKey(RULE_UNIT, editKey), rules.units().get(column));
                 String field = columnFields.getOrDefault(editKey, "");
@@ -895,6 +876,33 @@ public class ProjectUploadSettingsBean {
         });
         ruleInputs = inputs;
         analysedRuleInputs = new HashMap<>(inputs);
+    }
+
+    private void putSplitInputs(Map<String, String> inputs, String editKey, ColumnRules.Split split) {
+        inputs.put(ruleKey(RULE_SPLIT_ON, editKey), "1");
+        inputs.put(ruleKey(RULE_SPLIT, editKey), split.separator());
+        inputs.put(ruleKey(RULE_PARTS, editKey), String.valueOf(Math.max(2, split.fields().size())));
+        for (int i = 0; i < split.fields().size(); i++) {
+            inputs.put(partKey(editKey, i), split.fields().get(i));
+        }
+    }
+
+    private void putCopyInputs(Map<String, String> inputs, String editKey, List<String> ruleCopies, boolean split) {
+        List<String> copies = new ArrayList<>(ruleCopies);
+        String own = columnFields.getOrDefault(editKey, "");
+        if (split && !own.isEmpty()) {
+            // a split column has no field of its own on screen
+            copies.add(0, own);
+            columnFields.put(editKey, "");
+            analysedColumnFields.put(editKey, "");
+        }
+        if (copies.isEmpty()) {
+            return;
+        }
+        inputs.put(ruleKey(RULE_COPIES, editKey), String.valueOf(copies.size()));
+        for (int i = 0; i < copies.size(); i++) {
+            inputs.put(copyKey(editKey, i), copies.get(i));
+        }
     }
 
     private SheetMetadata editedMeta() {

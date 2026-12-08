@@ -1,5 +1,6 @@
 package fr.siamois.infrastructure.dataimport;
 
+import fr.siamois.infrastructure.database.initializer.seeder.ConceptSeeder;
 import fr.siamois.domain.models.vocabulary.Concept;
 import fr.siamois.domain.models.vocabulary.Vocabulary;
 import fr.siamois.domain.services.vocabulary.ConceptService;
@@ -68,7 +69,7 @@ class ImportFieldListTest {
 
         assertThat(result.errors()).isEmpty();
         assertThat(result.specs().specimenSpecs().get(0).material())
-                .extracting(key -> key.conceptExtId())
+                .extracting(ConceptSeeder.ConceptKey::conceptExtId)
                 .containsExactly("99");
     }
 }

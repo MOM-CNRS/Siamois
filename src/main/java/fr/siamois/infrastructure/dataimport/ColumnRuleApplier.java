@@ -70,18 +70,11 @@ final class ColumnRuleApplier {
             if (split != null) {
                 addParts(parts, cell.getColumnIndex(), split);
             }
-            List<String> keys = new ArrayList<>(rules.copies().getOrDefault(column, List.of()));
-            String own = aliases.get(column);
-            if (split == null && own != null) {
-                keys.add(0, own);
-            }
-            for (String key : keys) {
-                if (!key.isEmpty() && !ImportSchema.IGNORED_COLUMN.equals(key)) {
-                    String list = ColumnRules.takesList(key) ? rules.lists().get(column) : null;
-                    whole.computeIfAbsent(key, k -> new ArrayList<>())
-                            .add(new Piece(cell.getColumnIndex(), null, 0, list,
-                                    ProjectFieldKeys.isProjectField(key) ? rules.units().get(column) : null));
-                }
+            for (String key : rules.wholeKeys(column, aliases)) {
+                String list = ColumnRules.takesList(key) ? rules.lists().get(column) : null;
+                whole.computeIfAbsent(key, k -> new ArrayList<>())
+                        .add(new Piece(cell.getColumnIndex(), null, 0, list,
+                                ProjectFieldKeys.isProjectField(key) ? rules.units().get(column) : null));
             }
         }
         // a field fed by whole columns does not also take a part of a split one

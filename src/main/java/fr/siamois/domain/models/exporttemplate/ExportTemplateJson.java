@@ -230,36 +230,44 @@ public final class ExportTemplateJson {
                 Map<String, Object> entry = new LinkedHashMap<>();
                 entry.put(TARGET, target);
                 if (rule instanceof DirectRule r) {
-                    entry.put(SOURCE, aliasAt(primary, r.path()));
-                    entry.put(FIELD, fieldToWire(r.field()));
-                    if (r.list() != null) {
-                        entry.put(LIST, Map.of(SEPARATOR, r.list().separator(), SORTED, r.list().sorted()));
-                    }
-                    if (r.split() != null) {
-                        entry.put(SPLIT, Map.of(SEPARATOR, r.split().separator(), PART, r.split().part()));
-                    }
-                    if (r.unit() != null) {
-                        entry.put(UNIT, r.unit());
-                    }
-                    if (r.format() != null) {
-                        entry.put(FORMAT, r.format());
-                    }
-                    if (!r.values().isEmpty()) {
-                        entry.put(VALUES, r.values());
-                    }
+                    writeDirect(entry, primary, r);
                 } else if (rule instanceof ConstantRule r) {
                     entry.put(SOURCE, primary);
                     entry.put(CONSTANT, r.value());
                 } else if (rule instanceof ConcatRule r) {
-                    entry.put(SOURCE, primary);
-                    Map<String, Object> concat = new LinkedHashMap<>();
-                    concat.put(SEPARATOR, r.separator());
-                    concat.put(LABEL_SEPARATOR, r.labelSeparator());
-                    concat.put(PARTS, r.parts().stream().map(p -> partToWire(p, primary)).toList());
-                    entry.put(CONCAT, concat);
+                    writeConcat(entry, primary, r);
                 }
                 fields.add(entry);
             }
+        }
+
+        private void writeDirect(Map<String, Object> entry, String primary, DirectRule r) {
+            entry.put(SOURCE, aliasAt(primary, r.path()));
+            entry.put(FIELD, fieldToWire(r.field()));
+            if (r.list() != null) {
+                entry.put(LIST, Map.of(SEPARATOR, r.list().separator(), SORTED, r.list().sorted()));
+            }
+            if (r.split() != null) {
+                entry.put(SPLIT, Map.of(SEPARATOR, r.split().separator(), PART, r.split().part()));
+            }
+            if (r.unit() != null) {
+                entry.put(UNIT, r.unit());
+            }
+            if (r.format() != null) {
+                entry.put(FORMAT, r.format());
+            }
+            if (!r.values().isEmpty()) {
+                entry.put(VALUES, r.values());
+            }
+        }
+
+        private void writeConcat(Map<String, Object> entry, String primary, ConcatRule r) {
+            entry.put(SOURCE, primary);
+            Map<String, Object> concat = new LinkedHashMap<>();
+            concat.put(SEPARATOR, r.separator());
+            concat.put(LABEL_SEPARATOR, r.labelSeparator());
+            concat.put(PARTS, r.parts().stream().map(p -> partToWire(p, primary)).toList());
+            entry.put(CONCAT, concat);
         }
 
         private static List<Integer> allIndexes(int count) {
@@ -557,6 +565,18 @@ public final class ExportTemplateJson {
         return out;
     }
 
+    /** The options that shape the value read from a field: a constant or a concat takes none. */
+    private static void requireNoFieldOption(JsonNode f) {
+        for (String option : List.of(LIST, SPLIT, UNIT)) {
+            if (f.has(option)) {
+                throw new InvalidExportTemplateException("'" + option + "' only applies to a 'field' entry");
+            }
+        }
+        if (f.has(FORMAT) || f.has(VALUES)) {
+            throw new InvalidExportTemplateException("'format' and 'values' only apply to a 'field' entry");
+        }
+    }
+
     private static Rule ruleFromEntry(JsonNode f, Resolved resolved, Map<String, Declared> declared, List<Integer> sources) {
         boolean hasField = f.has(FIELD);
         boolean hasConstant = f.has(CONSTANT);
@@ -564,17 +584,8 @@ public final class ExportTemplateJson {
         if ((hasField ? 1 : 0) + (hasConstant ? 1 : 0) + (hasConcat ? 1 : 0) != 1) {
             throw new InvalidExportTemplateException("A field entry needs exactly one of 'field', 'constant' or 'concat'");
         }
-        if (f.has(LIST) && !hasField) {
-            throw new InvalidExportTemplateException("'list' only applies to a 'field' entry");
-        }
-        if (f.has(SPLIT) && !hasField) {
-            throw new InvalidExportTemplateException("'split' only applies to a 'field' entry");
-        }
-        if (f.has(UNIT) && !hasField) {
-            throw new InvalidExportTemplateException("'unit' only applies to a 'field' entry");
-        }
-        if ((f.has(FORMAT) || f.has(VALUES)) && !hasField) {
-            throw new InvalidExportTemplateException("'format' and 'values' only apply to a 'field' entry");
+        if (!hasField) {
+            requireNoFieldOption(f);
         }
         if (hasField) {
             return new DirectRule(sources, fieldFromJson(f.get(FIELD)), resolved.path(), listOptions(f.get(LIST)),

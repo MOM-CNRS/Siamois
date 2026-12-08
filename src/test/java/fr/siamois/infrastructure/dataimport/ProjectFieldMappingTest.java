@@ -97,10 +97,10 @@ class ProjectFieldMappingTest {
 
         var definition = ImportTemplateMapper.fromSheetMetadata(meta, columns, "id", "nom", "1.0.0");
         assertThat(ImportTemplateMapper.check(definition)).isEmpty();
-        assertThat(ImportTemplateMapper.toSheetMetadata(definition).rules().get("feuille")).isEqualTo(listRules);
+        assertThat(ImportTemplateMapper.toSheetMetadata(definition).rules()).containsEntry("feuille", listRules);
         var reread = fr.siamois.domain.models.exporttemplate.ExportTemplateJson.parse(
                 fr.siamois.domain.models.exporttemplate.ExportTemplateJson.toJson(definition));
-        assertThat(ImportTemplateMapper.toSheetMetadata(reread).rules().get("feuille")).isEqualTo(listRules);
+        assertThat(ImportTemplateMapper.toSheetMetadata(reread).rules()).containsEntry("feuille", listRules);
 
         try (XSSFWorkbook workbook = new XSSFWorkbook()) {
             var sheet = workbook.createSheet("feuille");

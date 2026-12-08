@@ -153,12 +153,7 @@ public final class ImportTemplateMapper {
             tableToSheets.computeIfAbsent(table, k -> new ArrayList<>()).add(sheet);
             Map<String, String> chosen = retabled.contains(sheet) ? autoRecognize(table, headers)
                     : columnFields.getOrDefault(sheet, Map.of());
-            Map<String, String> sheetAliases = new HashMap<>();
-            for (String header : headers) {
-                String key = chosen.get(header);
-                sheetAliases.put(ExcelCellHelper.normalize(header), key == null || key.isBlank() ? ImportSchema.IGNORED_COLUMN : key);
-            }
-            aliases.put(sheet, sheetAliases);
+            aliases.put(sheet, exactAliases(headers, chosen));
             ColumnRules sheetRules = rules.get(sheet);
             if (sheetRules != null && !sheetRules.isEmpty() && !retabled.contains(sheet)) {
                 kept.put(sheet, sheetRules);
@@ -169,6 +164,16 @@ public final class ImportTemplateMapper {
             }
         });
         return new SheetMetadata(tableToSheets, aliases, true, types, kept);
+    }
+
+    /** Every column of the sheet: the field chosen for it, or ignored. */
+    private static Map<String, String> exactAliases(List<String> headers, Map<String, String> chosen) {
+        Map<String, String> aliases = new HashMap<>();
+        for (String header : headers) {
+            String key = chosen.get(header);
+            aliases.put(ExcelCellHelper.normalize(header), key == null || key.isBlank() ? ImportSchema.IGNORED_COLUMN : key);
+        }
+        return aliases;
     }
 
     /**
@@ -228,20 +233,9 @@ public final class ImportTemplateMapper {
             String column = ExcelCellHelper.normalize(raw);
             ColumnRules.Split split = columnRules.splits().get(column);
             if (split != null) {
-                for (int p = 0; p < split.fields().size(); p++) {
-                    if (!split.fields().get(p).isEmpty()) {
-                        parts.putIfAbsent(split.fields().get(p), new DirectRule(List.of(source), new NameField(raw),
-                                List.of(), null, new SplitOptions(split.separator(), p + 1)));
-                    }
-                }
+                addPartRules(parts, source, raw, split);
             }
-            List<String> keys = new ArrayList<>(columnRules.copies().getOrDefault(column, List.of()));
-            String own = aliases.get(column);
-            if (split == null && own != null) {
-                keys.add(0, own);
-            }
-            keys.stream()
-                    .filter(key -> !key.isEmpty() && !ImportSchema.IGNORED_COLUMN.equals(key))
+            columnRules.wholeKeys(column, aliases)
                     .forEach(key -> whole.computeIfAbsent(key, k -> new ArrayList<>()).add(raw));
         }
         whole.forEach((key, raws) -> {
@@ -263,6 +257,15 @@ public final class ImportTemplateMapper {
                 rules.computeIfAbsent(headerOf(tableId, key), k -> new ArrayList<>()).add(rule);
             }
         });
+    }
+
+    private static void addPartRules(Map<String, DirectRule> parts, int source, String raw, ColumnRules.Split split) {
+        for (int p = 0; p < split.fields().size(); p++) {
+            if (!split.fields().get(p).isEmpty()) {
+                parts.putIfAbsent(split.fields().get(p), new DirectRule(List.of(source), new NameField(raw),
+                        List.of(), null, new SplitOptions(split.separator(), p + 1)));
+            }
+        }
     }
 
     private static String headerOf(String tableId, String key) {
@@ -423,27 +426,31 @@ public final class ImportTemplateMapper {
         for (Rule rule : column.rules()) {
             for (int index : targetsOf(rule, sheetNames)) {
                 String sheet = sheetNames.get(index);
-                Map<String, String> aliases = columnAliases.computeIfAbsent(sheet, k -> new HashMap<>());
-                if (rule instanceof ConcatRule concat) {
-                    concat.parts().forEach(part -> feed(aliases, rules, sheet, fileColumn(part.field()), key));
-                    rulesOf(rules, sheet).joins().put(key, concat.separator());
-                    continue;
-                }
-                DirectRule direct = (DirectRule) rule;
-                String fileColumn = fileColumn(direct.field());
-                if (direct.split() != null) {
-                    addSplit(rulesOf(rules, sheet), fileColumn, direct.split(), key);
-                    aliases.putIfAbsent(fileColumn, ImportSchema.IGNORED_COLUMN);
-                    continue;
-                }
-                feed(aliases, rules, sheet, fileColumn, key);
-                if (direct.list() != null) {
-                    rulesOf(rules, sheet).lists().put(fileColumn, direct.list().separator());
-                }
-                if (direct.unit() != null) {
-                    rulesOf(rules, sheet).units().put(fileColumn, direct.unit());
-                }
+                addAlias(rule, key, sheet, columnAliases.computeIfAbsent(sheet, k -> new HashMap<>()), rules);
             }
+        }
+    }
+
+    private static void addAlias(Rule rule, String key, String sheet, Map<String, String> aliases,
+                                 Map<String, ColumnRules> rules) {
+        if (rule instanceof ConcatRule concat) {
+            concat.parts().forEach(part -> feed(aliases, rules, sheet, fileColumn(part.field()), key));
+            rulesOf(rules, sheet).joins().put(key, concat.separator());
+            return;
+        }
+        DirectRule direct = (DirectRule) rule;
+        String fileColumn = fileColumn(direct.field());
+        if (direct.split() != null) {
+            addSplit(rulesOf(rules, sheet), fileColumn, direct.split(), key);
+            aliases.putIfAbsent(fileColumn, ImportSchema.IGNORED_COLUMN);
+            return;
+        }
+        feed(aliases, rules, sheet, fileColumn, key);
+        if (direct.list() != null) {
+            rulesOf(rules, sheet).lists().put(fileColumn, direct.list().separator());
+        }
+        if (direct.unit() != null) {
+            rulesOf(rules, sheet).units().put(fileColumn, direct.unit());
         }
     }
 

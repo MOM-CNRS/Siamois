@@ -25,6 +25,7 @@ import org.springframework.stereotype.Component;
 import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
 
 /**
@@ -91,7 +92,7 @@ public class ExportLinks {
 
     private static <O, L> void attach(List<O> owners, Function<O, Long> ownerId,
                                       Function<Collection<Long>, Map<Long, Set<Long>>> linksOf,
-                                      CrudRepository<L, Long> repository, Function<L, Long> linkedId,
+                                      CrudRepository<L, Long> repository, ToLongFunction<L> linkedId,
                                       BiConsumer<O, Set<L>> set) {
         if (owners.isEmpty()) {
             return;
@@ -99,7 +100,7 @@ public class ExportLinks {
         Map<Long, Set<Long>> links = linksOf.apply(owners.stream().map(ownerId).toList());
         Set<Long> ids = links.values().stream().flatMap(Set::stream).collect(Collectors.toSet());
         Map<Long, L> linked = new HashMap<>();
-        repository.findAllById(ids).forEach(entity -> linked.put(linkedId.apply(entity), entity));
+        repository.findAllById(ids).forEach(entity -> linked.put(linkedId.applyAsLong(entity), entity));
         owners.forEach(owner -> set.accept(owner, links.getOrDefault(ownerId.apply(owner), Set.of()).stream()
                 .map(linked::get)
                 .filter(Objects::nonNull)

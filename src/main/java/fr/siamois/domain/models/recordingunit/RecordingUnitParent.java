@@ -104,7 +104,7 @@ public abstract class RecordingUnitParent extends TraceableEntity {
             name = "recording_unit_chronology",
             joinColumns = @JoinColumn(name = "fk_recording_unit_id"),
             inverseJoinColumns = @JoinColumn(name = "fk_concept_id"))
-    protected Set<Concept> chronologicalAttribution = new HashSet<>();
+    private Set<Concept> chronologicalAttribution = new HashSet<>();
 
     @NotNull
     @ManyToOne(fetch = FetchType.EAGER, optional = false)

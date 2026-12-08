@@ -13,6 +13,7 @@ import fr.siamois.domain.models.form.customfield.vocabulary.CustomFieldConcept;
 import fr.siamois.infrastructure.database.initializer.seeder.ProjectFieldValues;
 import fr.siamois.domain.models.study.Study;
 import java.time.LocalDate;
+import java.time.Month;
 import fr.siamois.domain.models.document.Document;
 import fr.siamois.domain.models.container.Container;
 import fr.siamois.domain.models.misc.ImportProgress;
@@ -57,13 +58,19 @@ public class OOXMLImportService {
     /** The type of the line being read, once its term is found: a type may have lists of its own. */
     private final ThreadLocal<Long> lineType = new ThreadLocal<>();
 
-    @Autowired(required = false)
     private FieldConfigurationService fieldConfigurationService;
+
+    /** Absent from the unit tests of the parsers, which then resolve labels without the project's lists. */
+    @Autowired(required = false)
+    void setFieldConfigurationService(FieldConfigurationService fieldConfigurationService) {
+        this.fieldConfigurationService = fieldConfigurationService;
+    }
 
     private static final String HEADER_READ_ERROR_PREFIX = "Erreur lecture en-tête: ";
     public static final String PARENT = "parent";
     public static final String ENFANT = "enfant";
     public static final String TYPE_LABEL1 = "type label";
+    private static final String COMMENT = "commentaire";
 
     private final ConceptService conceptService;
 
@@ -777,7 +784,7 @@ public class OOXMLImportService {
 
         List<String> phaseIdentifiers = parsePersonList(getStringCellOrNull(row, cols, "phases"));
 
-        String comments = getStringCellOrNull(row, cols, "commentaire");
+        String comments = getStringCellOrNull(row, cols, COMMENT);
         Integer taq = getIntegerCellOrNull(row, cols, "taq");
         Integer tpq = getIntegerCellOrNull(row, cols, "tpq");
 
@@ -906,7 +913,7 @@ public class OOXMLImportService {
                 Specimen.CLASS_FIELD, institutionDbId);
 
         String description = getStringCellOrNull(row, cols, DESCRIPTION);
-        String comments = getStringCellOrNull(row, cols, "commentaire");
+        String comments = getStringCellOrNull(row, cols, COMMENT);
         String isolationNumber = getStringCellOrNull(row, cols, "numero isolat");
         Integer taq = getIntegerCellOrNull(row, cols, "taq");
         Integer tpq = getIntegerCellOrNull(row, cols, "tpq");
@@ -1058,7 +1065,7 @@ public class OOXMLImportService {
                 getIntegerCellOrNull(row, cols, "nombre d'elements"),
                 parseContainerList(getStringCellOrNull(row, cols, "elements associes")),
                 parseContainerList(getStringCellOrNull(row, cols, ImportSchema.KEY_CONTAINERS)),
-                getStringCellOrNull(row, cols, "commentaire"),
+                getStringCellOrNull(row, cols, COMMENT),
                 row.getRowNum() + 1));
     }
 
@@ -1074,7 +1081,7 @@ public class OOXMLImportService {
     private OffsetDateTime parseDateOrYear(Row row, Map<String, Integer> cols, String key) {
         String raw = getStringCellOrNull(row, cols, key);
         if (raw != null && raw.matches("\\d{4}")) {
-            return LocalDate.of(Integer.parseInt(raw), 1, 1).atStartOfDay().atOffset(ZoneOffset.UTC);
+            return LocalDate.of(Integer.parseInt(raw), Month.JANUARY, 1).atStartOfDay().atOffset(ZoneOffset.UTC);
         }
         return parseOptionalDate(row, cols, key);
     }
@@ -1148,7 +1155,7 @@ public class OOXMLImportService {
                 managers.isEmpty() ? null : managers.get(0),
                 getStringCellOrNull(row, cols, "identifiant traitement"),
                 elements,
-                getStringCellOrNull(row, cols, "commentaire"),
+                getStringCellOrNull(row, cols, COMMENT),
                 row.getRowNum() + 1));
     }
 
@@ -1166,7 +1173,7 @@ public class OOXMLImportService {
         String text = raw.trim();
         if (text.isEmpty()) return null;
         try {
-            LocalDate date = text.matches("\\d{4}") ? LocalDate.of(Integer.parseInt(text), 1, 1) : LocalDate.parse(text);
+            LocalDate date = text.matches("\\d{4}") ? LocalDate.of(Integer.parseInt(text), Month.JANUARY, 1) : LocalDate.parse(text);
             return date.atStartOfDay().atOffset(ZoneOffset.UTC);
         } catch (java.time.format.DateTimeParseException e) {
             throw new IllegalStateException("[colonne 'Période du traitement'] : date illisible '" + text + "'", e);
@@ -1181,32 +1188,46 @@ public class OOXMLImportService {
     List<ProjectFieldValues> parseFieldValues(List<Sheet> sheets, String tableId, SheetMetadata meta,
                                               Map<Integer, String> identifiersByRow) {
         List<ProjectFieldValues> result = new ArrayList<>();
-        for (Sheet sheet : sheets) {
-            if (sheet.getRow(0) == null) continue;
-            Map<String, Integer> cols = indexColumns(sheet.getRow(0),
-                    meta.columnAliases().getOrDefault(sheet.getSheetName(), Map.of()));
-            boolean project = ImportSchema.CURRENT_PROJECT.equals(tableId);
-            List<String> keys = cols.keySet().stream()
-                    .filter(key -> project ? ImportSchema.EXPECTED_COLUMNS.get(tableId).contains(key)
-                            : ProjectFieldKeys.isProjectField(key))
-                    .toList();
-            if (keys.isEmpty()) continue;
-            for (int r = 1; r <= sheet.getLastRowNum(); r++) {
-                Row row = sheet.getRow(r);
-                if (row == null) continue;
-                String identifier = project ? tableId : getStringCellOrNull(row, cols, IDENTIFIANT);
-                if (identifier == null || identifier.isBlank()) identifier = identifiersByRow.get(r + 1);
-                Map<String, String> values = new LinkedHashMap<>();
-                for (String key : keys) {
-                    String value = cellAsWritten(row, cols, key);
-                    if (value != null && !value.isBlank()) values.put(key, value.trim());
-                }
+        sheets.stream()
+                .filter(sheet -> sheet.getRow(0) != null)
+                .forEach(sheet -> addFieldValues(sheet, tableId, meta, identifiersByRow, result));
+        return result;
+    }
+
+    private void addFieldValues(Sheet sheet, String tableId, SheetMetadata meta, Map<Integer, String> identifiersByRow,
+                                List<ProjectFieldValues> result) {
+        Map<String, Integer> cols = indexColumns(sheet.getRow(0),
+                meta.columnAliases().getOrDefault(sheet.getSheetName(), Map.of()));
+        boolean project = ImportSchema.CURRENT_PROJECT.equals(tableId);
+        List<String> keys = cols.keySet().stream()
+                .filter(key -> project ? ImportSchema.EXPECTED_COLUMNS.get(tableId).contains(key)
+                        : ProjectFieldKeys.isProjectField(key))
+                .toList();
+        for (int r = 1; !keys.isEmpty() && r <= sheet.getLastRowNum(); r++) {
+            Row row = sheet.getRow(r);
+            if (row != null) {
+                String identifier = project ? tableId : identifierOf(row, cols, identifiersByRow);
+                Map<String, String> values = writtenValues(row, cols, keys);
                 if (identifier != null && !values.isEmpty()) {
                     result.add(new ProjectFieldValues(tableId, identifier.trim(), values, sheet.getSheetName(), r + 1));
                 }
             }
         }
-        return result;
+    }
+
+    /** The line's identifier, or the one that was made for it when the file gives none. */
+    private String identifierOf(Row row, Map<String, Integer> cols, Map<Integer, String> identifiersByRow) {
+        String identifier = getStringCellOrNull(row, cols, IDENTIFIANT);
+        return identifier == null || identifier.isBlank() ? identifiersByRow.get(row.getRowNum() + 1) : identifier;
+    }
+
+    private Map<String, String> writtenValues(Row row, Map<String, Integer> cols, List<String> keys) {
+        Map<String, String> values = new LinkedHashMap<>();
+        for (String key : keys) {
+            String value = cellAsWritten(row, cols, key);
+            if (value != null && !value.isBlank()) values.put(key, value.trim());
+        }
+        return values;
     }
 
     /** The text of a cell; a date cell as {@code AAAA-MM-JJ}. */
