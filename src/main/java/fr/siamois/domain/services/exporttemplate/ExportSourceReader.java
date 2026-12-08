@@ -52,6 +52,7 @@ public class ExportSourceReader {
     private final SpatialUnitHierarchy spatialUnitHierarchy;
     private final fr.siamois.domain.services.SpecimenOriginLinks originLinks;
     private final fr.siamois.domain.services.SpatialContextLinks spatialContextLinks;
+    private final ExportLinks exportLinks;
 
     /**
      * @throws NoSuchElementException   si le projet n'existe pas
@@ -78,6 +79,7 @@ public class ExportSourceReader {
     private List<ExportRow> readEntities(EntitySource source, Long projectId) {
         ExportSubject subject = ExportSubject.of(source.entity());
         List<?> entities = entitiesOf(subject, projectId);
+        exportLinks.fill(entities);
         // A place belongs to several projects: its row carries the exported one, for the "project" navigation.
         Map<String, ExportRow> bound = subject == ExportSubject.SPATIAL_UNIT
                 ? Map.of("project", ExportRow.of(ExportSubject.PROJECT, project(projectId)))

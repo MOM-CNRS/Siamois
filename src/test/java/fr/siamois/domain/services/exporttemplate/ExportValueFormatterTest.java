@@ -60,7 +60,7 @@ class ExportValueFormatterTest {
         SpatialUnit place = new SpatialUnit();
         place.setName("Parcelle A");
 
-        assertThat(format(person)).contains("Ada Lovelace");
+        assertThat(format(person)).contains("Lovelace & Ada");
         assertThat(format(project)).contains("ORG-1");
         assertThat(format(unnamed)).contains("Fouille");
         assertThat(format(place)).contains("Parcelle A");
@@ -138,5 +138,27 @@ class ExportValueFormatterTest {
         java.time.Instant instant = java.time.OffsetDateTime.parse("2026-03-01T23:30:00+01:00").toInstant();
 
         assertThat(format(instant)).contains("2026-03-01T22:30:00Z");
+    }
+
+    @org.junit.jupiter.api.Test
+    void format_writesPersonsAndValuesAsTheTemplateAsks() {
+        var person = new fr.siamois.domain.models.auth.Person();
+        person.setName("Séverine");
+        person.setLastname("Fissette");
+        var format = "{lastName} & {firstName}";
+        var values = java.util.Map.of("true", "oui", "false", "non");
+        var output = fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.OutputType.TEXT;
+        org.assertj.core.api.Assertions.assertThat(formatter.format(person, output, format, java.util.Map.of())).contains("Fissette & Séverine");
+        org.assertj.core.api.Assertions.assertThat(formatter.format(false, output, format, values)).contains("non");
+    }
+
+    @org.junit.jupiter.api.Test
+    void format_leavesUnknownPersonTokensAsWritten() {
+        var person = new fr.siamois.domain.models.auth.Person();
+        person.setName("Ada");
+        person.setLastname("Lovelace");
+        var format = "{lastName} {nickname} {0} {";
+        var output = fr.siamois.domain.models.exporttemplate.ExportTemplateDefinition.OutputType.TEXT;
+        org.assertj.core.api.Assertions.assertThat(formatter.format(person, output, format, java.util.Map.of())).contains("Lovelace {nickname} {0} {");
     }
 }

@@ -204,7 +204,7 @@
       "types": [
         {
           "label": "Traitement",
-          "concept": "4292037"
+          "concept": "4292037", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}]
         }
       ]
     }

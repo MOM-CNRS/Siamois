@@ -658,127 +658,127 @@
       "types": [
         {
           "label": "stabilisation",
-          "concept": "1652",
+          "concept": "1652", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "STA{NUM_ETUDE:0000}"
         },
         {
           "label": "consolidation",
-          "concept": "1653",
+          "concept": "1653", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "CSL{NUM_ETUDE:0000}"
         },
         {
           "label": "analyse ADN",
-          "concept": "1654",
+          "concept": "1654", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "ADN{NUM_ETUDE:0000}"
         },
         {
           "label": "étude de pâte ou de pigment",
-          "concept": "1655",
+          "concept": "1655", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "EPP{NUM_ETUDE:0000}"
         },
         {
           "label": "marquage",
-          "concept": "1656",
+          "concept": "1656", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "MAR{NUM_ETUDE:0000}"
         },
         {
           "label": "radiographie",
-          "concept": "1657",
+          "concept": "1657", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "RAD{NUM_ETUDE:0000}"
         },
         {
           "label": "mise en état pour étude",
-          "concept": "1658",
+          "concept": "1658", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "MEE{NUM_ETUDE:0000}"
         },
         {
           "label": "remontage",
-          "concept": "1659",
+          "concept": "1659", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "REM{NUM_ETUDE:0000}"
         },
         {
           "label": "Nettoyage (conservation)",
-          "concept": "1660",
+          "concept": "1660", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "NET{NUM_ETUDE:0000}"
         },
         {
           "label": "Dessalement",
-          "concept": "1661",
+          "concept": "1661", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "DES{NUM_ETUDE:0000}"
         },
         {
           "label": "Lyophilisation",
-          "concept": "1662",
+          "concept": "1662", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "LYO{NUM_ETUDE:0000}"
         },
         {
           "label": "Imprégnation",
-          "concept": "1663",
+          "concept": "1663", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "IMP{NUM_ETUDE:0000}"
         },
         {
           "label": "Dégagement",
-          "concept": "1664",
+          "concept": "1664", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "DEG{NUM_ETUDE:0000}"
         },
         {
           "label": "Collage",
-          "concept": "1665",
+          "concept": "1665", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "COL{NUM_ETUDE:0000}"
         },
         {
           "label": "Comblement de lacune",
-          "concept": "1666",
+          "concept": "1666", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "CLA{NUM_ETUDE:0000}"
         },
         {
           "label": "Constat d'état",
-          "concept": "1667",
+          "concept": "1667", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "CET{NUM_ETUDE:0000}"
         },
         {
           "label": "Lavage",
-          "concept": "1668",
+          "concept": "1668", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "LAV{NUM_ETUDE:0000}"
         },
         {
           "label": "Tamisage à l'eau",
-          "concept": "1669",
+          "concept": "1669", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "TAM{NUM_ETUDE:0000}"
         },
         {
           "label": "Flottation",
-          "concept": "1670",
+          "concept": "1670", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "FLO{NUM_ETUDE:0000}"
         },
         {
           "label": "Tri",
-          "concept": "1671",
+          "concept": "1671", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "TRI{NUM_ETUDE:0000}"
         },
         {
           "label": "Méthode du carbone 14",
-          "concept": "1672",
+          "concept": "1672", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "C14{NUM_ETUDE:0000}"
         },
         {
           "label": "Analyse isotopique",
-          "concept": "1673",
+          "concept": "1673", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "ISO{NUM_ETUDE:0000}"
         },
         {
           "label": "Datation dendrochronologique",
-          "concept": "1674",
+          "concept": "1674", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "DEN{NUM_ETUDE:0000}"
         },
         {
           "label": "Analyse métallographique",
-          "concept": "1675",
+          "concept": "1675", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "MET{NUM_ETUDE:0000}"
         },
         {
           "label": "Lame mince",
-          "concept": "1676",
+          "concept": "1676", "fields": [{"name": "Produits et concentrations", "description": "Traitement appliqué, avec les produits et leurs concentrations.", "fieldType": "TEXT", "alignedOn": "study.products"}],
           "identifierFormat": "LMI{NUM_ETUDE:0000}"
         },
         {

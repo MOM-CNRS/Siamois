@@ -80,9 +80,17 @@ public class ExportValueReader {
         return List.of();
     }
 
+    /** The property of the entity a field's binding reads, when the two are not named alike. */
+    @Nullable
+    static String propertyOf(Class<?> entity, @Nullable String binding) {
+        return RecordingUnit.class.isAssignableFrom(entity) && "chronologicalPhase".equals(binding)
+                ? "chronologicalAttribution"
+                : binding;
+    }
+
     @Nullable
     private static Object systemValue(Object entity, CustomField field) {
-        String binding = field.getValueBinding();
+        String binding = propertyOf(entity.getClass(), field.getValueBinding());
         if (binding == null || binding.isBlank()) {
             return null;
         }

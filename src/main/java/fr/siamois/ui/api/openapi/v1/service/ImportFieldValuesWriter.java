@@ -36,6 +36,7 @@ import fr.siamois.infrastructure.dataimport.ImportSchema;
 import fr.siamois.infrastructure.dataimport.ProjectFieldKeys;
 import fr.siamois.ui.api.openapi.v1.OpenApiExecutionContext;
 import fr.siamois.ui.form.dto.FormUiDto;
+import fr.siamois.ui.table.definitions.SystemFieldCatalog;
 import fr.siamois.ui.viewmodel.fieldanswer.CustomFieldAnswerViewModel;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -150,7 +151,7 @@ public class ImportFieldValuesWriter {
         boolean written = false;
         boolean recordChanged = false;
         for (Map.Entry<String, String> value : line.values().entrySet()) {
-            CustomField field = fieldOf(form, value.getKey());
+            CustomField field = fieldOf(form, target.table(), value.getKey());
             if (field == null) {
                 warn(seedCounts, line, "champ " + value.getKey() + " absent du formulaire de ce type");
                 continue;
@@ -177,12 +178,18 @@ public class ImportFieldValuesWriter {
         }
     }
 
-    private static CustomField fieldOf(FormUiDto form, String key) {
+    private static CustomField fieldOf(FormUiDto form, ConfigurableTable table, String key) {
+        // A system field's row has no concept (see SystemFieldInitializer): it is the one of its definition in code
+        Map<Long, Concept> system = new HashMap<>();
+        SystemFieldCatalog.sharedFieldsOf(table).stream()
+                .filter(definition -> definition.getConcept() != null)
+                .forEach(definition -> system.put(definition.getId(), definition.getConcept()));
         return form.getLayout().stream()
                 .flatMap(panel -> panel.getRows().stream())
                 .flatMap(row -> row.getColumns().stream())
                 .map(column -> column.getField())
-                .filter(field -> field != null && key.equals(keyOf(field.getConcept())))
+                .filter(field -> field != null
+                        && key.equals(keyOf(system.getOrDefault(field.getId(), field.getConcept()))))
                 .findFirst()
                 .orElse(null);
     }

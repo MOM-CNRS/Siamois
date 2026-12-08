@@ -215,6 +215,13 @@ public class Specimen extends TraceableEntity implements ArkEntity {
     @JsonIgnore
     private Set<Container> containers = new HashSet<>();
 
+    /** The parcels the find comes from, on relation_link: only filled by the export, which reads them. */
+    @jakarta.persistence.Transient
+    @JsonIgnore
+    @lombok.ToString.Exclude
+    @lombok.EqualsAndHashCode.Exclude
+    private Set<fr.siamois.domain.models.spatialunit.SpatialUnit> parcels = new HashSet<>();
+
     /** The phases of the find, on relation_link (docs/modele-relations.md, §7): filled by the service, never mapped. */
     @jakarta.persistence.Transient
     @JsonIgnore
