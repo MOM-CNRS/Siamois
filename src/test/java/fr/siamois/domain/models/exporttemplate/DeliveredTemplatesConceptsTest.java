@@ -26,7 +26,8 @@ class DeliveredTemplatesConceptsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @ParameterizedTest
-    @ValueSource(strings = {"rapport-operation-national", "rapport-operation-national-sous-marin"})
+    @ValueSource(strings = {"rapport-operation-national", "rapport-operation-national-sous-marin",
+            "rapport-operation-national-inventaires-simplifies"})
     void everyDesignatedConceptBelongsToASystemField(String template) throws IOException {
         Set<String> known = new TreeSet<>();
         ExportFieldResolver resolver = new ExportFieldResolver(null, null);

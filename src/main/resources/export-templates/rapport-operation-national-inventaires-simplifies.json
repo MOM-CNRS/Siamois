@@ -1,0 +1,1553 @@
+{
+  "version": 3,
+  "id": "rapport-operation-national-inventaires-simplifies",
+  "templateVersion": "2025-10",
+  "name": "Inventaires simplifiés — référentiel national",
+  "fileNamePattern": "OA{oaCode}_{dateCompact}_inventaires simplifies",
+  "sources": {
+    "UE_1": {
+      "kind": "ENTITY",
+      "entity": "RECORDING_UNIT",
+      "types": [
+        {
+          "thesaurus": "th338",
+          "id": "1199"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1200"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1201"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1202"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1203"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1204"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1205"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1206"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1207"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1208"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1209"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1210"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1211"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1212"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1213"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1214"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "4291339"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "4291340"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "4291341"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "4291342"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "4291343"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "4291344"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "4291345"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "1199"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291339"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291341"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291589"
+        }
+      ]
+    },
+    "relation_2": {
+      "kind": "TECHNICAL",
+      "key": "RECORDING_UNIT_HIERARCHY"
+    },
+    "relation_2_child": {
+      "join": {
+        "topterm": "relation_2",
+        "on": {
+          "local_key": "child",
+          "foreign_key": "id"
+        }
+      }
+    },
+    "relation_2_parent": {
+      "join": {
+        "topterm": "relation_2",
+        "on": {
+          "local_key": "parent",
+          "foreign_key": "id"
+        }
+      }
+    },
+    "relation_3": {
+      "kind": "TECHNICAL",
+      "key": "PHASE_MEMBERSHIP"
+    },
+    "relation_3_unit": {
+      "join": {
+        "topterm": "relation_3",
+        "on": {
+          "local_key": "unit",
+          "foreign_key": "id"
+        }
+      }
+    },
+    "relation_1": {
+      "kind": "TECHNICAL",
+      "key": "STRATIGRAPHIC_RELATIONSHIP"
+    },
+    "relation_1_unit1": {
+      "join": {
+        "topterm": "relation_1",
+        "on": {
+          "local_key": "unit1",
+          "foreign_key": "id"
+        }
+      }
+    },
+    "relation_1_unit2": {
+      "join": {
+        "topterm": "relation_1",
+        "on": {
+          "local_key": "unit2",
+          "foreign_key": "id"
+        }
+      }
+    },
+    "mobilier_1": {
+      "kind": "ENTITY",
+      "entity": "SPECIMEN",
+      "types": [
+        {
+          "thesaurus": "th338",
+          "id": "1425"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1426"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1427"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1428"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1429"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1430"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "1426"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291590"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291591"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291592"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291593"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291594"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291595"
+        }
+      ]
+    },
+    "mobilier_1_recordingUnit": {
+      "join": {
+        "topterm": "mobilier_1",
+        "on": {
+          "local_key": "recordingUnit",
+          "foreign_key": "id"
+        }
+      }
+    },
+    "documentation_1": {
+      "kind": "ENTITY",
+      "entity": "DOCUMENT",
+      "types": [
+        {
+          "thesaurus": "th338",
+          "id": "1708"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1709"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1710"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1711"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1712"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1713"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1714"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1715"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1716"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1717"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1718"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1719"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1720"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1721"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1722"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1723"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1724"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1725"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1726"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1727"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1728"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1729"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1730"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1731"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1732"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1733"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1734"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1735"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1736"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1798"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1799"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1800"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1801"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1802"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1803"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1804"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1805"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1806"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1807"
+        },
+        {
+          "thesaurus": "th338",
+          "id": "1808"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "1716"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291389"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291390"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291391"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291392"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291393"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291394"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291395"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291396"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291397"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291398"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291399"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291400"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291401"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291402"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291403"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291404"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291405"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291406"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291407"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291408"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291409"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291410"
+        },
+        {
+          "thesaurus": "th354",
+          "id": "4291411"
+        }
+      ]
+    },
+    "VAB_1": {
+      "kind": "ENTITY",
+      "entity": "SPECIMEN",
+      "types": [
+        {
+          "thesaurus": "th338",
+          "id": "1431"
+        }
+      ]
+    },
+    "VAB_1_recordingUnit": {
+      "join": {
+        "topterm": "VAB_1",
+        "on": {
+          "local_key": "recordingUnit",
+          "foreign_key": "id"
+        }
+      }
+    },
+    "prelevement_1": {
+      "kind": "ENTITY",
+      "entity": "SPECIMEN",
+      "types": [
+        {
+          "thesaurus": "th338",
+          "id": "1432"
+        }
+      ]
+    },
+    "prelevement_1_recordingUnit": {
+      "join": {
+        "topterm": "prelevement_1",
+        "on": {
+          "local_key": "recordingUnit",
+          "foreign_key": "id"
+        }
+      }
+    }
+  },
+  "root_connections": [
+    {
+      "target_root": "UE",
+      "source_topterm": "UE_1"
+    },
+    {
+      "target_root": "relation",
+      "source_topterm": "relation_1"
+    },
+    {
+      "target_root": "relation",
+      "source_topterm": "relation_2"
+    },
+    {
+      "target_root": "relation",
+      "source_topterm": "relation_3"
+    },
+    {
+      "target_root": "mobilier",
+      "source_topterm": "mobilier_1"
+    },
+    {
+      "target_root": "VAB",
+      "source_topterm": "VAB_1"
+    },
+    {
+      "target_root": "prelevement",
+      "source_topterm": "prelevement_1"
+    },
+    {
+      "target_root": "documentation",
+      "source_topterm": "documentation_1"
+    }
+  ],
+  "sheets": {
+    "UE": {
+      "omitIfEmpty": true,
+      "sortBy": [
+        "type_UE"
+      ]
+    },
+    "relation": {
+      "omitIfEmpty": true
+    },
+    "mobilier": {
+      "omitIfEmpty": true
+    },
+    "VAB": {
+      "omitIfEmpty": true
+    },
+    "prelevement": {
+      "omitIfEmpty": true
+    },
+    "documentation": {
+      "omitIfEmpty": true
+    }
+  },
+  "schema_target": {
+    "UE.type_UE": {
+      "type": "text"
+    },
+    "UE.identifiant_UE": {
+      "type": "text"
+    },
+    "UE.nature_UE": {
+      "type": "text"
+    },
+    "UE.description_UE": {
+      "type": "text"
+    },
+    "UE.interpretation_UE": {
+      "type": "text"
+    },
+    "UE.Zsup_UE": {
+      "type": "number"
+    },
+    "UE.Zinf_UE": {
+      "type": "number"
+    },
+    "UE.chronologie_UE": {
+      "type": "text"
+    },
+    "relation.code_UE1": {
+      "type": "text"
+    },
+    "relation.type_relation_UE": {
+      "type": "text"
+    },
+    "relation.code_UE2": {
+      "type": "text"
+    },
+    "mobilier.identifiant_objet-lot": {
+      "type": "text"
+    },
+    "mobilier.matiere": {
+      "type": "text"
+    },
+    "mobilier.classe": {
+      "type": "text"
+    },
+    "mobilier.determination_objet-lot": {
+      "type": "text"
+    },
+    "mobilier.chronologie_objet-lot": {
+      "type": "text"
+    },
+    "mobilier.nombre_element_objet-lot": {
+      "type": "number"
+    },
+    "mobilier.poids_objet-lot": {
+      "type": "number"
+    },
+    "mobilier.unite_poids_objet-lot": {
+      "type": "text"
+    },
+    "mobilier.etat_sanitaire_objet-lot": {
+      "type": "text"
+    },
+    "mobilier.alerte_sanitaire_objet-lot": {
+      "type": "text"
+    },
+    "mobilier.versement_objet-lot": {
+      "type": "text"
+    },
+    "mobilier.proposition_conservation_selective_objet-lot": {
+      "type": "text"
+    },
+    "mobilier.code_UE": {
+      "type": "text"
+    },
+    "mobilier.date_decouverte_objet-lot": {
+      "type": "date"
+    },
+    "mobilier.identifiant_parcelle": {
+      "type": "text"
+    },
+    "mobilier.identifiant_contenant": {
+      "type": "text"
+    },
+    "VAB.identifiant_VAB": {
+      "type": "text"
+    },
+    "VAB.code_UE": {
+      "type": "text"
+    },
+    "VAB.determination_VAB": {
+      "type": "text"
+    },
+    "VAB.nombre_element_VAB": {
+      "type": "text"
+    },
+    "VAB.poids_VAB": {
+      "type": "number"
+    },
+    "VAB.unite_poids_VAB": {
+      "type": "text"
+    },
+    "VAB.prelevement_VAB": {
+      "type": "text"
+    },
+    "VAB.alerte_sanitaire_VAB": {
+      "type": "text"
+    },
+    "VAB.versement_VAB": {
+      "type": "text"
+    },
+    "VAB.potentiel_etude_VAB": {
+      "type": "text"
+    },
+    "VAB.identifiant_contenant": {
+      "type": "text"
+    },
+    "prelevement.identifiant_prelevement": {
+      "type": "text"
+    },
+    "prelevement.nature_prelevement": {
+      "type": "text"
+    },
+    "prelevement.objectif_prelevement": {
+      "type": "text"
+    },
+    "prelevement.poids_volume_prelevement": {
+      "type": "number"
+    },
+    "prelevement.unite_poids_volume_prelevement": {
+      "type": "text"
+    },
+    "prelevement.code_element_provenance": {
+      "type": "text"
+    },
+    "prelevement.condition_preservation_prelevement": {
+      "type": "text"
+    },
+    "prelevement.date_validite_prelevement": {
+      "type": "date"
+    },
+    "prelevement.identifiant_contenant": {
+      "type": "text"
+    },
+    "documentation.identifiant_documentation": {
+      "type": "text"
+    },
+    "documentation.titre_documentation": {
+      "type": "text"
+    },
+    "documentation.type_documentation": {
+      "type": "text"
+    },
+    "documentation.nature_support_documentation": {
+      "type": "text"
+    },
+    "documentation.format_documentation": {
+      "type": "text"
+    },
+    "documentation.date_realisation_documentation": {
+      "type": "date"
+    },
+    "documentation.nombre_element_documentation": {
+      "type": "number"
+    },
+    "documentation.code_element_associe": {
+      "type": "text"
+    },
+    "documentation.identifiant_contenant": {
+      "type": "text"
+    }
+  },
+  "fields": [
+    {
+      "target": "UE.type_UE",
+      "source": "UE_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1172"
+        }
+      }
+    },
+    {
+      "target": "UE.identifiant_UE",
+      "source": "UE_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1173"
+        }
+      }
+    },
+    {
+      "target": "UE.nature_UE",
+      "source": "UE_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1180"
+        }
+      }
+    },
+    {
+      "target": "UE.description_UE",
+      "source": "UE_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1188"
+        }
+      }
+    },
+    {
+      "target": "UE.interpretation_UE",
+      "source": "UE_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1183"
+        }
+      }
+    },
+    {
+      "target": "UE.Zsup_UE",
+      "source": "UE_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1192"
+        }
+      }
+    },
+    {
+      "target": "UE.Zinf_UE",
+      "source": "UE_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1193"
+        }
+      }
+    },
+    {
+      "target": "UE.chronologie_UE",
+      "source": "UE_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1189"
+        }
+      }
+    },
+    {
+      "target": "relation.code_UE1",
+      "source": "relation_1_unit1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1173"
+        }
+      }
+    },
+    {
+      "target": "relation.code_UE1",
+      "source": "relation_2_child",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1173"
+        }
+      }
+    },
+    {
+      "target": "relation.code_UE1",
+      "source": "relation_3_unit",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1173"
+        }
+      }
+    },
+    {
+      "target": "relation.type_relation_UE",
+      "source": "relation_1",
+      "field": {
+        "column": "relationType"
+      }
+    },
+    {
+      "target": "relation.type_relation_UE",
+      "source": "relation_2",
+      "constant": "est englobée par"
+    },
+    {
+      "target": "relation.type_relation_UE",
+      "source": "relation_3",
+      "constant": "est englobée par"
+    },
+    {
+      "target": "relation.code_UE2",
+      "source": "relation_1_unit2",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1173"
+        }
+      }
+    },
+    {
+      "target": "relation.code_UE2",
+      "source": "relation_2_parent",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1173"
+        }
+      }
+    },
+    {
+      "target": "relation.code_UE2",
+      "source": "relation_3",
+      "field": {
+        "column": "phaseIdentifier"
+      }
+    },
+    {
+      "target": "mobilier.identifiant_objet-lot",
+      "source": "mobilier_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1389"
+        }
+      }
+    },
+    {
+      "target": "mobilier.matiere",
+      "source": "mobilier_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1398"
+        }
+      },
+      "list": {
+        "separator": " & ",
+        "sorted": true
+      }
+    },
+    {
+      "target": "mobilier.classe",
+      "source": "mobilier_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1399"
+        }
+      },
+      "list": {
+        "separator": " & ",
+        "sorted": true
+      }
+    },
+    {
+      "target": "mobilier.determination_objet-lot",
+      "source": "mobilier_1",
+      "concat": {
+        "separator": " & ",
+        "labelSeparator": ": ",
+        "parts": [
+          {
+            "source": "mobilier_1",
+            "field": {
+              "concept": {
+                "thesaurus": "th338",
+                "id": "1400"
+              }
+            }
+          },
+          {
+            "source": "mobilier_1",
+            "field": {
+              "concept": {
+                "thesaurus": "th338",
+                "id": "specimen.freedetermination"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "target": "mobilier.chronologie_objet-lot",
+      "source": "mobilier_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1404"
+        }
+      }
+    },
+    {
+      "target": "mobilier.nombre_element_objet-lot",
+      "source": "mobilier_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1407"
+        }
+      }
+    },
+    {
+      "target": "mobilier.poids_objet-lot",
+      "source": "mobilier_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1408"
+        }
+      }
+    },
+    {
+      "target": "mobilier.unite_poids_objet-lot",
+      "source": "mobilier_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1408"
+        },
+        "property": "unit"
+      }
+    },
+    {
+      "target": "mobilier.etat_sanitaire_objet-lot",
+      "source": "mobilier_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1413"
+        }
+      }
+    },
+    {
+      "target": "mobilier.alerte_sanitaire_objet-lot",
+      "source": "mobilier_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1414"
+        }
+      }
+    },
+    {
+      "target": "mobilier.versement_objet-lot",
+      "source": "mobilier_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1415"
+        }
+      }
+    },
+    {
+      "target": "mobilier.proposition_conservation_selective_objet-lot",
+      "source": "mobilier_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1416"
+        }
+      }
+    },
+    {
+      "target": "mobilier.code_UE",
+      "source": "mobilier_1_recordingUnit",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1173"
+        }
+      }
+    },
+    {
+      "target": "mobilier.date_decouverte_objet-lot",
+      "source": "mobilier_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1397"
+        }
+      }
+    },
+    {
+      "target": "mobilier.identifiant_parcelle",
+      "source": "mobilier_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "specimen.parcels"
+        }
+      },
+      "list": {
+        "separator": " ; ",
+        "sorted": true
+      }
+    },
+    {
+      "target": "mobilier.identifiant_contenant",
+      "source": "mobilier_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1410"
+        }
+      },
+      "list": {
+        "separator": " & ",
+        "sorted": true
+      }
+    },
+    {
+      "target": "VAB.identifiant_VAB",
+      "source": "VAB_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1389"
+        }
+      }
+    },
+    {
+      "target": "VAB.code_UE",
+      "source": "VAB_1_recordingUnit",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1173"
+        }
+      }
+    },
+    {
+      "target": "VAB.determination_VAB",
+      "source": "VAB_1",
+      "concat": {
+        "separator": " & ",
+        "labelSeparator": ": ",
+        "parts": [
+          {
+            "source": "VAB_1",
+            "field": {
+              "concept": {
+                "thesaurus": "th338",
+                "id": "1400"
+              }
+            }
+          },
+          {
+            "source": "VAB_1",
+            "field": {
+              "concept": {
+                "thesaurus": "th338",
+                "id": "specimen.freedetermination"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "target": "VAB.nombre_element_VAB",
+      "source": "VAB_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1407"
+        }
+      }
+    },
+    {
+      "target": "VAB.poids_VAB",
+      "source": "VAB_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1408"
+        }
+      }
+    },
+    {
+      "target": "VAB.unite_poids_VAB",
+      "source": "VAB_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1408"
+        },
+        "property": "unit"
+      }
+    },
+    {
+      "target": "VAB.prelevement_VAB",
+      "source": "VAB_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1394"
+        }
+      },
+      "list": {
+        "separator": " & ",
+        "sorted": true
+      }
+    },
+    {
+      "target": "VAB.alerte_sanitaire_VAB",
+      "source": "VAB_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1414"
+        }
+      }
+    },
+    {
+      "target": "VAB.versement_VAB",
+      "source": "VAB_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1415"
+        }
+      }
+    },
+    {
+      "target": "VAB.potentiel_etude_VAB",
+      "source": "VAB_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1419"
+        }
+      },
+      "values": {
+        "true": "oui",
+        "false": "non"
+      }
+    },
+    {
+      "target": "VAB.identifiant_contenant",
+      "source": "VAB_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1410"
+        }
+      },
+      "list": {
+        "separator": " & ",
+        "sorted": true
+      }
+    },
+    {
+      "target": "prelevement.identifiant_prelevement",
+      "source": "prelevement_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1389"
+        }
+      }
+    },
+    {
+      "target": "prelevement.nature_prelevement",
+      "source": "prelevement_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1401"
+        }
+      }
+    },
+    {
+      "target": "prelevement.objectif_prelevement",
+      "source": "prelevement_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1421"
+        }
+      }
+    },
+    {
+      "target": "prelevement.poids_volume_prelevement",
+      "source": "prelevement_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1408"
+        }
+      }
+    },
+    {
+      "target": "prelevement.unite_poids_volume_prelevement",
+      "source": "prelevement_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1408"
+        },
+        "property": "unit"
+      }
+    },
+    {
+      "target": "prelevement.code_element_provenance",
+      "source": "prelevement_1",
+      "concat": {
+        "separator": " & ",
+        "labelSeparator": ": ",
+        "parts": [
+          {
+            "source": "prelevement_1_recordingUnit",
+            "field": {
+              "concept": {
+                "thesaurus": "th338",
+                "id": "1173"
+              }
+            }
+          },
+          {
+            "source": "prelevement_1",
+            "field": {
+              "concept": {
+                "thesaurus": "th338",
+                "id": "1393"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "target": "prelevement.condition_preservation_prelevement",
+      "source": "prelevement_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1422"
+        }
+      }
+    },
+    {
+      "target": "prelevement.date_validite_prelevement",
+      "source": "prelevement_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1423"
+        }
+      }
+    },
+    {
+      "target": "prelevement.identifiant_contenant",
+      "source": "prelevement_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1410"
+        }
+      },
+      "list": {
+        "separator": " & ",
+        "sorted": true
+      }
+    },
+    {
+      "target": "documentation.identifiant_documentation",
+      "source": "documentation_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "4291330"
+        }
+      }
+    },
+    {
+      "target": "documentation.titre_documentation",
+      "source": "documentation_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1685"
+        }
+      }
+    },
+    {
+      "target": "documentation.type_documentation",
+      "source": "documentation_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1679"
+        }
+      }
+    },
+    {
+      "target": "documentation.nature_support_documentation",
+      "source": "documentation_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1680"
+        }
+      },
+      "list": {
+        "separator": " & ",
+        "sorted": true
+      }
+    },
+    {
+      "target": "documentation.format_documentation",
+      "source": "documentation_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1681"
+        }
+      }
+    },
+    {
+      "target": "documentation.date_realisation_documentation",
+      "source": "documentation_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1690"
+        }
+      }
+    },
+    {
+      "target": "documentation.nombre_element_documentation",
+      "source": "documentation_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1693"
+        }
+      }
+    },
+    {
+      "target": "documentation.code_element_associe",
+      "source": "documentation_1",
+      "concat": {
+        "separator": " & ",
+        "labelSeparator": ": ",
+        "parts": [
+          {
+            "source": "documentation_1",
+            "field": {
+              "concept": {
+                "thesaurus": "th338",
+                "id": "1698"
+              }
+            }
+          },
+          {
+            "source": "documentation_1",
+            "field": {
+              "concept": {
+                "thesaurus": "th338",
+                "id": "1699"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "target": "documentation.identifiant_contenant",
+      "source": "documentation_1",
+      "field": {
+        "concept": {
+          "thesaurus": "th338",
+          "id": "1702"
+        }
+      },
+      "list": {
+        "separator": " & ",
+        "sorted": true
+      }
+    }
+  ],
+  "target_order": [
+    "UE.type_UE",
+    "UE.identifiant_UE",
+    "UE.nature_UE",
+    "UE.description_UE",
+    "UE.interpretation_UE",
+    "UE.Zsup_UE",
+    "UE.Zinf_UE",
+    "UE.chronologie_UE",
+    "relation.code_UE1",
+    "relation.type_relation_UE",
+    "relation.code_UE2",
+    "mobilier.identifiant_objet-lot",
+    "mobilier.matiere",
+    "mobilier.classe",
+    "mobilier.determination_objet-lot",
+    "mobilier.chronologie_objet-lot",
+    "mobilier.nombre_element_objet-lot",
+    "mobilier.poids_objet-lot",
+    "mobilier.unite_poids_objet-lot",
+    "mobilier.etat_sanitaire_objet-lot",
+    "mobilier.alerte_sanitaire_objet-lot",
+    "mobilier.versement_objet-lot",
+    "mobilier.proposition_conservation_selective_objet-lot",
+    "mobilier.code_UE",
+    "mobilier.date_decouverte_objet-lot",
+    "mobilier.identifiant_parcelle",
+    "mobilier.identifiant_contenant",
+    "VAB.identifiant_VAB",
+    "VAB.code_UE",
+    "VAB.determination_VAB",
+    "VAB.nombre_element_VAB",
+    "VAB.poids_VAB",
+    "VAB.unite_poids_VAB",
+    "VAB.prelevement_VAB",
+    "VAB.alerte_sanitaire_VAB",
+    "VAB.versement_VAB",
+    "VAB.potentiel_etude_VAB",
+    "VAB.identifiant_contenant",
+    "prelevement.identifiant_prelevement",
+    "prelevement.nature_prelevement",
+    "prelevement.objectif_prelevement",
+    "prelevement.poids_volume_prelevement",
+    "prelevement.unite_poids_volume_prelevement",
+    "prelevement.code_element_provenance",
+    "prelevement.condition_preservation_prelevement",
+    "prelevement.date_validite_prelevement",
+    "prelevement.identifiant_contenant",
+    "documentation.identifiant_documentation",
+    "documentation.titre_documentation",
+    "documentation.type_documentation",
+    "documentation.nature_support_documentation",
+    "documentation.format_documentation",
+    "documentation.date_realisation_documentation",
+    "documentation.nombre_element_documentation",
+    "documentation.code_element_associe",
+    "documentation.identifiant_contenant"
+  ]
+}

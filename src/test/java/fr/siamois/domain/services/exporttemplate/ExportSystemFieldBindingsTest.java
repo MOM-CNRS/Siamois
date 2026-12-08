@@ -34,7 +34,8 @@ class ExportSystemFieldBindingsTest {
             ExportSubject.STUDY, Study.class);
 
     @ParameterizedTest
-    @ValueSource(strings = {"rapport-operation-national", "rapport-operation-national-sous-marin"})
+    @ValueSource(strings = {"rapport-operation-national", "rapport-operation-national-sous-marin",
+            "rapport-operation-national-inventaires-simplifies"})
     void theFieldsOfADeliveredTemplateReadAPropertyOfTheirEntity(String template) throws IOException {
         JsonNode definition;
         try (InputStream in = getClass().getResourceAsStream("/export-templates/" + template + ".json")) {
