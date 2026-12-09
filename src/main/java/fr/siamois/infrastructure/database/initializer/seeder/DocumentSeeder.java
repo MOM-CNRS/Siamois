@@ -18,7 +18,9 @@ import fr.siamois.infrastructure.database.repositories.vocabulary.ConceptReposit
 import fr.siamois.infrastructure.dataimport.ImportSchema;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import fr.siamois.utils.PersonLinkDiagnostics;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.OffsetDateTime;
@@ -28,6 +30,7 @@ import java.util.*;
  * The documents of an imported project, with their links to the recording units, finds, phases and containers they
  * name. A name that matches nothing does not stop the import: it is kept in the document's comments.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class DocumentSeeder {
@@ -73,6 +76,7 @@ public class DocumentSeeder {
         int created = 0;
         int updated = 0;
         int pending = 0;
+        List<Document> chunk = new ArrayList<>();
         for (DocumentSpecs spec : specs) {
             if (!seen.add(spec.identifier())) continue;
             Document document = existing.get(spec.identifier());
@@ -89,15 +93,31 @@ public class DocumentSeeder {
                 apply(spec, document, context);
                 updated++;
             }
+            chunk.add(document);
             if (++pending == FLUSH_CHUNK_SIZE) {
-                entityManager.flush();
+                flush(chunk);
                 progress.advance(pending);
                 pending = 0;
             }
         }
-        entityManager.flush();
+        flush(chunk);
         progress.advance(specs.size() - (created + updated) + pending);
         seedCounts.recordCounts(ImportSchema.DOCUMENT, created, updated, specs.size() - created - updated);
+    }
+
+    /** Flushes what the lines wrote; when the database refuses, says which documents and which persons were in it. */
+    private void flush(List<Document> chunk) {
+        try {
+            entityManager.flush();
+        } catch (RuntimeException e) {
+            log.error("[diag doublon] échec de l'écriture de {} documents : {}", chunk.size(),
+                    chunk.stream().map(d -> d.getIdentifier() + " auteurs=" + PersonLinkDiagnostics.ids(d.getAuthors())
+                            + " contributeurs=" + PersonLinkDiagnostics.ids(d.getContributors()))
+                            .collect(java.util.stream.Collectors.joining("; ")), e);
+            throw e;
+        } finally {
+            chunk.clear();
+        }
     }
 
     private Context contextOf(Long projectId) {
@@ -131,6 +151,7 @@ public class DocumentSeeder {
             List<String> unknown = new ArrayList<>();
             addPersons(spec.authors(), document.getAuthors(), institution, context, unknown);
             addPersons(spec.contributors(), document.getContributors(), institution, context, unknown);
+            traceLinkedPersons(spec, document);
             spec.elements().forEach(name -> link(name, document, context, unknown));
             spec.containers().stream().map(context.containers()::get).filter(Objects::nonNull)
                     .forEach(id -> document.getContainers().add(entityManager.getReference(Container.class, id)));
@@ -140,6 +161,15 @@ public class DocumentSeeder {
             throw new IllegalStateException("[Document ligne " + spec.excelRowNumber() + "] '" + spec.identifier()
                     + "' : " + e.getMessage(), e);
         }
+    }
+
+    /** A debug line with the persons the line links, and a warning if one is linked twice (see {@link PersonLinkDiagnostics}). */
+    private static void traceLinkedPersons(DocumentSpecs spec, Document document) {
+        String owner = "document ligne " + spec.excelRowNumber() + " " + spec.identifier();
+        log.debug("[diag doublon] {} : auteurs={} contributeurs={}", owner,
+                PersonLinkDiagnostics.ids(document.getAuthors()), PersonLinkDiagnostics.ids(document.getContributors()));
+        PersonLinkDiagnostics.warnOnSamePersonTwice(log, owner, "authors", document.getAuthors());
+        PersonLinkDiagnostics.warnOnSamePersonTwice(log, owner, "contributors", document.getContributors());
     }
 
     private static <T> void set(T value, java.util.function.Consumer<T> setter) {

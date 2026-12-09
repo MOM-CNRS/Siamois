@@ -34,6 +34,7 @@ import fr.siamois.utils.DocumentUtils;
 import fr.siamois.utils.context.ExecutionContextHolder;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
+import fr.siamois.utils.PersonLinkDiagnostics;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.tomcat.util.http.fileupload.InvalidFileNameException;
 import org.springframework.data.domain.Page;
@@ -233,6 +234,7 @@ public class DocumentService implements ArkEntityService {
             managed.setCreatedByInstitution(institutionMapper.invertConvert(info.getInstitution()));
         }
 
+        traceLinkedPersons(managed);
         allocateIdentifierIfNew(managed);
         if (managed.getIdentifier() == null || managed.getIdentifier().isBlank()) {
             throw new IllegalArgumentException("A document needs an identifier");
@@ -244,6 +246,15 @@ public class DocumentService implements ArkEntityService {
         }
 
         return documentMapper.convert(persist(managed));
+    }
+
+    /** What a save is about to write for the document's persons: a debug line, and a warning if one is linked twice. */
+    private static void traceLinkedPersons(Document document) {
+        String owner = "document " + document.getId() + " " + document.getIdentifier();
+        log.debug("[diag doublon] {} : auteurs={} contributeurs={}", owner,
+                PersonLinkDiagnostics.ids(document.getAuthors()), PersonLinkDiagnostics.ids(document.getContributors()));
+        PersonLinkDiagnostics.warnOnSamePersonTwice(log, owner, "authors", document.getAuthors());
+        PersonLinkDiagnostics.warnOnSamePersonTwice(log, owner, "contributors", document.getContributors());
     }
 
     /** What a form save writes: everything but the stored file's columns and the project (fixed at creation). */

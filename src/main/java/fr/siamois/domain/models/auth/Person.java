@@ -153,15 +153,21 @@ public class Person implements UserDetails {
     }
 
 
+    /**
+     * Two persons are the same when their e-mail, username and names are. The other person is read through its
+     * getters, never its fields: a Hibernate proxy (a lazy reference to the person) holds no field of its own,
+     * so reading them would take it for a person with no e-mail, no username and no name — and a set of persons
+     * would then keep both the proxy and the real person, linking the same person twice to a record.
+     */
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof Person person)) return false;
 
-        return Objects.equals(email, person.email)
-                && Objects.equals(username, person.username)
-                && Objects.equals(name, person.name)
-                && Objects.equals(lastname, person.lastname);
+        return Objects.equals(email, person.getEmail())
+                && Objects.equals(username, person.getUsername())
+                && Objects.equals(name, person.getName())
+                && Objects.equals(lastname, person.getLastname());
     }
 
     @Override

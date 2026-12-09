@@ -139,7 +139,7 @@ public class RecordingUnitSeeder {
         if (specs.isEmpty()) return;
 
         Map<String, Institution> institutionsByIdentifier = fetchInstitutions(specs);
-        Map<String, Person> personCache = prefetchPersons(specs);
+        Map<String, Person> personCache = new HashMap<>();
         Map<ConceptSeeder.ConceptKey, Concept> conceptsByKey = fetchConcepts(specs);
         Map<ActionUnitSeeder.ActionUnitKey, ActionUnit> actionUnitsByKey = fetchActionUnits(specs);
         Map<SpatialUnitSeeder.SpatialUnitKey, SpatialUnit> spatialUnitsByKey = fetchSpatialUnits(specs, institutionsByIdentifier);
@@ -342,16 +342,6 @@ public class RecordingUnitSeeder {
         if (identifiers.isEmpty()) return Map.of();
         return institutionRepository.findAllByIdentifierIn(identifiers).stream()
                 .collect(Collectors.toMap(Institution::getIdentifier, i -> i, (a, b) -> a));
-    }
-
-    private Map<String, Person> prefetchPersons(List<RecordingUnitSpecs> specs) {
-        List<String> nameLastNameStrings = new ArrayList<>();
-        for (RecordingUnitSpecs s : specs) {
-            nameLastNameStrings.add(s.author());
-            nameLastNameStrings.add(s.createdBy());
-            if (s.excavators() != null) nameLastNameStrings.addAll(s.excavators());
-        }
-        return personSeeder.prefetchByNameLastName(nameLastNameStrings);
     }
 
     private Map<ConceptSeeder.ConceptKey, Concept> fetchConcepts(List<RecordingUnitSpecs> specs) {

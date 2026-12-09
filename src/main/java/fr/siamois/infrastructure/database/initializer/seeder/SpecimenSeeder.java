@@ -136,7 +136,7 @@ public class SpecimenSeeder {
 
         log.info("[SpecimenSeeder] starting seed of {} specs", specs.size());
         Map<String, Institution> institutionsByIdentifier = fetchInstitutions(specs);
-        Map<String, Person> personCache = prefetchPersons(specs);
+        Map<String, Person> personCache = new HashMap<>();
         Map<ConceptSeeder.ConceptKey, Concept> conceptsByKey = fetchConcepts(specs);
         Map<RecordingUnitSeeder.RecordingUnitKey, RecordingUnit> recordingUnitsByKey =
                 recordingUnitSeeder.bulkGetRecordingUnitsFromKeys(
@@ -379,16 +379,6 @@ public class SpecimenSeeder {
         if (identifiers.isEmpty()) return Map.of();
         return institutionRepository.findAllByIdentifierIn(identifiers).stream()
                 .collect(Collectors.toMap(Institution::getIdentifier, i -> i, (a, b) -> a));
-    }
-
-    private Map<String, Person> prefetchPersons(List<SpecimenSpecs> specs) {
-        List<String> nameLastNameStrings = new ArrayList<>();
-        for (SpecimenSpecs s : specs) {
-            nameLastNameStrings.add(s.authorEmail());
-            if (s.authors() != null) nameLastNameStrings.addAll(s.authors());
-            if (s.collectors() != null) nameLastNameStrings.addAll(s.collectors());
-        }
-        return personSeeder.prefetchByNameLastName(nameLastNameStrings);
     }
 
     private Map<ConceptSeeder.ConceptKey, Concept> fetchConcepts(List<SpecimenSpecs> specs) {

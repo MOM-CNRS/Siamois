@@ -1,8 +1,10 @@
 package fr.siamois.infrastructure.database.initializer.seeder;
 
 import fr.siamois.domain.models.auth.Person;
+import fr.siamois.domain.models.auth.pending.PendingPerson;
 import fr.siamois.domain.models.institution.Institution;
 import fr.siamois.domain.services.permissions.PersonProfileAssignmentService;
+import fr.siamois.infrastructure.database.repositories.person.PendingPersonRepository;
 import fr.siamois.infrastructure.database.repositories.person.PersonRepository;
 import fr.siamois.infrastructure.dataimport.ImportSchema;
 import org.junit.jupiter.api.Test;
@@ -16,6 +18,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.util.*;
 import java.util.stream.Stream;
@@ -35,6 +38,12 @@ class PersonSeederTest {
 
     @Mock
     PersonProfileAssignmentService personProfileAssignmentService;
+
+    @Mock
+    PendingPersonRepository pendingPersonRepository;
+
+    @Mock
+    BCryptPasswordEncoder passwordEncoder;
 
     @InjectMocks
     PersonSeeder seeder;
@@ -100,53 +109,71 @@ class PersonSeederTest {
     }
 
     @Test
-    void findOrCreatePerson_withInstitution_assignsMemberProfile() {
+    void findOrCreatePerson_withInstitution_reusesTheHomonymOfTheInstitutionWithoutAssigningAnything() {
         Institution inst = new Institution();
         inst.setId(10L);
-
-        Person p = new Person();
-        p.setId(42L);
-        p.setName("Pascal");
-        p.setLastname("Gibut");
-
-        when(personRepository.findByNameIgnoreCaseAndLastnameIgnoreCase("Pascal", "Gibut"))
-                .thenReturn(Optional.of(p));
+        Person p = person(42L, "Pascal", "Gibut");
+        when(personRepository.findAllByNameInInstitution("Pascal", "Gibut", 10L)).thenReturn(List.of(p));
 
         Person result = seeder.findOrCreatePerson("Pascal Gibut", inst);
 
-        assertNotNull(result);
-        assertEquals(p, result);
-        verify(personProfileAssignmentService).assignOrganizationMemberProfile(inst, p);
+        assertSame(p, result);
+        verify(personRepository, never()).save(any(Person.class));
+        verify(personProfileAssignmentService, never()).assignOrganizationMemberProfile(any(Institution.class), any(Person.class));
     }
 
     @Test
-    void findOrCreatePerson_withEmail_findsExistingByEmail() {
-        Institution inst = new Institution();
-        inst.setId(10L);
+    void findOrCreatePerson_withInstitution_severalHomonyms_takesTheOldest() {
+        Institution inst = institution(10L);
+        Person oldest = person(5L, "Pascal", "Gibut");
+        when(personRepository.findAllByNameInInstitution("Pascal", "Gibut", 10L))
+                .thenReturn(List.of(oldest, person(9L, "Pascal", "Gibut")));
 
-        Person p = new Person();
-        p.setId(42L);
-        p.setEmail("pascal.gibut@siamois.fr");
-
-        when(personRepository.findByEmailIgnoreCase("pascal.gibut@siamois.fr"))
-                .thenReturn(Optional.of(p));
-
-        Person result = seeder.findOrCreatePerson("pascal.gibut@siamois.fr", inst);
-
-        assertNotNull(result);
-        assertEquals(p, result);
-        verify(personProfileAssignmentService).assignOrganizationMemberProfile(inst, p);
+        assertSame(oldest, seeder.findOrCreatePerson("Pascal Gibut", inst));
     }
 
     @Test
-    void findOrCreatePerson_withEmail_createsWhenNotFound() {
-        Institution inst = new Institution();
-        inst.setId(10L);
+    void findOrCreatePerson_withInstitution_aNamesakeOfAnotherOrganizationIsNeitherFoundNorAttached() {
+        Institution inst = institution(10L);
+        when(personRepository.findAllByNameInInstitution("Pascal", "Gibut", 10L)).thenReturn(List.of());
+        when(passwordEncoder.encode(anyString())).thenReturn("hash");
+        when(personRepository.save(any(Person.class))).thenAnswer(invocation -> {
+            Person saved = invocation.getArgument(0);
+            saved.setId(100L);
+            return saved;
+        });
 
-        when(personRepository.findByEmailIgnoreCase("marie.curie@siamois.fr"))
-                .thenReturn(Optional.empty());
-        when(personRepository.findByNameIgnoreCaseAndLastnameIgnoreCase("Marie", "Curie"))
-                .thenReturn(Optional.empty());
+        Person result = seeder.findOrCreatePerson("Pascal Gibut", inst);
+
+        assertThat(result.getId()).isEqualTo(100L);
+        assertThat(result.isEnabled()).isFalse();
+        assertThat(result.getUsername()).matches("p[0-9a-f]{24}");
+        assertThat(result.getPassword()).isEqualTo("hash");
+        verify(personRepository, never()).findByNameIgnoreCaseAndLastnameIgnoreCase(anyString(), anyString());
+        verify(personRepository, never()).findByEmailIgnoreCase(anyString());
+        ArgumentCaptor<PendingPerson> pending = ArgumentCaptor.forClass(PendingPerson.class);
+        verify(pendingPersonRepository).save(pending.capture());
+        assertThat(pending.getValue().getDisabledPerson()).isSameAs(result);
+        assertThat(pending.getValue().isAwaitingAccount()).isTrue();
+        verify(personProfileAssignmentService).assignOrganizationMemberProfile(inst, result);
+    }
+
+    @Test
+    void findOrCreatePerson_withEmail_findsTheMemberOfTheInstitution() {
+        Institution inst = institution(10L);
+        Person p = person(42L, "Pascal", "Gibut");
+        when(personRepository.findByEmailInInstitution("pascal.gibut@siamois.fr", 10L)).thenReturn(Optional.of(p));
+
+        assertSame(p, seeder.findOrCreatePerson("pascal.gibut@siamois.fr", inst));
+        verify(personRepository, never()).save(any(Person.class));
+    }
+
+    @Test
+    void findOrCreatePerson_withEmail_createsWhenNoMemberHasIt_andKeepsTheAddressWhenFree() {
+        Institution inst = institution(10L);
+        when(personRepository.findByEmailInInstitution("marie.curie@siamois.fr", 10L)).thenReturn(Optional.empty());
+        when(personRepository.findAllByNameInInstitution("Marie", "Curie", 10L)).thenReturn(List.of());
+        when(personRepository.findByEmailIgnoreCase("marie.curie@siamois.fr")).thenReturn(Optional.empty());
         when(personRepository.save(any(Person.class))).thenAnswer(invocation -> {
             Person saved = invocation.getArgument(0);
             saved.setId(100L);
@@ -155,39 +182,81 @@ class PersonSeederTest {
 
         Person result = seeder.findOrCreatePerson("marie.curie@siamois.fr", inst);
 
-        assertNotNull(result);
-        assertEquals("Marie", result.getName());
-        assertEquals("Curie", result.getLastname());
-        assertEquals("marie.curie@siamois.fr", result.getEmail());
-        assertEquals(100L, result.getId());
-        verify(personRepository).save(any(Person.class));
+        assertThat(result)
+                .extracting(Person::getName, Person::getLastname, Person::getEmail, Person::isEnabled)
+                .containsExactly("Marie", "Curie", "marie.curie@siamois.fr", false);
         verify(personProfileAssignmentService).assignOrganizationMemberProfile(inst, result);
     }
 
     @Test
-    void resolveCached_withInstitution_assignsProfileOnceAndCaches() {
-        Institution inst = new Institution();
-        inst.setId(10L);
+    void findOrCreatePerson_withEmail_dropsTheAddressWhenAnotherOrganizationsPersonHoldsIt() {
+        Institution inst = institution(10L);
+        when(personRepository.findByEmailInInstitution("marie.curie@siamois.fr", 10L)).thenReturn(Optional.empty());
+        when(personRepository.findAllByNameInInstitution("Marie", "Curie", 10L)).thenReturn(List.of());
+        when(personRepository.findByEmailIgnoreCase("marie.curie@siamois.fr")).thenReturn(Optional.of(new Person()));
+        when(personRepository.save(any(Person.class))).thenAnswer(returnsFirstArg());
 
-        Person p = new Person();
-        p.setId(42L);
-        p.setName("Pascal");
-        p.setLastname("Gibut");
+        Person result = seeder.findOrCreatePerson("marie.curie@siamois.fr", inst);
 
-        when(personRepository.findByNameIgnoreCaseAndLastnameIgnoreCase("Pascal", "Gibut"))
-                .thenReturn(Optional.of(p));
+        assertThat(result.getEmail()).isNull();
+        assertThat(result.getName()).isEqualTo("Marie");
+    }
 
+    @Test
+    void findOrCreateByName_withInstitution_isScopedToo() {
+        Institution inst = institution(10L);
+        Person p = person(42L, "Séverine", "Fissette");
+        when(personRepository.findAllByNameInInstitution("Séverine", "Fissette", 10L)).thenReturn(List.of(p));
+
+        assertSame(p, seeder.findOrCreateByName("Séverine", "Fissette", inst));
+        verify(personRepository, never()).findByNameIgnoreCaseAndLastnameIgnoreCase(anyString(), anyString());
+    }
+
+    @Test
+    void findOrCreatePerson_theSystemActorIsFoundWhateverTheInstitution() {
+        Institution inst = institution(10L);
+        Person system = person(1L, "SIAMOIS", "SYSTEM");
+        when(personRepository.findByNameIgnoreCaseAndLastnameIgnoreCase("siamois", "system")).thenReturn(Optional.of(system));
+
+        assertSame(system, seeder.findOrCreatePerson(ImportSchema.SIAMOIS_SYSTEM, inst));
+        verify(personRepository, never()).findAllByNameInInstitution(anyString(), anyString(), anyLong());
+        verify(personProfileAssignmentService, never()).assignOrganizationMemberProfile(any(Institution.class), any(Person.class));
+    }
+
+    @Test
+    void resolveCached_withInstitution_resolvesOnceAndCachesUnderTheInstitutionKey() {
+        Institution inst = institution(10L);
+        Person p = person(42L, "Pascal", "Gibut");
+        when(personRepository.findAllByNameInInstitution("Pascal", "Gibut", 10L)).thenReturn(List.of(p));
         Map<String, Person> cache = new HashMap<>();
 
-        // First call: resolves person and assigns profile
-        Person first = seeder.resolveCached(cache, "Pascal Gibut", inst);
-        assertSame(p, first);
-        verify(personProfileAssignmentService, times(1)).assignOrganizationMemberProfile(inst, p);
+        assertSame(p, seeder.resolveCached(cache, "Pascal Gibut", inst));
+        assertSame(p, seeder.resolveCached(cache, "Pascal Gibut", inst));
 
-        // Second call: served from cache, does not call assignment service again
-        Person second = seeder.resolveCached(cache, "Pascal Gibut", inst);
-        assertSame(p, second);
-        verify(personProfileAssignmentService, times(1)).assignOrganizationMemberProfile(inst, p);
+        verify(personRepository, times(1)).findAllByNameInInstitution("Pascal", "Gibut", 10L);
+        assertThat(cache).containsOnlyKeys("pascal|gibut" + PersonSeeder.INST + 10L);
+    }
+
+    @Test
+    void resolveCached_aPersonResolvedForOneInstitutionIsNeverHandedOutForAnother() {
+        Person inFirst = person(42L, "Pascal", "Gibut");
+        Person inSecond = person(77L, "Pascal", "Gibut");
+        when(personRepository.findAllByNameInInstitution("Pascal", "Gibut", 10L)).thenReturn(List.of(inFirst));
+        when(personRepository.findAllByNameInInstitution("Pascal", "Gibut", 20L)).thenReturn(List.of(inSecond));
+        Map<String, Person> cache = new HashMap<>();
+
+        assertSame(inFirst, seeder.resolveCached(cache, "Pascal Gibut", institution(10L)));
+        assertSame(inSecond, seeder.resolveCached(cache, "Pascal Gibut", institution(20L)));
+    }
+
+    @Test
+    void resolveCached_aPlainCachedEntryIsNotUsedWhenAnInstitutionIsGiven() {
+        Person elsewhere = person(42L, "Pascal", "Gibut");
+        Person mine = person(77L, "Pascal", "Gibut");
+        when(personRepository.findAllByNameInInstitution("Pascal", "Gibut", 10L)).thenReturn(List.of(mine));
+        Map<String, Person> cache = new HashMap<>(Map.of("pascal|gibut", elsewhere));
+
+        assertSame(mine, seeder.resolveCached(cache, "Pascal Gibut", institution(10L)));
     }
 
     @Test
@@ -204,27 +273,6 @@ class PersonSeederTest {
         seeder.ensureMemberOfInstitution(systemPerson, inst);
 
         verify(personProfileAssignmentService, never()).assignOrganizationMemberProfile(any(Institution.class), any());
-    }
-
-    @Test
-    void prefetchByNameLastName_prefetchesBothNamesAndEmails() {
-        Person pName = new Person();
-        pName.setName("Pascal");
-        pName.setLastname("Gibut");
-
-        Person pEmail = new Person();
-        pEmail.setEmail("author@siamois.fr");
-
-        when(personRepository.findAllByNameIgnoreCaseIn(Set.of("Pascal")))
-                .thenReturn(List.of(pName));
-        when(personRepository.findByEmailIgnoreCase("author@siamois.fr"))
-                .thenReturn(Optional.of(pEmail));
-
-        Map<String, Person> cache = seeder.prefetchByNameLastName(List.of("Pascal Gibut", "author@siamois.fr"));
-
-        assertThat(cache)
-                .containsKey("pascal|gibut")
-                .containsKey("author@siamois.fr");
     }
 
     @Test
@@ -266,8 +314,9 @@ class PersonSeederTest {
         Person result = seeder.findOrCreatePerson("Jean  Pierre Dupont", null);
 
         assertThat(result)
-                .extracting(Person::getName, Person::getLastname, Person::getUsername, Person::getEmail, Person::getPassword)
-                .containsExactly("Jean  Pierre", "Dupont", "JeanPierre.Dupont", null, "mysuperstrongpassword");
+                .extracting(Person::getName, Person::getLastname, Person::getUsername, Person::getEmail)
+                .containsExactly("Jean  Pierre", "Dupont", "JeanPierre.Dupont", null);
+        assertThat(result.getPassword()).isNotEqualTo("mysuperstrongpassword");
     }
 
     @Test
@@ -403,36 +452,6 @@ class PersonSeederTest {
     }
 
     @Test
-    void prefetchByNameLastName_ignoresInvalidEntriesAndIncompletePersons() {
-        Person incomplete = new Person();
-        incomplete.setName("Marie");
-        incomplete.setUsername("marie");
-        Person nameless = new Person();
-        nameless.setLastname("Curie");
-        nameless.setUsername("curie");
-        Person complete = person(42L, "Marie", "Curie");
-        when(personRepository.findAllByNameIgnoreCaseIn(Set.of("Marie")))
-                .thenReturn(List.of(incomplete, nameless, complete));
-        when(personRepository.findByEmailIgnoreCase("unknown@siamois.fr")).thenReturn(Optional.empty());
-
-        Map<String, Person> cache = seeder.prefetchByNameLastName(
-                Arrays.asList(null, "   ", "Pascal", " Marie Curie ", "unknown@siamois.fr"));
-
-        assertThat(cache).containsOnly(Map.entry("marie|curie", complete));
-    }
-
-    @Test
-    void prefetchByNameLastName_emailsOnly_lowercasesKeyAndSkipsNameQuery() {
-        Person p = person(42L, "Pascal", "Gibut");
-        when(personRepository.findByEmailIgnoreCase("Pascal.Gibut@Siamois.fr")).thenReturn(Optional.of(p));
-
-        Map<String, Person> cache = seeder.prefetchByNameLastName(List.of("Pascal.Gibut@Siamois.fr"));
-
-        assertThat(cache).containsOnly(Map.entry("pascal.gibut@siamois.fr", p));
-        verify(personRepository, never()).findAllByNameIgnoreCaseIn(any());
-    }
-
-    @Test
     void resolveCached_withoutInstitution_returnsCachedPerson() {
         Person p = person(42L, "Pascal", "Gibut");
         Map<String, Person> cache = new HashMap<>(Map.of("pascal|gibut", p));
@@ -463,20 +482,6 @@ class PersonSeederTest {
 
         assertSame(p, result);
         verifyNoInteractions(personRepository, personProfileAssignmentService);
-    }
-
-    @Test
-    void resolveCached_cachedButNotAssigned_assignsAndCachesInstitutionKey() {
-        Institution inst = institution(10L);
-        Person p = person(42L, "Pascal", "Gibut");
-        Map<String, Person> cache = new HashMap<>(Map.of("pascal|gibut", p));
-
-        Person result = seeder.resolveCached(cache, "Pascal Gibut", inst);
-
-        assertSame(p, result);
-        verify(personProfileAssignmentService).assignOrganizationMemberProfile(inst, p);
-        verifyNoInteractions(personRepository);
-        assertThat(cache).containsEntry("pascal|gibut" + PersonSeeder.INST + 10L, p);
     }
 
     @Test
