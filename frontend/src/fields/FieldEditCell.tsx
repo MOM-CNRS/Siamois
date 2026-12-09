@@ -1,3 +1,4 @@
+import {activateOnKey} from "../components/activateOnKey";
 import {type SyntheticEvent, useState} from "react";
 import {CellEditOverlay, type CellEditTarget} from "../components/table/CellEditOverlay";
 import type {FieldState} from "../rules";
@@ -118,6 +119,7 @@ export function FieldEditCell<TRow extends { id?: string | number }>({
             : renderAnswerValue(field, stored) || t("list.editCell", { label: field.label })
         }
         onClick={open}
+        onKeyDown={activateOnKey(open)}
       >
         {incoherences.length > 0 && (
           <i className="bi bi-exclamation-triangle-fill field-value-cell-warning" aria-label={t("list.incoherent")} />

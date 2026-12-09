@@ -1,3 +1,4 @@
+import {activateOnKey} from "../../components/activateOnKey";
 import {DataTable} from "primereact/datatable";
 import {Column} from "primereact/column";
 import {Chip} from "primereact/chip";
@@ -53,6 +54,7 @@ export function PlacesTab({ entity, helpers }: PlacesTabProps) {
               role="button"
               tabIndex={0}
               onClick={() => openPlace(row.id)}
+              onKeyDown={activateOnKey(() => openPlace(row.id))}
             >
               <i className="bi bi-geo-alt" aria-hidden="true" />
               <span className="entity-nav-chip-label">{row.name ?? ""}</span>

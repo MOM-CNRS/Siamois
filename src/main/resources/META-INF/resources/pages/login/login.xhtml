@@ -46,7 +46,7 @@
                                     <form action="#{redirectBean.redirectUrl('/login')}" method="post">
                                         <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
                                         <div class="form-group mb-4">
-                                            <p:outputLabel for="email" value="#{langBean.msg('common.label.email')}"/>
+                                            <label for="email">#{langBean.msg('common.label.email')}</label>
                                             <input id="email" name="email" class="form-control" type="email"
                                                    placeholder="#{langBean.msg('login.form.email.placeholder')}"/>
                                         </div>
