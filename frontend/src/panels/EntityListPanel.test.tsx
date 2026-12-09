@@ -1056,6 +1056,26 @@ describe("EntityListPanel click-to-edit (plan phase 4b)", () => {
     expect(overlay.style.left).toBe("8px");
   });
 
+  it("opens the edit overlay from the keyboard on an editable cell", async () => {
+    schemaListMock.mockResolvedValue({
+      data: [{ id: "1", name: "Row A", answers: { "-118": "En cours" }, _permissions: { canEdit: true } }],
+      totalCount: 1,
+      limit: 10,
+      offset: 0,
+    });
+    renderSchemaPanel();
+    await flush();
+    await flush();
+
+    const cell = container.querySelector(".entity-list-panel-editable-cell") as HTMLElement;
+    await act(async () => {
+      cell.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    await flush();
+
+    expect(document.body.querySelector(".cell-edit-overlay")).not.toBeNull();
+  });
+
   it("opens the edit overlay on a dynamic cell click when the row's _permissions.canEdit is true", async () => {
     schemaListMock.mockResolvedValue({
       data: [{ id: "1", name: "Row A", answers: { "-118": "En cours" }, _permissions: { canEdit: true } }],
@@ -1586,6 +1606,19 @@ describe("EntityListPanel linked columns", () => {
     expect(onOpenOverview).toHaveBeenCalledWith("fake-entity", "5");
   });
 
+  it("opens the linked entity's overview with the keyboard (Enter)", async () => {
+    const onOpenOverview = vi.fn();
+    renderLinked(onOpenOverview);
+    await flush();
+
+    await act(async () => {
+      linkChip()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+
+    expect(onOpenOverview).toHaveBeenCalledTimes(1);
+    expect(onOpenOverview).toHaveBeenCalledWith("fake-entity", "5");
+  });
+
   it("falls back to onNavigate when there is no overview pane", async () => {
     const onNavigate = vi.fn();
     renderLinked(undefined, onNavigate);
@@ -1741,6 +1774,16 @@ describe("EntityListPanel remembers where a row was opened from", () => {
       limit: 10,
       offset: 0,
     });
+  });
+
+  it("stores the row's position when the identifier is activated with the keyboard", async () => {
+    renderList();
+    await flush();
+    await act(async () => {
+      identifierChip("Unlinked").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+
+    expect(recallListContext("fake-entity-with-link", "2")).toMatchObject({ index: 1 });
   });
 
   it("stores the request and the clicked row's position", async () => {

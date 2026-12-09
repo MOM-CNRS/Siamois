@@ -102,6 +102,22 @@ describe("PlacesTab", () => {
     expect(onOpenOverview).toHaveBeenCalledWith("place", "1");
   });
 
+  it("opens the place's overview with the keyboard (Enter)", () => {
+    const onOpenOverview = vi.fn();
+    render(
+      project({ spatialContext: [{ resourceType: "places", id: "1", name: "Cave A" }] }),
+      { onOpenOverview },
+    );
+
+    act(() => {
+      container.querySelector(".entity-list-panel-identifier-link")!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      );
+    });
+
+    expect(onOpenOverview).toHaveBeenCalledWith("place", "1");
+  });
+
   it("falls back to onNavigate when there is no onOpenOverview", () => {
     const onNavigate = vi.fn();
     render(

@@ -321,6 +321,21 @@ describe("list row actions", () => {
     expect(actionButton("Plus d'actions")).not.toBeNull();
   });
 
+  it("opens the gear's settings entries with the keyboard", async () => {
+    await render([row()]);
+
+    await click(container.querySelector(".entity-list-panel-gear-button")!);
+    const entry = Array.from(document.body.querySelectorAll(".entity-list-panel-gear-menu .p-menuitem-link")).find((a) =>
+      a.textContent?.includes("Barre d'actions"),
+    )!;
+    await act(async () => {
+      entry.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    await flush();
+
+    expect(document.body.querySelector(".entity-list-panel-action-bar-settings")).not.toBeNull();
+  });
+
   it("offers the action bar settings from the gear, even without a column catalog", async () => {
     await render([row()]);
 
