@@ -1,3 +1,4 @@
+import {activateOnKey} from "../components/activateOnKey";
 import {createPortal} from "react-dom";
 import {type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useState} from "react";
 import {t} from "../i18n";
@@ -59,6 +60,7 @@ export function SearchRow({
       className={`sia-search-row${className ? ` ${className}` : ""}${index === active ? " is-active" : ""}`}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onSelect}
+      onKeyDown={activateOnKey(onSelect)}
     >
       {children}
     </div>

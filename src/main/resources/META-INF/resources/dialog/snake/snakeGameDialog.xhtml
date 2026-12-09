@@ -45,6 +45,14 @@
                     <h4 style="margin:0 0 0.4em;color:#5a4632;">Fouille terminée — classement de l'organisation</h4>
                     <h:panelGroup id="leaderboardPanel">
                         <table style="margin:0 auto;border-collapse:collapse;font-size:0.95em;min-width:280px;">
+                            <caption class="sr-only">Classement de l'organisation</caption>
+                            <thead class="sr-only">
+                                <tr>
+                                    <th scope="col">Rang</th>
+                                    <th scope="col">Joueur</th>
+                                    <th scope="col">Score</th>
+                                </tr>
+                            </thead>
                             <ui:repeat value="#{snakeGameBean.leaderboard}" var="entry" varStatus="status">
                                 <tr>
                                     <td style="padding:0.2em 0.8em;color:#5a4632;font-weight:bold;">

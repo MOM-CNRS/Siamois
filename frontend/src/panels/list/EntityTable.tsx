@@ -1,3 +1,4 @@
+import {activateOnKey} from "../../components/activateOnKey";
 import {
     type CSSProperties,
     type DragEvent,
@@ -344,6 +345,7 @@ export function EntityTable({
           tabIndex={0}
           title={onOpenOverview ? t("list.openInOverview") : undefined}
           onClick={(e) => openIdentifier(e, row)}
+          onKeyDown={activateOnKey((e) => openIdentifier(e, row))}
         >
           <i className={config.icon} aria-hidden="true" />
           <span className="entity-nav-chip-label">{col.render(row)}</span>
@@ -361,6 +363,9 @@ export function EntityTable({
           role="button"
           tabIndex={0}
           onClick={(e) => openLinked(e, target.entityType, target.id)}
+          onKeyDown={activateOnKey((e) =>
+            openLinked(e, target.entityType, target.id),
+          )}
         >
           <i
             className={getEntityType(target.entityType)?.icon ?? "bi bi-link"}
@@ -427,6 +432,7 @@ export function EntityTable({
               ) || t("list.editCell", { label: field.label })
         }
         onClick={(e) => openCellEditor(e, row, field)}
+        onKeyDown={activateOnKey((e) => openCellEditor(e, row, field))}
       >
         {incoherences.length > 0 && (
           <i

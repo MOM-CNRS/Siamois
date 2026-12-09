@@ -1,3 +1,4 @@
+import {activateOnKey} from "../../components/activateOnKey";
 import {type RefObject, type SyntheticEvent, useRef} from "react";
 import {Button} from "primereact/button";
 import {OverlayPanel} from "primereact/overlaypanel";
@@ -180,6 +181,7 @@ export function EntityTableSettings({
                 role="menuitem"
                 tabIndex={0}
                 onClick={(e) => openSettings(entry.ref, e)}
+                onKeyDown={activateOnKey((e) => openSettings(entry.ref, e))}
               >
                 <span className={`p-menuitem-icon ${entry.icon}`} />
                 <span className="p-menuitem-text">{entry.label}</span>
