@@ -1,12 +1,15 @@
 package fr.siamois.infrastructure.database.initializer.seeder;
 
 import fr.siamois.domain.models.auth.Person;
+import fr.siamois.domain.models.auth.pending.PendingPerson;
 import fr.siamois.domain.models.institution.Institution;
 import fr.siamois.domain.services.permissions.PersonProfileAssignmentService;
+import fr.siamois.infrastructure.database.repositories.person.PendingPersonRepository;
 import fr.siamois.infrastructure.database.repositories.person.PersonRepository;
 import fr.siamois.infrastructure.dataimport.ImportSchema;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
@@ -15,8 +18,11 @@ import java.util.*;
 @RequiredArgsConstructor
 public class PersonSeeder {
     public static final String INST = "#inst:";
+    private static final int OPAQUE_USERNAME_LENGTH = 24;
     private final PersonRepository personRepository;
     private final PersonProfileAssignmentService personProfileAssignmentService;
+    private final PendingPersonRepository pendingPersonRepository;
+    private final BCryptPasswordEncoder passwordEncoder;
 
     public record PersonSpec(String email, String name, String lastname, String username) {
     }
@@ -48,11 +54,15 @@ public class PersonSeeder {
     }
 
     /**
-     * Finds or creates a person from a "Firstname Lastname" or email string,
-     * and ensures they are added as an organization member of the given institution if specified.
+     * Finds or creates a person from a "Firstname Lastname" or email string.
+     * <p>
+     * Organizations are watertight: with an institution, only the persons holding a profile of that institution
+     * are looked at, and one that is not found is created there, without account (see
+     * {@link #createAwaitingAccount}). Whoever exists in another organization is never found, reused or
+     * attached. Without an institution the search is platform-wide: only the demo dataset runs that way.
      *
      * @param nameLastName "Firstname Lastname" or email string
-     * @param institution the institution to attach the person to, or null
+     * @param institution the institution the person is named in, or null
      * @return the found or newly created {@link Person}
      */
     public Person findOrCreatePerson(String nameLastName, Institution institution) {
@@ -60,26 +70,98 @@ public class PersonSeeder {
             throw new IllegalArgumentException("Nom/Prénom incorrect: " + nameLastName);
         }
         String trimmed = nameLastName.trim();
-        Person resolved;
+        if (!scoped(institution) || isSystemName(trimmed)) {
+            return trimmed.contains("@") ? findOrCreatePersonFromEmail(trimmed) : findOrCreatePersonFromName(trimmed);
+        }
         if (trimmed.contains("@")) {
-            resolved = findOrCreatePersonFromEmail(trimmed);
-        } else {
-            resolved = findOrCreatePersonFromName(trimmed);
+            Person member = personRepository.findByEmailInInstitution(trimmed, institution.getId()).orElse(null);
+            if (member != null) {
+                return member;
+            }
+            String username = trimmed.substring(0, trimmed.indexOf('@'));
+            int dot = username.indexOf('.');
+            boolean dotted = dot >= 1 && dot < username.length() - 1;
+            String firstname = capitalize(dotted ? username.substring(0, dot) : username);
+            String lastname = capitalize(dotted ? username.substring(dot + 1) : username);
+            return resolveInInstitution(firstname, lastname, trimmed, institution);
         }
-        if (institution != null) {
-            ensureMemberOfInstitution(resolved, institution);
+        int lastSpace = trimmed.lastIndexOf(' ');
+        if (lastSpace < 1) {
+            throw new IllegalArgumentException("Nom/Prénom incorrect: " + nameLastName);
         }
-        return resolved;
+        return resolveInInstitution(trimmed.substring(0, lastSpace).trim(), trimmed.substring(lastSpace + 1).trim(),
+                null, institution);
     }
 
-    /** Same as {@link #findOrCreatePerson} when the first and last names are already told apart. */
+    /**
+     * Same as {@link #findOrCreatePerson} when the first and last names are already told apart: the
+     * homonym of the institution, or a new person without account created there.
+     */
     public Person findOrCreateByName(String firstname, String lastname, Institution institution) {
-        Person resolved = getOrCreatePerson(null, firstname, lastname,
-                firstname.replaceAll("\\s+", "") + "." + lastname.replaceAll("\\s+", ""));
-        if (institution != null) {
-            ensureMemberOfInstitution(resolved, institution);
+        if (!scoped(institution) || isSystemName(firstname + " " + lastname)) {
+            Person resolved = getOrCreatePerson(null, firstname, lastname,
+                    firstname.replaceAll("\\s+", "") + "." + lastname.replaceAll("\\s+", ""));
+            if (institution != null) {
+                ensureMemberOfInstitution(resolved, institution);
+            }
+            return resolved;
         }
-        return resolved;
+        return resolveInInstitution(firstname.trim(), lastname.trim(), null, institution);
+    }
+
+    /** An organization is told apart by its id: without one there is nothing to be watertight about. */
+    private static boolean scoped(Institution institution) {
+        return institution != null && institution.getId() != null;
+    }
+
+    /** The platform's own actor, not a member of any organization: found wherever an import runs. */
+    private static boolean isSystemName(String name) {
+        return ImportSchema.SIAMOIS_SYSTEM.equalsIgnoreCase(name.trim());
+    }
+
+    /**
+     * The member of the institution that the e-mail (when given) or else the first and last names designate;
+     * when there is none, a new person awaiting an account. Several homonyms: the oldest.
+     */
+    private Person resolveInInstitution(String firstname, String lastname, String email, Institution institution) {
+        if (email != null) {
+            Person byEmail = personRepository.findByEmailInInstitution(email, institution.getId()).orElse(null);
+            if (byEmail != null) {
+                return byEmail;
+            }
+        }
+        List<Person> homonyms = personRepository.findAllByNameInInstitution(firstname, lastname, institution.getId());
+        if (!homonyms.isEmpty()) {
+            return homonyms.get(0);
+        }
+        return createAwaitingAccount(firstname, lastname, email, institution);
+    }
+
+    /**
+     * Creates, in the institution, a person named in a file: disabled, with no account — a random password
+     * nobody knows and a username that tells nothing about whoever may share their name elsewhere —
+     * recorded as awaiting an account, so that a manager can give them one later without losing what names
+     * them. They are a member of the institution (so that it finds them again) and of no project. The address
+     * a file gives is kept unless another person already holds it, which stays unsaid.
+     */
+    private Person createAwaitingAccount(String firstname, String lastname, String email, Institution institution) {
+        Person person = new Person();
+        person.setName(truncated(firstname));
+        person.setLastname(truncated(lastname));
+        person.setUsername("p" + UUID.randomUUID().toString().replace("-", "").substring(0, OPAQUE_USERNAME_LENGTH));
+        person.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
+        person.setEnabled(false);
+        if (email != null && personRepository.findByEmailIgnoreCase(email).isEmpty()) {
+            person.setEmail(email);
+        }
+        Person saved = personRepository.save(person);
+        pendingPersonRepository.save(PendingPerson.awaitingAccountOf(saved));
+        ensureMemberOfInstitution(saved, institution);
+        return saved;
+    }
+
+    private static String truncated(String name) {
+        return name.length() <= Person.NAME_MAX_LENGTH ? name : name.substring(0, Person.NAME_MAX_LENGTH);
     }
 
     private Person findOrCreatePersonFromEmail(String email) {
@@ -135,7 +217,7 @@ public class PersonSeeder {
             authorGetOrCreated.setUsername(determineAvailableUsername(username));
             authorGetOrCreated.setName(name);
             authorGetOrCreated.setLastname(lastname);
-            authorGetOrCreated.setPassword("mysuperstrongpassword");
+            authorGetOrCreated.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
             authorGetOrCreated = personRepository.save(authorGetOrCreated);
         }
         return authorGetOrCreated;
@@ -186,91 +268,30 @@ public class PersonSeeder {
         return person.getEmail() != null && ImportSchema.SIAMOIS_SYSTEM.equalsIgnoreCase(person.getEmail());
     }
 
-    public Map<String, Person> prefetchByNameLastName(Collection<String> nameLastNameStrings) {
-        Set<String> firstnames = new HashSet<>();
-        Set<String> emails = new HashSet<>();
-        trimPersonDataToSets(nameLastNameStrings, emails, firstnames);
-        Map<String, Person> cache = new HashMap<>();
-        fetchAndAddToCacheByFirstnames(firstnames, cache);
-        fetchAndAddToCacheByEmail(emails, cache);
-        return cache;
-    }
-
-    private static void trimPersonDataToSets(Collection<String> nameLastNameStrings, Set<String> emails, Set<String> firstnames) {
-        for (String n : nameLastNameStrings) {
-            String trimmed = n == null ? null : n.trim();
-            if (trimmed == null || trimmed.isBlank()) continue;
-            if (trimmed.contains("@")) {
-                emails.add(trimmed);
-            } else {
-                int lastSpace = trimmed.lastIndexOf(' ');
-                if (lastSpace >= 1) firstnames.add(trimmed.substring(0, lastSpace).trim());
-            }
-        }
-    }
-
-    private void fetchAndAddToCacheByFirstnames(Set<String> firstnames, Map<String, Person> cache) {
-        if (!firstnames.isEmpty()) {
-            for (Person p : personRepository.findAllByNameIgnoreCaseIn(firstnames)) {
-                if (p.getName() != null && p.getLastname() != null) {
-                    cache.put(cacheKey(p.getName(), p.getLastname()), p);
-                }
-            }
-        }
-    }
-
-    private void fetchAndAddToCacheByEmail(Set<String> emails, Map<String, Person> cache) {
-        for (String email : emails) {
-            personRepository.findByEmailIgnoreCase(email).ifPresent(p -> cache.put(email.toLowerCase(), p));
-        }
-    }
-
     public Person resolveCached(Map<String, Person> cache, String nameLastName) {
         return resolveCached(cache, nameLastName, null);
     }
-    
+
+    /**
+     * The person a name or an address designates in the institution, remembered in the cache under the
+     * institution's key: a person found for one organization is never handed out for another.
+     *
+     * @param cache         what a seed already resolved
+     * @param nameLastName  "Firstname Lastname" or an e-mail address
+     * @param institution   the institution the person is named in, or null
+     * @return the person, or null when the text names nobody
+     */
     public Person resolveCached(Map<String, Person> cache, String nameLastName, Institution institution) {
         String key = normalizeKey(nameLastName);
-        Person cached = searchPersonInCacheByAssignKey(cache, institution, key);
+        if (key == null) return null;
+
+        String slot = scoped(institution) && !isSystemName(nameLastName) ? key + INST + institution.getId() : key;
+        Person cached = cache.get(slot);
         if (cached != null) return cached;
 
-        if (key != null) {
-            cached = addPersonToCacheWithAssignKey(cache, institution, key);
-            if (cached != null) return cached;
-
-            Person resolved = findOrCreatePerson(nameLastName, institution);
-            cache.put(key, resolved);
-            if (institution != null && institution.getId() != null) {
-                cache.put(key + INST + institution.getId(), resolved);
-            }
-
-            return resolved;
-        }
-
-        return null;
-    }
-
-    private @Nullable Person addPersonToCacheWithAssignKey(Map<String, Person> cache, Institution institution, String key) {
-        Person cached;
-        cached = cache.get(key);
-        if (cached != null) {
-            if (institution != null) {
-                ensureMemberOfInstitution(cached, institution);
-                if (institution.getId() != null) {
-                    cache.put(key + INST + institution.getId(), cached);
-                }
-            }
-            return cached;
-        }
-        return null;
-    }
-
-    private static @Nullable Person searchPersonInCacheByAssignKey(Map<String, Person> cache, Institution institution, String key) {
-        if (key != null && institution != null && institution.getId() != null) {
-            String assignedKey = key + INST + institution.getId();
-            return cache.get(assignedKey);
-        }
-        return null;
+        Person resolved = findOrCreatePerson(nameLastName, institution);
+        cache.put(slot, resolved);
+        return resolved;
     }
 
     private String normalizeKey(String nameLastName) {

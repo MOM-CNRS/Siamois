@@ -71,6 +71,51 @@ public interface PersonRepository extends JpaRepository<Person, Long>, JpaSpecif
     )
     List<Person> findAllAuthorsOfActionUnitByInstitution(Long institutionId);
 
+    /**
+     * The persons of this first and last name who hold a profile of the institution, ignoring case and accents:
+     * the only persons a name found in an import may designate, whatever else exists on the platform.
+     *
+     * @param firstName     the first name, trimmed
+     * @param lastName      the last name, trimmed
+     * @param institutionId the institution the import runs in
+     * @return the matching persons, oldest first
+     */
+    @Query(
+            nativeQuery = true,
+            value = """
+                    SELECT p.*
+                    FROM person p
+                    WHERE LOWER(public.unaccent(TRIM(COALESCE(p.name, '')))) = LOWER(public.unaccent(TRIM(CAST(:firstName AS TEXT))))
+                      AND LOWER(public.unaccent(TRIM(COALESCE(p.lastname, '')))) = LOWER(public.unaccent(TRIM(CAST(:lastName AS TEXT))))
+                      AND EXISTS (
+                            SELECT 1
+                            FROM person_profile_assignment ppa
+                                     JOIN profile prof ON prof.profile_id = ppa.fk_profile_id
+                            WHERE ppa.fk_person_id = p.person_id
+                              AND prof.fk_institution_id = :institutionId)
+                    ORDER BY p.person_id
+                    """
+    )
+    List<Person> findAllByNameInInstitution(@Param("firstName") String firstName,
+                                            @Param("lastName") String lastName,
+                                            @Param("institutionId") Long institutionId);
+
+    /**
+     * The person of this e-mail address who holds a profile of the institution.
+     *
+     * @param email         the address, ignoring case
+     * @param institutionId the institution the import runs in
+     * @return the person, or empty when the address belongs to no member of the institution
+     */
+    @Query("""
+            SELECT p FROM Person p
+            WHERE LOWER(p.email) = LOWER(:email)
+              AND EXISTS (SELECT 1 FROM PersonProfileAssignment a JOIN a.profile prof
+                          WHERE a.person = p AND prof.institution.id = :institutionId)
+            """)
+    Optional<Person> findByEmailInInstitution(@Param("email") String email,
+                                              @Param("institutionId") Long institutionId);
+
     Optional<Person> findById(long id);
 
     Optional<Person> findByEmailIgnoreCase(String email);

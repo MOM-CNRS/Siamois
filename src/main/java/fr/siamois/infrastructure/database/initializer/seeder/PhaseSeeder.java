@@ -70,7 +70,7 @@ public class PhaseSeeder {
 
         Map<ActionUnitSeeder.ActionUnitKey, ActionUnit> actionUnitsByKey = fetchActionUnits(specs);
         Map<ConceptSeeder.ConceptKey, Concept> conceptsByKey = fetchConcepts(specs);
-        Map<String, Person> personCache = prefetchPersons(specs);
+        Map<String, Person> personCache = new HashMap<>();
 
         List<Phase> built = new ArrayList<>();
         Set<String> queuedKeys = new HashSet<>();
@@ -252,13 +252,5 @@ public class PhaseSeeder {
     private void addConceptKey(Map<String, Set<String>> lowerIdcsByVocab, ConceptSeeder.ConceptKey key) {
         if (key == null) return;
         lowerIdcsByVocab.computeIfAbsent(key.vocabularyExtId(), k -> new HashSet<>()).add(key.conceptExtId().toLowerCase());
-    }
-
-    private Map<String, Person> prefetchPersons(List<PhaseSpecs> specs) {
-        List<String> nameLastNameStrings = new ArrayList<>();
-        for (PhaseSpecs s : specs) {
-            if (s.authorEmail() != null && !s.authorEmail().isBlank()) nameLastNameStrings.add(s.authorEmail());
-        }
-        return new HashMap<>(personSeeder.prefetchByNameLastName(nameLastNameStrings));
     }
 }

@@ -66,8 +66,7 @@ public class SpatialUnitSeeder {
         if (specs.isEmpty()) return Map.of();
 
         Map<String, Institution> institutionsByIdentifier = fetchInstitutions(specs);
-        Map<String, Person> personCache = personSeeder.prefetchByNameLastName(
-                specs.stream().map(SpatialUnitSpecs::authorEmail).toList());
+        Map<String, Person> personCache = new HashMap<>();
         Map<ConceptSeeder.ConceptKey, Concept> conceptsByKey = fetchConcepts(specs);
 
         Map<String, SpatialUnit> builtByName = buildEntities(specs, institutionsByIdentifier, personCache, conceptsByKey);
