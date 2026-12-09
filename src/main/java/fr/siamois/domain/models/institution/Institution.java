@@ -35,6 +35,10 @@ public class Institution implements Serializable {
     @Column(name = "identifier", nullable = false, length = Integer.MAX_VALUE)
     private String identifier;
 
+    /** Changes with each logo upload, null when the organisation has no logo (the image itself is in {@link InstitutionLogo}). */
+    @Column(name = "logo_version")
+    private Long logoVersion;
+
     /** The owner when this is a personal organization, created along with an account; null for any other organization. */
     @JsonIgnore
     @OneToOne(fetch = FetchType.LAZY)

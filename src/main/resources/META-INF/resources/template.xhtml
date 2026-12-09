@@ -100,8 +100,17 @@
                             <!-- The logo leads home: the organisation's welcome page (what the « Accueil » link below opens). -->
                             <a href="#{request.contextPath}/focus/L3dlbGNvbWU=" title="#{langBean.msg('nav.home.hint')}"
                                aria-label="#{langBean.msg('nav.home')}">
-                                <h:graphicImage width="50px" style="padding-bottom:32px;"
-                                                library="img" name="siamois_logo.png" styleClass="logo"/>
+                                <!-- The organisation's own logo replaces the SIAMOIS one when it has uploaded one. -->
+                                <ui:fragment rendered="#{navBean.selectedInstitution.logoVersion == null}">
+                                    <h:graphicImage width="50px" style="padding-bottom:32px;"
+                                                    library="img" name="siamois_logo.png" styleClass="logo"/>
+                                </ui:fragment>
+                                <ui:fragment rendered="#{navBean.selectedInstitution.logoVersion != null}">
+                                    <img width="50" height="50" style="margin-bottom:32px; object-fit:contain;"
+                                         class="logo institution-logo"
+                                         src="#{request.contextPath}/institution-logo/#{navBean.selectedInstitution.id}?v=#{navBean.selectedInstitution.logoVersion}"
+                                         alt="#{navBean.selectedInstitution.name}"/>
+                                </ui:fragment>
                             </a>
                         </li>
                     </ul>

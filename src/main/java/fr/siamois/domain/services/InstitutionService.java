@@ -5,6 +5,7 @@ import fr.siamois.domain.models.exceptions.api.NotSiamoisThesaurusException;
 import fr.siamois.domain.models.exceptions.institution.FailedInstitutionSaveException;
 import fr.siamois.domain.models.exceptions.institution.InstitutionAlreadyExistException;
 import fr.siamois.domain.models.institution.Institution;
+import fr.siamois.domain.models.institution.InstitutionLogo;
 import fr.siamois.domain.models.misc.ProgressWrapper;
 import fr.siamois.domain.models.permissions.PermissionConstants;
 import fr.siamois.domain.models.permissions.Profile;
@@ -19,6 +20,7 @@ import fr.siamois.dto.entity.ActionUnitDTO;
 import fr.siamois.dto.entity.InstitutionDTO;
 import fr.siamois.dto.entity.PersonDTO;
 import fr.siamois.dto.entity.ProfileDTO;
+import fr.siamois.infrastructure.database.repositories.institution.InstitutionLogoRepository;
 import fr.siamois.infrastructure.database.repositories.institution.InstitutionRepository;
 import fr.siamois.infrastructure.database.repositories.permissions.PersonProfileAssignmentRepository;
 import fr.siamois.infrastructure.database.repositories.person.PersonRepository;
@@ -46,6 +48,7 @@ import java.util.stream.Collectors;
 public class InstitutionService {
 
     private final InstitutionRepository institutionRepository;
+    private final InstitutionLogoRepository institutionLogoRepository;
     private final InstitutionSettingsRepository institutionSettingsRepository;
     private final PersonRepository personRepository;
     private final VocabularyService vocabularyService;
@@ -288,6 +291,45 @@ public class InstitutionService {
         return institutionMapper.convert(institutionRepository.save(
                 institutionMapper.invertConvert(institution)
         ));
+    }
+
+    /**
+     * Sets the logo of an institution (the image is stored as is: it is expected to be already cropped).
+     *
+     * @param institutionId the institution
+     * @param content       the image bytes
+     * @param contentType   the image MIME type
+     * @return the updated institution
+     */
+    @Transactional
+    public InstitutionDTO setLogo(Long institutionId, byte[] content, String contentType) {
+        Institution institution = institutionRepository.findById(institutionId).orElseThrow();
+        institutionLogoRepository.save(new InstitutionLogo(institutionId, content, contentType));
+        institution.setLogoVersion(System.currentTimeMillis());
+        return institutionMapper.convert(institutionRepository.save(institution));
+    }
+
+    /**
+     * Removes the logo of an institution, if any.
+     *
+     * @param institutionId the institution
+     * @return the updated institution
+     */
+    @Transactional
+    public InstitutionDTO removeLogo(Long institutionId) {
+        Institution institution = institutionRepository.findById(institutionId).orElseThrow();
+        institutionLogoRepository.deleteById(institutionId);
+        institution.setLogoVersion(null);
+        return institutionMapper.convert(institutionRepository.save(institution));
+    }
+
+    /**
+     * @param institutionId the institution
+     * @return its logo, if it has one
+     */
+    @Transactional(readOnly = true)
+    public Optional<InstitutionLogo> findLogo(Long institutionId) {
+        return institutionLogoRepository.findById(institutionId);
     }
 
     /**

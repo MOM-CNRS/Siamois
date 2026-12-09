@@ -1,0 +1,11 @@
+.institution-logo-editor { display: flex; flex-direction: column; gap: .75rem; align-items: flex-start; }
+.institution-logo-stage-wrap { display: flex; flex-direction: column; gap: .4rem; width: 240px; }
+.institution-logo-stage-wrap[hidden], .institution-logo-preview[hidden], .institution-logo-remove[hidden] { display: none; }
+.institution-logo-stage {
+    width: 240px; height: 240px; border: 1px solid #ccc; border-radius: 6px; cursor: grab; touch-action: none;
+    background: repeating-conic-gradient(#eee 0% 25%, #fff 0% 50%) 50% / 16px 16px;
+}
+.institution-logo-stage:active { cursor: grabbing; }
+.institution-logo-current { display: flex; align-items: center; gap: 1rem; }
+.institution-logo-preview { width: 64px; height: 64px; object-fit: contain; border: 1px solid #ddd; border-radius: 6px; }
+.institution-logo-remove { flex: none; width: auto; padding: .35rem .75rem; cursor: pointer; }

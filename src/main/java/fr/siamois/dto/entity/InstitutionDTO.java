@@ -13,6 +13,8 @@ public class InstitutionDTO implements Serializable {
         private String description;
         private String identifier;
         private Long id;
+        /** Null when the organisation has no logo; changes with each upload. */
+        private Long logoVersion;
         private OffsetDateTime creationDate;
 
         @Override

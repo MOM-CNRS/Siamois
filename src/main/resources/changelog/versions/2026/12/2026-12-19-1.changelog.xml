@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!-- Organisation logo: the (cropped) image shown in the sidebar instead of the SIAMOIS logo. The bytes live in their
+         own table so that loading an institution never drags the image along; institution.logo_version is null when the
+         organisation has no logo, and changes with each upload (cache busting of the image URL). -->
+    <changeSet id="2026-12-19-1-institution-logo" author="Gregory Bliault">
+        <sql splitStatements="false"><![CDATA[
+            ALTER TABLE public.institution ADD COLUMN IF NOT EXISTS logo_version bigint;
+
+            CREATE TABLE IF NOT EXISTS public.institution_logo (
+                fk_institution_id bigint PRIMARY KEY REFERENCES public.institution(institution_id) ON DELETE CASCADE,
+                content bytea NOT NULL,
+                content_type character varying(100) NOT NULL
+            );
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

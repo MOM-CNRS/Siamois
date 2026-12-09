@@ -16,6 +16,8 @@
 
     <ui:define name="head">
         <h:outputStylesheet library="css" name="settings.css"/>
+        <h:outputStylesheet library="css" name="institutionLogo.css"/>
+        <h:outputScript library="js" name="institutionLogo.js" target="body"/>
     </ui:define>
 
     <ui:define name="content">
@@ -38,6 +40,28 @@
             >
                 <settings:fieldValueRow label="#{langBean.msg('organisationManagement.orgName')}" inputId="institution-name">
                     <p:inputText id="institution-name" value="#{institutionInfoSettingsBean.FName}"/>
+                </settings:fieldValueRow>
+                <settings:fieldValueRow label="#{langBean.msg('organisationSettings.logo.label')}" inputId="institution-logo-file">
+                    <div class="institution-logo-editor"
+                         data-current="#{institutionInfoSettingsBean.institution.logoVersion != null ? request.contextPath.concat('/institution-logo/').concat(institutionInfoSettingsBean.institution.id).concat('?v=').concat(institutionInfoSettingsBean.institution.logoVersion) : ''}">
+                        <h:inputHidden id="logoData" value="#{institutionInfoSettingsBean.logoData}"/>
+                        <h:inputHidden id="removeLogo" value="#{institutionInfoSettingsBean.removeLogo}"/>
+                        <input type="file" id="institution-logo-file" accept="image/png,image/jpeg,image/webp,image/gif"
+                               class="institution-logo-file"/>
+                        <div class="institution-logo-stage-wrap" hidden="hidden">
+                            <canvas class="institution-logo-stage" width="240" height="240"
+                                    aria-label="#{langBean.msg('organisationSettings.logo.cropHint')}"></canvas>
+                            <input type="range" class="institution-logo-zoom" min="1" max="4" step="0.01" value="1"
+                                   aria-label="Zoom"/>
+                            <small>#{langBean.msg('organisationSettings.logo.cropHint')}</small>
+                        </div>
+                        <div class="institution-logo-current">
+                            <img class="institution-logo-preview" alt="" hidden="hidden"/>
+                            <button type="button" class="institution-logo-remove ui-button ui-widget ui-state-default" hidden="hidden">
+                                #{langBean.msg('organisationSettings.logo.remove')}
+                            </button>
+                        </div>
+                    </div>
                 </settings:fieldValueRow>
             </settings:fieldValue>
         </main>
